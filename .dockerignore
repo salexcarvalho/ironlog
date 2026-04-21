@@ -1,0 +1,73 @@
+# ============================================================================
+# .dockerignore - Excluir arquivos desnecessários de Docker builds
+# ============================================================================
+
+# Git
+.git/
+.gitignore
+.gitattributes
+.git-archives/
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.circleci/
+azure-pipelines.yml
+
+# IDE
+.vscode/
+.idea/
+.sublime-*
+*.iml
+*.sublime-*
+*.swp
+*.swo
+
+# Documentation
+*.md
+docs/
+README.md
+CONTRIBUTING.md
+WORKFLOW.md
+
+# Build artifacts (cache)
+**/node_modules/
+**/dist/
+**/build/
+**/.dart_tool/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/coverage/
+**/htmlcov/
+
+# Environment files
+.env*
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+logs/
+
+# Data directories
+data/
+backups/
+
+# Testing
+.git/
+playwright-report/
+test-results/
+
+# Dependencies (will be installed in container)
+node_modules/
+.venv/
+venv/
+env/
+
+# Local development files
+.remember/
+.agent/
+.codex

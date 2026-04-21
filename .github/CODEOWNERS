@@ -1,0 +1,56 @@
+# GitHub CODEOWNERS - Define reviewers por arquivo/pasta
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# ============================================================================
+# DEFAULT - Qualquer um pode revisar
+# ============================================================================
+*                          @salexcarvalho
+
+# ============================================================================
+# APP (Flutter) - Mobile development team
+# ============================================================================
+/app/                      @salexcarvalho
+/app/lib/                  @salexcarvalho
+/app/pubspec.yaml          @salexcarvalho
+/app/analysis_options.yaml @salexcarvalho
+
+# ============================================================================
+# API (FastAPI) - Backend development team
+# ============================================================================
+/api/                      @salexcarvalho
+/api/app/                  @salexcarvalho
+/api/pyproject.toml        @salexcarvalho
+/api/Dockerfile            @salexcarvalho
+/api/alembic/              @salexcarvalho
+
+# ============================================================================
+# DASHBOARD (React) - Frontend development team
+# ============================================================================
+/dashboard/                @salexcarvalho
+/dashboard/src/            @salexcarvalho
+/dashboard/package.json    @salexcarvalho
+/dashboard/tsconfig.json   @salexcarvalho
+/dashboard/Dockerfile      @salexcarvalho
+
+# ============================================================================
+# CI/CD & DevOps
+# ============================================================================
+/.github/                  @salexcarvalho
+/docker-compose.yml        @salexcarvalho
+/.dockerignore             @salexcarvalho
+/Makefile                  @salexcarvalho
+
+# ============================================================================
+# DOCUMENTATION
+# ============================================================================
+/*.md                      @salexcarvalho
+/docs/                     @salexcarvalho
+/WORKFLOW.md               @salexcarvalho
+/CONTRIBUTING.md           @salexcarvalho
+/ARCHITECTURE.md           @salexcarvalho
+
+# ============================================================================
+# GIT & CONFIG
+# ============================================================================
+/.gitignore                @salexcarvalho
+/.env.example              @salexcarvalho

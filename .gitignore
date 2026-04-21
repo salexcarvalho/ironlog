@@ -1,3 +1,145 @@
+# ============================================================================
+# IronLog Monorepo .gitignore
+# Configurado para Flutter (app/), Python (api/) e Node.js (dashboard/)
+# ============================================================================
+
+# ============================================================================
+# Flutter / Dart (app/)
+# ============================================================================
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/pubspec.lock
+app/coverage/
+app/.env
+app/.env.local
+app/.env.*.local
+app/ios/Pods/
+app/ios/Podfile.lock
+app/android/.gradle/
+app/android/local.properties
+app/windows/flutter/ephemeral/
+app/linux/flutter/ephemeral/
+app/macos/Flutter/Flutter-Release.xcconfig
+app/macos/Flutter/GeneratedPluginRegistrant.swift
+app/.vscode/
+app/.idea/
+
+# ============================================================================
+# Python / FastAPI (api/)
+# ============================================================================
+api/__pycache__/
+api/.venv/
+api/venv/
+api/env/
+api/ENV/
+api/*.egg-info/
+api/.pytest_cache/
+api/.coverage
+api/htmlcov/
+api/.mypy_cache/
+api/.dmypy.json
+api/dmypy.json
+api/dist/
+api/build/
+api/*.egg
+api/.env
+api/.env.local
+api/.env.*.local
+api/alembic/versions/__pycache__/
+api/.idea/
+api/.vscode/
+
+# ============================================================================
+# Node.js / React (dashboard/)
+# ============================================================================
+dashboard/node_modules/
+dashboard/.next/
+dashboard/dist/
+dashboard/build/
+dashboard/.env
+dashboard/.env.local
+dashboard/.env.*.local
+dashboard/coverage/
+dashboard/playwright-report/
+dashboard/test-results/
+dashboard/.idea/
+dashboard/.vscode/
+dashboard/*.tsbuildinfo
+dashboard/.cache/
+
+# ============================================================================
+# Docker & Data
+# ============================================================================
+data/
+data/postgres-data/
+data/redis/
+data/minio/
+data/logs/
+data/backups/
+.docker/
+
+# ============================================================================
+# IDE & Editors
+# ============================================================================
 .vscode/
+.idea/
+.sublime-text/
+*.swp
+*.swo
+*~
+.DS_Store
+.AppleDouble
+.LSOverride
+*.iml
+*.sublime-workspace
+*.sublime-project
+
+# ============================================================================
+# Git
+# ============================================================================
+.git/
+.gitmodules
+.git-archives/
+
+# ============================================================================
+# OS
+# ============================================================================
+Thumbs.db
+.DS_Store
+*.log
+logs/
+*.pid
+*.seed
+
+# ============================================================================
+# Temporary & Generated Files
+# ============================================================================
+*.tmp
+*.temp
+.tmp/
+temp/
+cache/
+*.cache
+.cache/
+
+# ============================================================================
+# Environment Variables (Project-specific)
+# ============================================================================
+.env
+.env.local
+.env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# ============================================================================
+# CI/CD
+# ============================================================================
+.github/workflows/*.log
+ci-results/
+test-results/
 .agent/
 data/

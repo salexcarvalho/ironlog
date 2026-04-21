@@ -1,0 +1,1 @@
+export { SocialPreferencesModule } from './SocialPreferencesModule'

@@ -1,0 +1,32 @@
+# ── IronLog Dashboard — Docker Compose ──
+# Stack: Dashboard (React + Nginx)
+#
+# Uso:
+#   docker compose up -d
+#
+# Requer que a API já esteja rodando.
+# Conecta automaticamente na rede da API.
+
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://api:8000
+    container_name: ironlog-dashboard
+    ports:
+      - "${DASHBOARD_PORT:-3000}:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Conecta na rede externa criada pelo docker-compose da API
+networks:
+  default:
+    name: api_ironlog-network
+    external: true

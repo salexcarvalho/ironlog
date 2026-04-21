@@ -1,0 +1,15 @@
+{
+  "mode": "whitelabel",
+  "academy_id": "",
+  "academy_slug": "",
+  "app_name": "IronLog",
+  "display_name": "IronLog",
+  "primary_color": "#FF6B35",
+  "secondary_color": "#0B1220",
+  "api_base_url": "http://localhost:9500",
+  "features": {
+    "show_academy_selector": false,
+    "ranking_scope": "academy_only",
+    "challenges_scope": "academy_only"
+  }
+}

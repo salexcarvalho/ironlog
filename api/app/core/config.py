@@ -1,0 +1,219 @@
+"""IronLog API — Application configuration."""
+
+import json
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator, model_validator
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment / .env file."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # ── Server ──
+    app_name: str = "ironlog-api"
+    app_env: str = "development"
+    debug: bool = True
+    api_prefix: str = "/api/v1"
+    host: str = "0.0.0.0"
+    port: int = 8000
+
+    # ── Database ──
+    database_url: str = "sqlite+aiosqlite:///./ironlog-dev.db"
+    database_url_sync: str = "sqlite:///./ironlog-dev.db"
+
+    # ── Redis ──
+    redis_url: str = "redis://localhost:6379/0"
+
+    # ── Auth ──
+    secret_key: str = "dev-secret-key-change-in-production"
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60
+    refresh_token_expire_days: int = 30
+    google_oauth_client_ids: list[str] = []
+    admin_secret: str | None = None
+    auth_cookie_enabled: bool = True
+    auth_cookie_access_name: str = "ironlog_access_token"
+    auth_cookie_refresh_name: str = "ironlog_refresh_token"
+    auth_cookie_csrf_name: str = "ironlog_csrf_token"
+    auth_cookie_csrf_header: str = "X-CSRF-Token"
+    auth_cookie_csrf_enabled: bool = True
+    auth_cookie_secure: bool = False
+    auth_cookie_samesite: str = "lax"
+    auth_cookie_domain: str | None = None
+    privacy_request_retention_days: int = 365
+    audit_log_retention_days: int = 730
+
+    # ── Rate Limiting ──
+    rate_limit_per_minute: int = 60
+    auth_rate_limit: str = "5/minute"
+    sync_rate_limit: str = "30/minute"
+    admin_rate_limit: str = "10/minute"
+    runtime_schema_sync: bool = True
+
+    # ── Storage (MinIO) ──
+    minio_endpoint: str = "localhost:9000"
+    minio_public_endpoint: str = "localhost:9000"
+    minio_access_key: str = "admin"
+    minio_secret_key: str = "minioadmin123"
+    minio_secure: bool = False
+    minio_default_bucket: str = "ironlog-media"
+
+    # ── Runtime Seeds ──
+    seed_auto_enabled: bool = True
+    seed_dashboard_enabled: bool = True
+    seed_dashboard_gym_name: str = "IronLog HQ"
+    seed_dashboard_gym_slug: str = "ironlog-hq"
+    seed_dashboard_admin_name: str = "Admin Geral"
+    seed_dashboard_admin_email: str = "salexcarvalho@gmail.com"
+    seed_dashboard_admin_password: str = "Teste@123"
+
+    # ── Premium / Billing ──
+    revenuecat_webhook_secret: str | None = None
+
+    # ── AI Providers ──
+    ai_provider: str = "openrouter"  # openrouter | openai
+    openrouter_api_key: str | None = None
+    openrouter_model: str = "openai/gpt-4o-mini"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1/chat/completions"
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-4o-mini"
+
+    # ── CORS ──
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8080"]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v):
+        """Parse CORS origins from JSON string or keep as list."""
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except (json.JSONDecodeError, TypeError):
+                return v.split(",")
+        return v
+
+    @field_validator("google_oauth_client_ids", mode="before")
+    @classmethod
+    def parse_google_client_ids(cls, v):
+        """Parse Google OAuth client ids from JSON or comma-separated env."""
+        if isinstance(v, str):
+            text = v.strip()
+            if not text:
+                return []
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, list):
+                    return [str(item).strip() for item in parsed if str(item).strip()]
+            except (json.JSONDecodeError, TypeError):
+                pass
+            return [item.strip() for item in text.split(",") if item.strip()]
+        return v
+
+    @field_validator("admin_secret", mode="before")
+    @classmethod
+    def parse_admin_secret(cls, v):
+        """Normalize empty admin secret to None."""
+        if isinstance(v, str):
+            cleaned = v.strip()
+            return cleaned or None
+        return v
+
+    @field_validator("auth_cookie_domain", mode="before")
+    @classmethod
+    def parse_auth_cookie_domain(cls, v):
+        """Normalize empty cookie domain to None."""
+        if isinstance(v, str):
+            cleaned = v.strip()
+            return cleaned or None
+        return v
+
+    @field_validator("auth_cookie_samesite", mode="before")
+    @classmethod
+    def parse_auth_cookie_samesite(cls, v):
+        """Normalize cookie SameSite and keep accepted values."""
+        if isinstance(v, str):
+            normalized = v.strip().lower()
+            if normalized in {"lax", "strict", "none"}:
+                return normalized
+        return "lax"
+
+    @field_validator(
+        "auth_cookie_enabled",
+        "auth_cookie_secure",
+        "auth_cookie_csrf_enabled",
+        mode="before",
+    )
+    @classmethod
+    def parse_bool_settings(cls, v):
+        """Accept common bool env variants."""
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            normalized = v.strip().lower()
+            if normalized in {"1", "true", "yes", "on"}:
+                return True
+            if normalized in {"0", "false", "no", "off"}:
+                return False
+        return v
+
+    @field_validator("debug", mode="before")
+    @classmethod
+    def parse_debug(cls, v):
+        """Accept debug/release style values from env providers."""
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            normalized = v.strip().lower()
+            if normalized in {"1", "true", "yes", "on", "debug", "development", "dev"}:
+                return True
+            if normalized in {"0", "false", "no", "off", "release", "production", "prod"}:
+                return False
+        return v
+
+    @field_validator("ai_provider", mode="before")
+    @classmethod
+    def parse_ai_provider(cls, v):
+        if isinstance(v, str):
+            normalized = v.strip().lower()
+            if normalized in {"openrouter", "openai"}:
+                return normalized
+        return "openrouter"
+
+    @model_validator(mode="after")
+    def validate_production_safety(self):
+        """Enforce safer defaults on production-like environments."""
+        env = self.app_env.strip().lower()
+        if env in {"production", "prod"}:
+            if self.auth_cookie_enabled and not self.auth_cookie_secure:
+                raise ValueError(
+                    "AUTH_COOKIE_SECURE must be true in production when cookie auth is enabled"
+                )
+            for origin in self.cors_origins:
+                normalized = str(origin).strip().lower()
+                if "localhost" in normalized or "127.0.0.1" in normalized:
+                    raise ValueError(
+                        "CORS_ORIGINS cannot include localhost/127.0.0.1 in production"
+                    )
+            if self.seed_dashboard_enabled:
+                if self.seed_dashboard_admin_password in {"", "ChangeMe123!"}:
+                    raise ValueError(
+                        "SEED_DASHBOARD_ADMIN_PASSWORD must be changed in production"
+                    )
+                if self.seed_dashboard_admin_email.endswith(".local"):
+                    raise ValueError(
+                        "SEED_DASHBOARD_ADMIN_EMAIL must be a valid production email"
+                    )
+        if self.auth_cookie_samesite == "none" and not self.auth_cookie_secure:
+            raise ValueError(
+                "AUTH_COOKIE_SECURE must be true when AUTH_COOKIE_SAMESITE is 'none'"
+            )
+        return self
+
+
+settings = Settings()

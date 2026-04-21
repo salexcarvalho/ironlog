@@ -1,0 +1,1 @@
+export { PremiumModule } from './PremiumModule'

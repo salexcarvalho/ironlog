@@ -1,0 +1,2 @@
+export { MuscleGroupsModule } from './MuscleGroupsModule'
+

@@ -1,0 +1,156 @@
+import 'package:dartz/dartz.dart';
+
+import '../../core/errors/failures.dart';
+
+/// Sync conflict resolution strategies.
+enum ConflictResolution {
+  /// Use local data (overwrite server)
+  useLocal,
+  /// Use server data (overwrite local)
+  useServer,
+  /// Merge both (keep most recent changes)
+  merge,
+  /// Manual resolution (prompt user)
+  manual,
+}
+
+/// Represents a sync conflict between local and server data.
+class SyncConflict {
+  final String entityId;
+  final String entityType;
+  final Map<String, dynamic> localData;
+  final Map<String, dynamic> serverData;
+  final DateTime localTimestamp;
+  final DateTime serverTimestamp;
+
+  const SyncConflict({
+    required this.entityId,
+    required this.entityType,
+    required this.localData,
+    required this.serverData,
+    required this.localTimestamp,
+    required this.serverTimestamp,
+  });
+
+  /// Check if local data is newer.
+  bool get isLocalNewer => localTimestamp.isAfter(serverTimestamp);
+
+  /// Check if server data is newer.
+  bool get isServerNewer => serverTimestamp.isAfter(localTimestamp);
+}
+
+/// Service for resolving sync conflicts.
+class SyncConflictResolver {
+  /// Resolve a single conflict automatically based on strategy.
+  Either<Failure, Map<String, dynamic>> resolve(
+    SyncConflict conflict,
+    ConflictResolution strategy,
+  ) {
+    switch (strategy) {
+      case ConflictResolution.useLocal:
+        return Right(conflict.localData);
+
+      case ConflictResolution.useServer:
+        return Right(conflict.serverData);
+
+      case ConflictResolution.merge:
+        return _mergeConflict(conflict);
+
+      case ConflictResolution.manual:
+        return const Left(ValidationFailure('Manual resolution required'));
+    }
+  }
+
+  /// Merge conflict by keeping the most recent value for each field.
+  Either<Failure, Map<String, dynamic>> _mergeConflict(SyncConflict conflict) {
+    final merged = <String, dynamic>{};
+
+    // Start with server data
+    merged.addAll(conflict.serverData);
+
+    // Override with local data if newer
+    if (conflict.isLocalNewer) {
+      merged.addAll(conflict.localData);
+    }
+
+    // For specific entities, apply custom merge logic
+    switch (conflict.entityType) {
+      case 'workout_session':
+        return _mergeWorkoutSession(conflict, merged);
+      case 'workout_template':
+        return _mergeWorkoutTemplate(conflict, merged);
+      case 'streak':
+        return _mergeStreak(conflict, merged);
+      default:
+        return Right(merged);
+    }
+  }
+
+  Either<Failure, Map<String, dynamic>> _mergeWorkoutSession(
+    SyncConflict conflict,
+    Map<String, dynamic> merged,
+  ) {
+    // For sessions, always keep the most complete data
+    final localExercises = conflict.localData['exercises'] as List? ?? [];
+    final serverExercises = conflict.serverData['exercises'] as List? ?? [];
+
+    // Keep the longer exercise list
+    if (localExercises.length > serverExercises.length) {
+      merged['exercises'] = localExercises;
+    }
+
+    // Keep the higher volume
+    final localVolume = (conflict.localData['total_volume_kg'] as num?)?.toDouble() ?? 0;
+    final serverVolume = (conflict.serverData['total_volume_kg'] as num?)?.toDouble() ?? 0;
+    merged['total_volume_kg'] = localVolume > serverVolume ? localVolume : serverVolume;
+
+    return Right(merged);
+  }
+
+  Either<Failure, Map<String, dynamic>> _mergeWorkoutTemplate(
+    SyncConflict conflict,
+    Map<String, dynamic> merged,
+  ) {
+    // For templates, keep the most recent exercise list
+    final localExercises = conflict.localData['exercises'] as List? ?? [];
+    final serverExercises = conflict.serverData['exercises'] as List? ?? [];
+
+    merged['exercises'] = conflict.isLocalNewer ? localExercises : serverExercises;
+
+    return Right(merged);
+  }
+
+  Either<Failure, Map<String, dynamic>> _mergeStreak(
+    SyncConflict conflict,
+    Map<String, dynamic> merged,
+  ) {
+    // For streaks, always keep the highest values
+    final localCurrent = conflict.localData['current_streak'] as int? ?? 0;
+    final serverCurrent = conflict.serverData['current_streak'] as int? ?? 0;
+    merged['current_streak'] = localCurrent > serverCurrent ? localCurrent : serverCurrent;
+
+    final localLongest = conflict.localData['longest_streak'] as int? ?? 0;
+    final serverLongest = conflict.serverData['longest_streak'] as int? ?? 0;
+    merged['longest_streak'] = localLongest > serverLongest ? localLongest : serverLongest;
+
+    return Right(merged);
+  }
+
+  /// Batch resolve multiple conflicts.
+  Future<Either<Failure, List<Map<String, dynamic>>>> resolveBatch(
+    List<SyncConflict> conflicts,
+    ConflictResolution strategy,
+  ) async {
+    final resolved = <Map<String, dynamic>>[];
+
+    for (final conflict in conflicts) {
+      final result = resolve(conflict, strategy);
+      if (result.isLeft()) {
+        return Left(result.fold((l) => l, (r) => const DatabaseFailure('Unexpected success')));
+      }
+      resolved.add(result.fold((l) => throw l, (r) => r));
+    }
+
+    return Right(resolved);
+  }
+}

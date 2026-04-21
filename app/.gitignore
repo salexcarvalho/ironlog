@@ -1,0 +1,27 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+pubspec.lock
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated
+lib/generated/*.g.dart
+lib/generated/*.freezed.dart
+
+# Firebase
+google-services.json
+GoogleService-Info.plist
+
+# Local
+.env
+linux/
+.flutter-plugins-dependencies

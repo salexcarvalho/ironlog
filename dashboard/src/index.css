@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #ff6b35;
+  --brand-primary-dark: #e55a25;
+  --brand-secondary: #0b1220;
+  --glass-stroke: rgba(255, 255, 255, 0.11);
+  --glass-surface: rgba(255, 255, 255, 0.045);
+  --glass-surface-soft: rgba(255, 255, 255, 0.028);
+  --text-premium: #f8fafc;
+
+  font-family: "Manrope", "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 500px at -10% -20%, color-mix(in srgb, var(--brand-primary) 28%, transparent), transparent),
+    radial-gradient(1000px 460px at 115% 0%, color-mix(in srgb, #3b82f6 30%, #000), transparent),
+    radial-gradient(900px 420px at 50% 120%, color-mix(in srgb, #0ea5e9 18%, transparent), transparent),
+    #090b10;
+  color: var(--text-premium);
+}
+
+.text-orange {
+  color: var(--brand-primary) !important;
+}
+
+.bg-orange {
+  background-color: var(--brand-primary) !important;
+}
+
+.hover\:bg-orange-dark:hover {
+  background-color: var(--brand-primary-dark) !important;
+}
+
+.focus\:ring-orange:focus {
+  --tw-ring-color: var(--brand-primary) !important;
+}
+
+.peer:checked ~ .peer-checked\:bg-orange {
+  background-color: var(--brand-primary) !important;
+}
+
+.btn-brand {
+  background: linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark));
+}
+
+.card-elevated {
+  border: 1px solid var(--glass-stroke);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.018)),
+    linear-gradient(135deg, color-mix(in srgb, var(--brand-secondary) 82%, transparent), rgba(0, 0, 0, 0.12));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.32);
+}
+
+.brand-strip {
+  background: linear-gradient(90deg, var(--brand-primary), color-mix(in srgb, var(--brand-secondary) 70%, black));
+}
+
+.glass-card {
+  border: 1px solid var(--glass-stroke);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
+    linear-gradient(180deg, rgba(11, 18, 32, 0.55), rgba(11, 18, 32, 0.34));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+}
+
+.glass-subcard {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, var(--glass-surface), var(--glass-surface-soft));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-input {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--brand-primary) 60%, #ffffff);
+  box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.18);
+}
+
+.hover-lift {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.26);
+}

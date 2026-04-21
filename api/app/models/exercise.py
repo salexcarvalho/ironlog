@@ -1,0 +1,35 @@
+"""IronLog API — Exercise and MuscleGroup models."""
+
+from datetime import datetime
+from sqlmodel import SQLModel, Field
+
+from app.core.datetime_utils import utc_now_naive
+
+
+class MuscleGroupModel(SQLModel, table=True):
+    __tablename__ = "muscle_groups"
+
+    id: str = Field(primary_key=True)
+    name: str
+    color_hex: str = Field(default="#FFFFFF")
+
+
+class ExerciseModel(SQLModel, table=True):
+    __tablename__ = "exercises"
+
+    id: str = Field(primary_key=True)
+    name: str = Field(index=True)
+    muscle_group_id: str | None = Field(default=None, foreign_key="muscle_groups.id")
+    modality: str = Field(default="strength", index=True)
+    tracking_type: str = Field(default="strength")
+    description: str | None = Field(default=None)
+    image_asset: str | None = Field(default=None)
+    is_default: bool = Field(default=True)
+    user_id: str | None = None
+    gym_id: str | None = Field(default=None, foreign_key="gyms.id", index=True)
+    source_exercise_id: str | None = Field(
+        default=None,
+        foreign_key="exercises.id",
+        index=True,
+    )
+    created_at: datetime = Field(default_factory=utc_now_naive)

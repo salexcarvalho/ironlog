@@ -1,0 +1,314 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:dartz/dartz.dart';
+
+import '../errors/failures.dart';
+import '../../features/workouts/domain/entities/workout_session.dart';
+import '../../features/workouts/domain/entities/workout_template.dart';
+import '../../features/gamification/domain/entities/gamification.dart';
+
+/// Cloud sync service — handles backup and sync with cloud API.
+///
+/// Production implementation with real API calls.
+class CloudSyncService {
+  static final CloudSyncService _instance = CloudSyncService._internal();
+  factory CloudSyncService() => _instance;
+  CloudSyncService._internal();
+
+  String? _baseUrl;
+  String? _authToken;
+  bool _isSyncEnabled = false;
+  DateTime? _lastSyncAt;
+
+  /// Initialize sync service with API base URL and auth token.
+  Future<void> initialize({
+    required String baseUrl,
+    required String authToken,
+    required bool isPremium,
+  }) async {
+    _baseUrl = baseUrl;
+    _authToken = authToken;
+    _isSyncEnabled = isPremium; // Only premium users can sync
+  }
+
+  /// Check if sync is enabled.
+  bool get isSyncEnabled => _isSyncEnabled && _baseUrl != null && _authToken != null;
+
+  /// Get last sync timestamp.
+  DateTime? get lastSyncAt => _lastSyncAt;
+
+  /// Push local changes to cloud.
+  Future<Either<Failure, SyncResult>> push({
+    required List<WorkoutSession> sessions,
+    required List<WorkoutTemplate> templates,
+    required Streak streak,
+    required UserLevel level,
+  }) async {
+    if (!isSyncEnabled) {
+      return const Left(PremiumRequiredFailure());
+    }
+
+    try {
+      final operations = <Map<String, dynamic>>[];
+
+      // Add sessions
+      for (final session in sessions) {
+        operations.add({
+          'type': 'create',
+          'entity': 'workout_session',
+          'id': session.id,
+          'data': _sessionToMap(session),
+          'local_timestamp': DateTime.now().toIso8601String(),
+        });
+      }
+
+      // Add templates
+      for (final template in templates) {
+        operations.add({
+          'type': 'create',
+          'entity': 'workout_template',
+          'id': template.id,
+          'data': _templateToMap(template),
+          'local_timestamp': DateTime.now().toIso8601String(),
+        });
+      }
+
+      // Add streak
+      operations.add({
+        'type': 'update',
+        'entity': 'streak',
+        'id': streak.id,
+        'data': {
+          'current_streak': streak.currentStreak,
+          'longest_streak': streak.longestStreak,
+          'last_workout_date': streak.lastWorkoutDate?.toIso8601String(),
+        },
+        'local_timestamp': DateTime.now().toIso8601String(),
+      });
+
+      final response = await http.post(
+        Uri.parse('$_baseUrl/sync/push'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_authToken',
+        },
+        body: jsonEncode({
+          'operations': operations,
+          'last_sync_at': _lastSyncAt?.toIso8601String(),
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        _lastSyncAt = DateTime.now();
+
+        return Right(SyncResult(
+          syncedSessions: sessions.length,
+          syncedTemplates: templates.length,
+          conflicts: data['conflicts']?.length ?? 0,
+          lastSyncAt: _lastSyncAt!,
+        ));
+      } else {
+        return Left(DatabaseFailure('Sync failed: ${response.statusCode}'));
+      }
+    } catch (e) {
+      return Left(DatabaseFailure('Sync failed: $e'));
+    }
+  }
+
+  /// Pull cloud changes to local.
+  Future<Either<Failure, Map<String, dynamic>>> pull({
+    DateTime? lastSyncAt,
+  }) async {
+    if (!isSyncEnabled) {
+      return const Left(PremiumRequiredFailure());
+    }
+
+    try {
+      final uri = Uri.parse('$_baseUrl/sync/pull').replace(
+        queryParameters: {
+          if (lastSyncAt != null) 'last_sync_at': lastSyncAt.toIso8601String(),
+        },
+      );
+
+      final response = await http.get(
+        uri,
+        headers: {
+          'Authorization': 'Bearer $_authToken',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        _lastSyncAt = DateTime.now();
+        if (data is Map<String, dynamic>) {
+          final wrapped = data['data'];
+          if (wrapped is Map<String, dynamic>) {
+            return Right(wrapped);
+          }
+          return Right(data);
+        }
+        return const Right({});
+      } else {
+        return Left(DatabaseFailure('Pull failed: ${response.statusCode}'));
+      }
+    } catch (e) {
+      return Left(DatabaseFailure('Pull failed: $e'));
+    }
+  }
+
+  /// Perform full sync (push + pull).
+  Future<Either<Failure, SyncResult>> sync({
+    required List<WorkoutSession> sessions,
+    required List<WorkoutTemplate> templates,
+    required Streak streak,
+    required UserLevel level,
+  }) async {
+    // Push first
+    final pushResult = await push(
+      sessions: sessions,
+      templates: templates,
+      streak: streak,
+      level: level,
+    );
+
+    if (pushResult.isLeft()) {
+      return pushResult;
+    }
+
+    // Then pull
+    final pullResult = await pull(lastSyncAt: _lastSyncAt);
+
+    if (pullResult.isLeft()) {
+      return Left(pullResult.fold((l) => l, (r) => const DatabaseFailure('Pull returned unexpected data')));
+    }
+
+    return pushResult;
+  }
+
+  /// Resolve a sync conflict.
+  Future<Either<Failure, void>> resolveConflict({
+    required String entityId,
+    required String entityType,
+    required String resolution, // 'local' | 'server' | 'custom'
+    Map<String, dynamic>? customData,
+  }) async {
+    if (!isSyncEnabled) {
+      return const Left(PremiumRequiredFailure());
+    }
+
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/sync/resolve'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_authToken',
+        },
+        body: jsonEncode({
+          'entity': entityType,
+          'id': entityId,
+          'resolution': resolution,
+          'custom_data': customData,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        return const Right(null);
+      } else {
+        return Left(DatabaseFailure('Resolve failed: ${response.statusCode}'));
+      }
+    } catch (e) {
+      return Left(DatabaseFailure('Resolve failed: $e'));
+    }
+  }
+
+  /// Export data as JSON for backup.
+  String exportToJson({
+    required List<WorkoutSession> sessions,
+    required List<WorkoutTemplate> templates,
+    required Streak streak,
+    required UserLevel level,
+  }) {
+    final data = {
+      'version': '1.0',
+      'exported_at': DateTime.now().toIso8601String(),
+      'sessions': sessions.map(_sessionToMap).toList(),
+      'templates': templates.map(_templateToMap).toList(),
+      'streak': _streakToMap(streak),
+      'level': _levelToMap(level),
+    };
+
+    return jsonEncode(data);
+  }
+
+  Map<String, dynamic> _sessionToMap(WorkoutSession session) {
+    return {
+      'id': session.id,
+      'name': session.name,
+      'template_id': session.templateId,
+      'started_at': session.startedAt.toIso8601String(),
+      'finished_at': session.finishedAt?.toIso8601String(),
+      'duration_minutes': session.durationMinutes,
+      'total_volume_kg': session.totalVolumeKg,
+      'notes': session.notes,
+      'exercises': session.exercises.map((e) => {
+        'id': e.id,
+        'exercise_id': e.exerciseId,
+        'weight_kg': e.weightKg,
+        'reps': e.reps,
+        'sets': e.sets,
+        'order_index': e.orderIndex,
+        'notes': e.notes,
+      }).toList(),
+    };
+  }
+
+  Map<String, dynamic> _templateToMap(WorkoutTemplate template) {
+    return {
+      'id': template.id,
+      'name': template.name,
+      'description': template.description,
+      'exercises': template.exercises.map((e) => {
+        'id': e.id,
+        'exercise_id': e.exerciseId,
+        'order_index': e.orderIndex,
+        'default_weight_kg': e.defaultWeightKg,
+        'default_reps': e.defaultReps,
+        'default_sets': e.defaultSets,
+      }).toList(),
+    };
+  }
+
+  Map<String, dynamic> _streakToMap(Streak streak) {
+    return {
+      'id': streak.id,
+      'current_streak': streak.currentStreak,
+      'longest_streak': streak.longestStreak,
+      'last_workout_date': streak.lastWorkoutDate?.toIso8601String(),
+    };
+  }
+
+  Map<String, dynamic> _levelToMap(UserLevel level) {
+    return {
+      'id': level.id,
+      'level': level.level,
+      'xp': level.xp,
+      'title': level.title,
+    };
+  }
+}
+
+/// Result of a sync operation.
+class SyncResult {
+  final int syncedSessions;
+  final int syncedTemplates;
+  final int conflicts;
+  final DateTime lastSyncAt;
+
+  const SyncResult({
+    required this.syncedSessions,
+    required this.syncedTemplates,
+    required this.conflicts,
+    required this.lastSyncAt,
+  });
+}

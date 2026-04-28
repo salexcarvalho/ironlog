@@ -51,9 +51,10 @@ class StorageService:
                     ]
                 }
                 self.client.set_bucket_policy(self.bucket, json.dumps(policy))
-        except S3Error as e:
-            # Em caso de falha de conexão com o Minio, logar.
-            print(f"Error ensuring bucket {self.bucket}: {e}")
+        except Exception as e:
+            # Em caso de falha de conexão com o Minio (incluindo erros de rede), logar
+            # sem interromper a inicialização da aplicação.
+            print(f"Warning: could not ensure storage bucket '{self.bucket}': {e}")
 
     def upload_file(self, file_content: bytes, filename: str, content_type: str = "image/jpeg") -> str:
         """

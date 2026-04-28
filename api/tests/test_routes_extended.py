@@ -159,7 +159,7 @@ def test_reset_password_full_flow(fresh_client: TestClient):
     async def _get_reset_entry():
         async with async_session_factory() as session:
             result = await session.execute(
-                select(PasswordResetToken).where(PasswordResetToken.used == False)  # noqa: E712
+                select(PasswordResetToken).where(PasswordResetToken.used.is_(False))
             )
             entries = result.scalars().all()
             return entries[-1] if entries else None

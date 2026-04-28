@@ -30,9 +30,18 @@ def _make_storage_mock() -> MagicMock:
     return mock
 
 
-# Patch Minio constructor to avoid network call on StorageService.__init__
+# Patch Minio constructor to avoid network call on StorageService.__init__.
+# The patcher is started at session scope and cleaned up automatically.
 _minio_patcher = patch("minio.Minio", autospec=True)
-_minio_patcher.start()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _mock_minio_session():
+    """Start and stop the Minio mock for the entire test session."""
+    _minio_patcher.start()
+    yield
+    _minio_patcher.stop()
+
 
 # Patch the module-level ``storage`` singleton before app import
 _storage_module = types.ModuleType("app.services.storage")

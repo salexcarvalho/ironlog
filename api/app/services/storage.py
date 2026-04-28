@@ -7,6 +7,11 @@ import uuid
 from io import BytesIO
 from typing import Optional
 
+try:
+    from urllib3.exceptions import HTTPError as _Urllib3HTTPError
+except ImportError:  # pragma: no cover
+    _Urllib3HTTPError = OSError  # type: ignore[misc,assignment]
+
 # Leitura básica de variáveis de ambiente - na refatoração real use o pydantic Settings (core/config.py)
 MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "localhost:9000")
 MINIO_PUBLIC_ENDPOINT = os.getenv("MINIO_PUBLIC_ENDPOINT", MINIO_ENDPOINT)
@@ -51,9 +56,10 @@ class StorageService:
                     ]
                 }
                 self.client.set_bucket_policy(self.bucket, json.dumps(policy))
-        except Exception as e:
-            # Em caso de falha de conexão com o Minio (incluindo erros de rede), logar
-            # sem interromper a inicialização da aplicação.
+        except (S3Error, OSError, ConnectionError, TimeoutError, _Urllib3HTTPError) as e:
+            # Catch MinIO S3 errors and network connectivity errors (including urllib3's
+            # MaxRetryError/NewConnectionError) so the app can start when storage is
+            # unavailable in dev or CI environments.
             print(f"Warning: could not ensure storage bucket '{self.bucket}': {e}")
 
     def upload_file(self, file_content: bytes, filename: str, content_type: str = "image/jpeg") -> str:

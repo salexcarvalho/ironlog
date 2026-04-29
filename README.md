@@ -103,6 +103,9 @@ make db-migrate       # Roda migrations
 | [📐 Specs](SPECS.md) | Especificações técnicas detalhadas |
 | [📱 App README](app/README.md) | Setup, estrutura, features do app |
 | [🔌 API README](api/README.md) | Setup, endpoints, Docker, admin |
+| [🗂️ Migration Notes](MIGRATION_NOTES.md) | Migração para monorepo (Abril 2026) |
+| [🔀 Workflow](WORKFLOW.md) | GitFlow, branches, commits, releases |
+| [🤝 Contributing](CONTRIBUTING.md) | Guia de contribuição |
 
 ---
 
@@ -174,9 +177,9 @@ make db-migrate       # Roda migrations
 
 | Domínio/Tabela | Registros | Descrição |
 |--------|-----------|-----------|
-| `users`, `password_reset_tokens` | ∞ | Auth e segurança |
+| `users`, `password_reset_tokens` | ∞ | Auth e segurança (`is_superuser` para superadmin) |
 | `gyms`, `gym_memberships`, `permissions` | ∞ | Multi-tenant + RBAC |
-| `muscle_groups`, `exercises` | 8/80 + ∞ | Catálogo + customizações |
+| `muscle_groups`, `exercises` | 8/80 + ∞ | Catálogo + customizações (exercises tem campo `description`) |
 | `workout_sessions`, `workout_session_exercises`, `sync_log` | ∞ | Treinos e sync |
 | `workout_templates`, `workout_template_exercises`, `community_templates` | ∞ | Templates locais/comunidade |
 | `consultations`, `consultation_messages`, `consultation_slots` | ∞ | Consultorias e agenda |
@@ -196,6 +199,7 @@ make db-migrate       # Roda migrations
 | `api` | 8000 | FastAPI application |
 | `postgres` | 5432 | PostgreSQL 16 |
 | `redis` | 6379 | Redis 7 |
+| `minio` | 9000 / 9001 | MinIO (object storage: avatares, logos) |
 | `pgadmin` | 5050 | PgAdmin 4 (dev) |
 | `nginx` | 80/443 | Reverse proxy (prod) |
 

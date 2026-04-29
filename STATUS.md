@@ -2,7 +2,7 @@
 
 > Documento vivo de acompanhamento de progresso por fase.
 >
-> **Última atualização:** 2026-04-12
+> **Última atualização:** 2026-04-29
 
 ---
 
@@ -32,6 +32,7 @@ Phase 5: ████████████████████ 100%
 
 Trilha ativa:
 - **Branding, White-Label & Gamificação**: implementação completa (API + Dashboard + App). Zero erros de compilação. Pendente: validação E2E e go-live.
+- **Monorepo**: migração concluída (Abril 21, 2026). Três repositórios independentes unificados. CI/CD, GitFlow e CODEOWNERS configurados. Pendentes: push para origin/main, branches `develop`, branch protection rules e piloto de CI/CD.
 
 ---
 
@@ -52,7 +53,58 @@ Escopo alvo:
 
 ---
 
-## ✅ Phase 1: MVP — COMPLETA
+## ✅ Monorepo Migration (v1.8.0) — CONCLUÍDO
+
+**Status:** Migração de código completa. Pendências operacionais de setup de branches/CI.
+
+### O que foi feito (Abril 21, 2026)
+
+| # | Item | Status |
+|---|------|--------|
+| 1 | Converter 3 repositórios independentes em monorepo unificado | ✅ |
+| 2 | `.gitignore` unificado (Flutter + Python + Node.js) | ✅ |
+| 3 | `docker-compose.yml` raiz consolidado (PostgreSQL + Redis + MinIO + API + Dashboard) | ✅ |
+| 4 | `Makefile` global com atalhos comuns (`make dev`, `make test`, `make lint`) | ✅ |
+| 5 | `.dockerignore` para otimizar builds | ✅ |
+| 6 | `.env.example` com variáveis padronizadas | ✅ |
+| 7 | CI/CD: `.github/workflows/ci-api.yml` (Lint + Test + Docker build) | ✅ |
+| 8 | CI/CD: `.github/workflows/ci-app.yml` (Analyze + Test + Build AAB/IPA) | ✅ |
+| 9 | CI/CD: `.github/workflows/ci-dashboard.yml` (Build + Lint + E2E + Docker build) | ✅ |
+| 10 | `.github/CODEOWNERS` com reviewers definidos | ✅ |
+| 11 | `WORKFLOW.md` — GitFlow, branches, commits, releases | ✅ |
+| 12 | `CONTRIBUTING.md` — Guia de contribuição | ✅ |
+| 13 | `MIGRATION_NOTES.md` — Registro da migração | ✅ |
+
+### Pendências pós-migração
+
+- [ ] Push para origin/main
+- [ ] Criar branch `develop` e fazer push
+- [ ] Configurar branch protection rules no GitHub
+- [ ] Validar CI/CD com PR de teste
+- [ ] Treinar team no novo fluxo
+
+---
+
+## 🔧 Hardening API — Migrations adicionais (pós-v1.7)
+
+Duas migrations adicionadas fora do ciclo de hardening original:
+
+| Migration | Revisão | Descrição |
+|-----------|---------|-----------|
+| `c4d04a4053cb_add_description_to_exercises` | `c4d04a4053cb` | Adiciona coluna `description TEXT` à tabela `exercises` (nullable, IF NOT EXISTS) |
+| `c906a90433c4_add_is_superuser_to_users` | `c906a90433c4` | Adiciona coluna `is_superuser BOOLEAN DEFAULT false` à tabela `users` |
+
+### Funcionalidades associadas
+
+- **`is_superuser`**: permite que um usuário acesse qualquer gym sem membership (bypass de tenant isolation). Usado em `core/tenant.py` e `routers/management.py`. Configurável via novo script `app/scripts/grant_superadmin.py`.
+- **`description`**: campo de texto opcional em `ExerciseModel`, exposto no modelo e disponível para futuras edições via dashboard.
+- **Novos scripts** (`api/app/scripts/`):
+  - `grant_superadmin.py` — concede role superadmin a um usuário por e-mail
+  - `convert_legacy_to_global.py` — migra dados legados de exercícios/templates do usuário seed para modo global
+
+---
+
+
 
 **Status:** Entregue e estável.
 
@@ -196,6 +248,8 @@ Validação registrada:
 | 2026-04-10 | v1.6.1-docs | 📚 Normalização dos documentos: status unificado para "implementado em código + go-live pendente" |
 | 2026-04-11 | v1.7.0-plan | 📋 Branding Architecture + White-Label App + Dashboard Restructure plans criados |
 | 2026-04-12 | v1.7.1-dev | ✅ Branding & White-Label implementado: API (migration + 7 endpoints + storage extended), Dashboard (5-tab BrandingModule + gamification expandida + engagement overview), App (TenantConfig + conditional academy selector + branding extended). Zero erros de compilação (Python, Dart, TypeScript) |
+| 2026-04-21 | v1.8.0 | 🗂️ Monorepo Migration: 3 repositórios independentes unificados em monorepo. CI/CD (3 workflows), GitFlow, CODEOWNERS, WORKFLOW.md, CONTRIBUTING.md, docker-compose raiz com MinIO |
+| 2026-04-21 | v1.8.1-dev | 🔧 Migrations adicionais: `description` em exercises, `is_superuser` em users. Novos scripts: `grant_superadmin.py`, `convert_legacy_to_global.py` |
 
 ---
 

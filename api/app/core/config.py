@@ -1,8 +1,9 @@
 """IronLog API — Application configuration."""
 
 import json
-from pydantic_settings import BaseSettings, SettingsConfigDict
+
 from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -72,6 +73,21 @@ class Settings(BaseSettings):
     seed_dashboard_admin_name: str = "Admin Geral"
     seed_dashboard_admin_email: str = "salexcarvalho@gmail.com"
     seed_dashboard_admin_password: str = "Teste@123"
+
+    # ── SonderClub White-label Seed ──
+    seed_sonderclub_enabled: bool = False
+    seed_sonderclub_gym_name: str = "SonderClub"
+    seed_sonderclub_gym_slug: str = "sonderclub"
+    seed_sonderclub_admin_name: str = "Admin SonderClub"
+    seed_sonderclub_admin_email: str = "admin@sonderclub.com"
+    seed_sonderclub_admin_password: str = "SonderClub@2025"
+    seed_sonderclub_app_name: str = "SonderClub Training"
+    seed_sonderclub_primary_color: str = "#1A1A2E"
+    seed_sonderclub_secondary_color: str = "#E94560"
+    seed_sonderclub_support_url: str | None = "https://sonderclub.com/suporte"
+    seed_sonderclub_onboarding_message: str | None = (
+        "Bem-vindo ao SonderClub! Registre seus treinos e evolua com a comunidade."
+    )
 
     # ── Premium / Billing ──
     revenuecat_webhook_secret: str | None = None

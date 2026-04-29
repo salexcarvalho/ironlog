@@ -156,6 +156,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         branding,
         management,
         ai,
+        mcp,
     )
 
     app.include_router(health.router, prefix=settings.api_prefix, tags=["Health"])
@@ -192,6 +193,11 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         ai.router,
         prefix=settings.api_prefix,
         tags=["AI"],
+    )
+    app.include_router(
+        mcp.router,
+        prefix=settings.api_prefix,
+        tags=["MCP"],
     )
 
     # ── Root ─

@@ -476,6 +476,7 @@ async def logout(
 @auth_rate_limit
 async def forgot_password(
     request: Request,
+    response: Response,
     data: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
@@ -525,6 +526,7 @@ async def forgot_password(
 @auth_rate_limit
 async def reset_password(
     request: Request,
+    response: Response,
     data: ResetPasswordRequest,
     session: AsyncSession = Depends(get_session),
 ):

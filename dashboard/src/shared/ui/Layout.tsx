@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Outlet, Link, useLocation } from 'react-router-dom'
 import { TenantSwitcher } from './TenantSwitcher'
 import { useAuthStore } from '../../shared/hooks/useAuthStore'
@@ -62,6 +63,27 @@ const NAV_SECTIONS = [
   },
 ]
 
+const SECTION_STATE_KEY = 'ironlog_sidebar_collapsed_v1'
+
+function readCollapsedState(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(SECTION_STATE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, boolean>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeCollapsedState(state: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(SECTION_STATE_KEY, JSON.stringify(state))
+  } catch {
+    // ignore (private mode / quota)
+  }
+}
+
 export function Layout() {
   const location = useLocation()
   const { user, logout } = useAuthStore()
@@ -74,6 +96,26 @@ export function Layout() {
       items: section.items.filter((item) => canAccess(item.resource, item.action)),
     }))
     .filter((section) => section.items.length > 0)
+
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => readCollapsedState())
+
+  useEffect(() => {
+    writeCollapsedState(collapsed)
+  }, [collapsed])
+
+  // Auto-expand the section that contains the active route so the user
+  // never lands on a page whose nav entry is hidden.
+  useEffect(() => {
+    const activeSection = NAV_SECTIONS.find((s) =>
+      s.items.some((i) => i.path === location.pathname),
+    )
+    if (!activeSection) return
+    setCollapsed((prev) => (prev[activeSection.label] ? { ...prev, [activeSection.label]: false } : prev))
+  }, [location.pathname])
+
+  const toggleSection = (label: string) => {
+    setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }))
+  }
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
@@ -106,27 +148,49 @@ export function Layout() {
 
         <TenantSwitcher />
 
-        <nav className="flex-1 mt-4 space-y-4">
-          {visibleSections.map((section) => (
-            <div key={section.label}>
-              <p className="text-[10px] uppercase tracking-wider text-zinc-600 mb-1 px-3">
-                {section.label}
-              </p>
-              {section.items.map((item) => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`block px-3 py-1.5 rounded-md text-sm mb-0.5 transition-colors ${
-                    location.pathname === item.path
-                      ? 'bg-zinc-800 text-white border border-zinc-700'
-                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
-                  }`}
+        <nav className="flex-1 mt-4 space-y-3">
+          {visibleSections.map((section) => {
+            const isCollapsed = !!collapsed[section.label]
+            const sectionId = `nav-section-${section.label.toLowerCase()}`
+            return (
+              <div key={section.label}>
+                <button
+                  type="button"
+                  onClick={() => toggleSection(section.label)}
+                  aria-expanded={!isCollapsed}
+                  aria-controls={sectionId}
+                  className="w-full flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-600 hover:text-zinc-400 mb-1 px-3 py-1 rounded transition-colors"
                 >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          ))}
+                  <span className="flex items-center gap-2">
+                    <span>{section.label}</span>
+                    <span className="text-zinc-700 normal-case tracking-normal text-[10px]">
+                      ({section.items.length})
+                    </span>
+                  </span>
+                  <span aria-hidden className={`text-zinc-600 transition-transform ${isCollapsed ? '' : 'rotate-90'}`}>
+                    ▸
+                  </span>
+                </button>
+                {!isCollapsed && (
+                  <div id={sectionId}>
+                    {section.items.map((item) => (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        className={`block px-3 py-1.5 rounded-md text-sm mb-0.5 transition-colors ${
+                          location.pathname === item.path
+                            ? 'bg-zinc-800 text-white border border-zinc-700'
+                            : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </nav>
 
         <div className="border-t border-zinc-800 pt-4 mt-4">

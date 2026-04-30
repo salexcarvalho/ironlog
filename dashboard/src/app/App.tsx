@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthModule } from '../modules/auth/AuthModule'
 import { Layout } from '../shared/ui/Layout'
 import { LoadingSpinner } from '../shared/ui/components'
+import { Toaster } from '../shared/ui/toast'
 import { useAuthStore } from '../shared/hooks/useAuthStore'
 import { PermissionRoute } from './PermissionRoute'
 
@@ -97,7 +98,9 @@ export function App() {
   }, [loadUser])
 
   return (
-    <Routes>
+    <>
+      <Toaster />
+      <Routes>
       <Route path="/login" element={
         isAuthenticated ? <Navigate to="/overview" replace /> : <AuthModule />
       } />
@@ -139,5 +142,6 @@ export function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }

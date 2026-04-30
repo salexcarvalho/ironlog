@@ -2,10 +2,45 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ───────────────────────────────────────────────────────────────────────────
+ * Semantic theme tokens (platform-v2 #4 — see docs/platform-v2/04-theming.md)
+ *
+ * Light is the default palette. The `data-theme="dark"` selector on <html>
+ * (set by ThemeProvider, mirrored by a tiny inline init in index.html to
+ * avoid FOUC) overrides the same token names with the dark variant.
+ *
+ * Component sweeps replacing `bg-white|gray-…|slate-…|zinc-…|neutral-…`
+ * with `bg-surface / text-fg / border-border` etc. land in PRs 4.2-4.4.
+ * ─────────────────────────────────────────────────────────────────────────── */
 :root {
+  /* Brand (kept; consumed by tailwind.config.js) */
   --brand-primary: #ff6b35;
   --brand-primary-dark: #e55a25;
   --brand-secondary: #0b1220;
+
+  /* Surfaces */
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+
+  /* Text */
+  --color-fg: #0f172a;
+  --color-fg-muted: #475569;
+  --color-fg-subtle: #94a3b8;
+
+  /* Lines */
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Accent + state */
+  --color-accent: var(--brand-primary);
+  --color-accent-fg: #ffffff;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-info: #0284c7;
+
+  /* Glass tokens (kept for legacy components) */
   --glass-stroke: rgba(255, 255, 255, 0.11);
   --glass-surface: rgba(255, 255, 255, 0.045);
   --glass-surface-soft: rgba(255, 255, 255, 0.028);
@@ -14,6 +49,29 @@
   font-family: "Manrope", "Inter", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-bg: #090b10;
+  --color-surface: #0f172a;
+  --color-surface-muted: #111827;
+
+  --color-fg: #f8fafc;
+  --color-fg-muted: #cbd5e1;
+  --color-fg-subtle: #64748b;
+
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-strong: rgba(255, 255, 255, 0.22);
+
+  --color-accent: var(--brand-primary);
+  --color-accent-fg: #ffffff;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #38bdf8;
+
+  color-scheme: dark;
 }
 
 body {
@@ -23,8 +81,8 @@ body {
     radial-gradient(1200px 500px at -10% -20%, color-mix(in srgb, var(--brand-primary) 28%, transparent), transparent),
     radial-gradient(1000px 460px at 115% 0%, color-mix(in srgb, #3b82f6 30%, #000), transparent),
     radial-gradient(900px 420px at 50% 120%, color-mix(in srgb, #0ea5e9 18%, transparent), transparent),
-    #090b10;
-  color: var(--text-premium);
+    var(--color-bg);
+  color: var(--color-fg);
 }
 
 .text-orange {

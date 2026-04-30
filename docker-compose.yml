@@ -132,6 +132,56 @@ services:
       - ironlog-network
 
   # ============================================================================
+  # ASYNC WORKERS (Celery + Redis)
+  # ============================================================================
+  # See docs/platform-v2/02-async-preaggregation.md
+  worker:
+    build:
+      context: ./api
+      target: development
+    container_name: ironlog-worker
+    env_file:
+      - ./api/.env
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/ironlog
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./api:/app
+      - /app/__pycache__
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    command: celery -A app.workers worker -l info
+    networks:
+      - ironlog-network
+
+  # Pin a single beat instance — running multiple beats would dispatch
+  # duplicate scheduled tasks.
+  beat:
+    build:
+      context: ./api
+      target: development
+    container_name: ironlog-beat
+    env_file:
+      - ./api/.env
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/ironlog
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./api:/app
+      - /app/__pycache__
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: celery -A app.workers beat -l info
+    networks:
+      - ironlog-network
+
+  # ============================================================================
   # PGADMIN (Optional - Database Management UI)
   # ============================================================================
   pgadmin:

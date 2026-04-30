@@ -11,11 +11,11 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.config import settings
 from app.core.database import ensure_runtime_schema, init_db, seed_core_reference_data
+from app.core.logger import logger, request_logger
 from app.core.middleware import ResponseEnvelopeMiddleware
 from app.core.observability import api_observability
-from app.core.runtime_seeds import run_runtime_seeds
 from app.core.rate_limiter import limiter
-from app.core.logger import request_logger, logger
+from app.core.runtime_seeds import run_runtime_seeds
 
 # ── Lifespan ──
 
@@ -141,22 +141,23 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     # ── Routers ──
 
     from app.routers import (
-        health,
-        auth,
-        users,
-        exercises,
-        sync,
         admin,
-        premium,
-        social,
-        referrals,
-        marketplace,
-        consultations,
-        whitelabel,
-        branding,
-        management,
         ai,
+        auth,
+        branding,
+        consultations,
+        exercises,
+        health,
+        management,
+        marketplace,
         mcp,
+        overview_v2,
+        premium,
+        referrals,
+        social,
+        sync,
+        users,
+        whitelabel,
     )
 
     app.include_router(health.router, prefix=settings.api_prefix, tags=["Health"])
@@ -198,6 +199,11 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         mcp.router,
         prefix=settings.api_prefix,
         tags=["MCP"],
+    )
+    app.include_router(
+        overview_v2.router,
+        prefix=f"{settings.api_prefix}/overview/v2",
+        tags=["Overview v2"],
     )
 
     # ── Root ─

@@ -295,8 +295,10 @@ async def get_overview(
     """Get enhanced dashboard overview with chart data for the current gym."""
     now = datetime.utcnow()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    # Monday of current week — using timedelta to avoid invalid day on the
-    # first week of the month (where now.day - now.weekday() may be <= 0).
+    # Monday of current week — using timedelta to avoid negative day values
+    # when the week spans across month boundaries (the previous implementation
+    # called `replace(day=now.day - now.weekday())`, which raises ValueError
+    # on the first weekdays of the month).
     week_start = today_start - timedelta(days=now.weekday())
     month_start = today_start.replace(day=1)
 

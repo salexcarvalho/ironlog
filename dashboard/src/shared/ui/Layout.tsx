@@ -1,67 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Outlet, Link, useLocation } from 'react-router-dom'
 import { TenantSwitcher } from './TenantSwitcher'
+import { CommandPalette } from './CommandPalette'
 import { useAuthStore } from '../../shared/hooks/useAuthStore'
 import { useBrandingTheme } from '../../shared/hooks/useBrandingTheme'
 import { usePermissions } from '../../shared/hooks/usePermissions'
-
-const NAV_SECTIONS = [
-  {
-    label: 'Gestão',
-    items: [
-      { label: 'Overview', path: '/overview', resource: 'overview', action: 'read' },
-      { label: 'Members', path: '/members', resource: 'members', action: 'read' },
-      { label: 'Exercícios', path: '/exercises', resource: 'exercises', action: 'read' },
-      { label: 'Grupos Musculares', path: '/muscle-groups', resource: 'muscle-groups', action: 'read' },
-      { label: 'Biblioteca IA', path: '/templates', resource: 'templates', action: 'read' },
-      { label: 'Templates (Admin)', path: '/templates/manage', resource: 'templates', action: 'read' },
-      { label: 'Consultorias', path: '/consultations-ops', resource: 'consultations', action: 'read' },
-      { label: 'Marketplace', path: '/marketplace-ops', resource: 'marketplace', action: 'read' },
-    ],
-  },
-  {
-    label: 'Social',
-    items: [
-      { label: 'Ranking', path: '/ranking', resource: 'ranking', action: 'read' },
-      { label: 'Social Ops', path: '/social-ops', resource: 'social-ops', action: 'read' },
-      { label: 'Moderação', path: '/moderation', resource: 'moderation', action: 'read' },
-      { label: 'Preferências', path: '/preferences', resource: 'preferences', action: 'read' },
-    ],
-  },
-  {
-    label: 'Gamificação',
-    items: [
-      { label: 'Visão Geral', path: '/gamification', resource: 'gamification', action: 'read' },
-    ],
-  },
-  {
-    label: 'Compliance',
-    items: [
-      { label: 'LGPD', path: '/privacy', resource: 'privacy', action: 'read' },
-      { label: 'Auditoria', path: '/audit', resource: 'audit', action: 'read' },
-      { label: 'Compliance Ops', path: '/compliance-ops', resource: 'compliance', action: 'read' },
-    ],
-  },
-  {
-    label: 'Agenda',
-    items: [
-      { label: 'Slots', path: '/agenda', resource: 'slots', action: 'read' },
-      { label: 'No-Show', path: '/noshow', resource: 'noshow', action: 'read' },
-    ],
-  },
-  {
-    label: 'Configurações',
-    items: [
-      { label: 'Branding', path: '/branding', resource: 'branding', action: 'read' },
-      { label: 'Referrals', path: '/referrals', resource: 'referrals', action: 'read' },
-      { label: 'Premium', path: '/premium', resource: 'premium', action: 'read' },
-      { label: 'Settings', path: '/settings', resource: 'settings', action: 'read' },
-      { label: 'Métricas', path: '/metrics', resource: 'metrics', action: 'read' },
-      { label: 'Qualidade', path: '/data-quality', resource: 'data-quality', action: 'read' },
-      { label: 'Permissões', path: '/permissions', resource: 'permissions', action: 'read' },
-    ],
-  },
-]
+import { NAV_SECTIONS } from '../../shared/navigation'
 
 const SECTION_STATE_KEY = 'ironlog_sidebar_collapsed_v1'
 
@@ -119,6 +63,7 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen bg-zinc-950">
+      <CommandPalette />
       {/* Sidebar */}
       <aside className="w-64 border-r border-zinc-800 bg-zinc-900/95 backdrop-blur p-4 flex flex-col overflow-y-auto">
         <div className="mb-6">
@@ -201,6 +146,11 @@ export function Layout() {
           >
             Sair
           </button>
+          <p className="text-[10px] text-zinc-600 mt-3">
+            Pressione{' '}
+            <kbd className="font-mono border border-zinc-700 rounded px-1 py-0.5 text-zinc-500">⌘K</kbd>{' '}
+            para buscar
+          </p>
         </div>
       </aside>
 

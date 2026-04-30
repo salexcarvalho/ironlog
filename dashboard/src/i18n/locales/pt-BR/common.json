@@ -1,0 +1,14 @@
+{
+  "app": {
+    "name": "IronLog"
+  },
+  "language": {
+    "label": "Idioma",
+    "pt-BR": "Português (Brasil)",
+    "en": "Inglês"
+  },
+  "errors": {
+    "generic": "Ocorreu um erro inesperado. Tente novamente.",
+    "network": "Falha de conexão. Verifique sua internet."
+  }
+}

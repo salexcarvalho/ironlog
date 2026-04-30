@@ -80,7 +80,7 @@ Each file follows the same structure so the maintainer can copy and paste:
 
 ## Status
 
-The Phase 1 work that this plan builds on top of is already on the branch
-`copilot/analyze-and-improve-dashboard` (command palette, toast notifications,
-axios error wiring). Merge that PR before starting on Platform v2 so the new
-work has a clean baseline.
+The Phase 1 work that this plan builds on top of (command palette, toast
+notifications, axios error wiring) ships in the same PR as this document.
+Merge that PR before starting on Platform v2 so the new work has a clean
+baseline.

@@ -6,9 +6,11 @@ is written so that it can be pasted as-is into a GitHub issue under a single
 **Platform v2** milestone.
 
 > **Why docs and not issues?** The agent session that produced this content
-> did not have permission to call the GitHub issue-creation API. A maintainer
-> can create the milestone and seven issues from these files in a few minutes;
-> the wording, scope, acceptance criteria and PR breakdown are ready to use.
+> did not have permission to call the GitHub issue-creation API. Run
+> [`scripts/create-platform-v2-issues.sh`](../../scripts/create-platform-v2-issues.sh)
+> from a checkout with `gh auth login` already done — it creates the
+> **Platform v2** milestone and all seven issues from these files in one
+> command. Pass `--dry-run` first to preview.
 
 ## The seven initiatives
 

@@ -4,11 +4,13 @@
  * Drop-in for the topbar / user menu. PRs 4.2-4.4 will style this with
  * semantic tokens once the sweep replaces literal color classes.
  */
+import { useTranslation } from 'react-i18next'
 import { useTheme } from '../theme/ThemeProvider'
 
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggleTheme } = useTheme()
-  const label = theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'
+  const { t } = useTranslation()
+  const label = theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')
 
   return (
     <button

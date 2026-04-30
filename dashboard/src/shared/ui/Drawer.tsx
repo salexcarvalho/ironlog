@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface DrawerProps {
   open: boolean
@@ -30,9 +31,11 @@ export function Drawer({
   onClose,
   side = 'left',
   children,
-  ariaLabel = 'Menu',
+  ariaLabel,
 }: DrawerProps) {
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const { t } = useTranslation()
+  const resolvedAriaLabel = ariaLabel ?? t('drawer.label')
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -91,11 +94,11 @@ export function Drawer({
       className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
     >
       <button
         type="button"
-        aria-label="Fechar menu"
+        aria-label={t('drawer.close')}
         onClick={onClose}
         className="absolute inset-0 h-full w-full bg-black/50"
       />

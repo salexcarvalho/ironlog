@@ -41,4 +41,22 @@ void i18n
     returnNull: false,
   })
 
+// Keep <html lang="..."> in sync with the active locale so screen readers
+// and other assistive tech announce content in the right language. The
+// initial value in index.html is "pt-BR"; this updates it after detection
+// and on every runtime locale change.
+function syncHtmlLang(lng: string): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.setAttribute('lang', lng)
+}
+
+if (i18n.isInitialized) {
+  syncHtmlLang(i18n.resolvedLanguage ?? i18n.language ?? 'pt-BR')
+} else {
+  i18n.on('initialized', () => {
+    syncHtmlLang(i18n.resolvedLanguage ?? i18n.language ?? 'pt-BR')
+  })
+}
+i18n.on('languageChanged', syncHtmlLang)
+
 export default i18n

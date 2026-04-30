@@ -7,6 +7,14 @@
     "pt-BR": "Português (Brasil)",
     "en": "Inglês"
   },
+  "theme": {
+    "switchToLight": "Ativar tema claro",
+    "switchToDark": "Ativar tema escuro"
+  },
+  "drawer": {
+    "label": "Menu",
+    "close": "Fechar menu"
+  },
   "errors": {
     "generic": "Ocorreu um erro inesperado. Tente novamente.",
     "network": "Falha de conexão. Verifique sua internet."

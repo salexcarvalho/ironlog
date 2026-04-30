@@ -7,6 +7,14 @@
     "pt-BR": "Portuguese (Brazil)",
     "en": "English"
   },
+  "theme": {
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme"
+  },
+  "drawer": {
+    "label": "Menu",
+    "close": "Close menu"
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Network error. Check your connection."

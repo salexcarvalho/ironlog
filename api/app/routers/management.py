@@ -59,6 +59,7 @@ from app.models.gym import GymModel, GymMembershipModel, PermissionModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.workout import (
     WorkoutSessionModel,
+    WorkoutSessionExerciseModel,
     WorkoutTemplateModel,
     WorkoutTemplateExerciseModel,
 )
@@ -293,9 +294,13 @@ async def get_overview(
 ):
     """Get enhanced dashboard overview with chart data for the current gym."""
     now = datetime.utcnow()
-    week_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    week_start = week_start.replace(day=now.day - now.weekday())  # Monday
-    month_start = week_start.replace(day=1)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    # Monday of current week — using timedelta to avoid negative day values
+    # when the week spans across month boundaries (the previous implementation
+    # called `replace(day=now.day - now.weekday())`, which raises ValueError
+    # on the first weekdays of the month).
+    week_start = today_start - timedelta(days=now.weekday())
+    month_start = today_start.replace(day=1)
 
     # Total and active members
     members_result = await session.execute(
@@ -365,20 +370,32 @@ async def get_overview(
             session_count=row.session_count if row else 0,
         ))
 
-    # S2: Top exercises this week (by frequency)
+    # S2: Top exercises this week (by frequency across sessions)
     top_exercises_result = await session.execute(
         select(
-            func.count(WorkoutSessionModel.id).label("count"),
+            ExerciseModel.name.label("label"),
+            func.count(func.distinct(WorkoutSessionExerciseModel.session_id)).label("value"),
+        )
+        .join(
+            WorkoutSessionExerciseModel,
+            WorkoutSessionExerciseModel.exercise_id == ExerciseModel.id,
+        )
+        .join(
+            WorkoutSessionModel,
+            WorkoutSessionModel.id == WorkoutSessionExerciseModel.session_id,
         )
         .join(UserModel, WorkoutSessionModel.user_id == UserModel.id)
         .join(GymMembershipModel, UserModel.id == GymMembershipModel.user_id)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
         .where(WorkoutSessionModel.started_at >= week_start)
+        .group_by(ExerciseModel.id, ExerciseModel.name)
+        .order_by(func.count(func.distinct(WorkoutSessionExerciseModel.session_id)).desc())
+        .limit(5)
     )
-    top_exercises_count = top_exercises_result.scalar() or 0
 
     top_exercises = [
-        {"label": "Total Sessions", "value": top_exercises_count},
+        {"label": row.label, "value": int(row.value)}
+        for row in top_exercises_result.all()
     ]
 
     return EnhancedOverviewResponse(

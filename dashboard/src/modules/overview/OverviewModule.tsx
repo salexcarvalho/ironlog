@@ -6,6 +6,7 @@ import {
 } from 'recharts'
 import { api } from '../../infra/api'
 import { StatCard, SectionHeader, LoadingSpinner, AlertBanner } from '../../shared/ui/components'
+import { useBrandingTheme } from '../../shared/hooks/useBrandingTheme'
 
 interface VolumeDataPoint {
   date: string
@@ -138,8 +139,13 @@ function AlertWidget({ alerts }: { alerts: Alert[] }) {
   )
 }
 
-function WeeklyHeatmap({ data }: { data: VolumeDataPoint[] }) {
+function WeeklyHeatmap({ data, brandColor }: { data: VolumeDataPoint[]; brandColor: string }) {
   const max = Math.max(...data.map((d) => d.session_count), 1)
+  // Convert hex (#RRGGBB) to rgba(r,g,b,a) for variable alpha intensity.
+  const hex = brandColor.replace('#', '')
+  const r = parseInt(hex.slice(0, 2), 16) || 255
+  const g = parseInt(hex.slice(2, 4), 16) || 107
+  const b = parseInt(hex.slice(4, 6), 16) || 53
   return (
     <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
       <p className="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-3">Heatmap Semanal</p>
@@ -151,7 +157,7 @@ function WeeklyHeatmap({ data }: { data: VolumeDataPoint[] }) {
             <div key={d.date} className="flex flex-col items-center gap-2">
               <div
                 className="w-9 h-9 rounded-lg border border-zinc-800"
-                style={{ backgroundColor: `rgba(255,107,53,${alpha})` }}
+                style={{ backgroundColor: `rgba(${r},${g},${b},${alpha})` }}
                 title={`${formatWeekDate(d.date)} • ${d.session_count} treinos`}
               />
               <span className="text-[10px] text-zinc-500">{formatWeekDate(d.date).split(' ')[0]}</span>
@@ -224,6 +230,9 @@ function EngagementCard({
 }
 
 export function OverviewModule() {
+  const { theme } = useBrandingTheme()
+  const brandColor = theme.primary
+
   const { data, isLoading, error } = useQuery({
     queryKey: ['overview'],
     queryFn: async () => {
@@ -346,8 +355,8 @@ export function OverviewModule() {
               <AreaChart data={data.weekly_volume} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="volGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#FF6B35" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#FF6B35" stopOpacity={0.03} />
+                    <stop offset="5%" stopColor={brandColor} stopOpacity={0.35} />
+                    <stop offset="95%" stopColor={brandColor} stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -357,7 +366,7 @@ export function OverviewModule() {
                 <Area
                   type="monotone"
                   dataKey="total_volume_kg"
-                  stroke="#FF6B35"
+                  stroke={brandColor}
                   strokeWidth={2.5}
                   fill="url(#volGrad)"
                   name="Volume (kg)"
@@ -386,7 +395,7 @@ export function OverviewModule() {
                 <XAxis type="number" stroke="#555" fontSize={10} />
                 <YAxis type="category" dataKey="label" stroke="#555" fontSize={10} width={90} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Bar dataKey="value" fill="#FF6B35" radius={[0, 4, 4, 0]} name="Treinos" />
+                <Bar dataKey="value" fill={brandColor} radius={[0, 4, 4, 0]} name="Treinos" />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -399,7 +408,7 @@ export function OverviewModule() {
 
       {/* Engagement Widgets */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-        <WeeklyHeatmap data={data.weekly_volume} />
+        <WeeklyHeatmap data={data.weekly_volume} brandColor={brandColor} />
         <TopLeaderboard entries={leaderboard} />
         <AlertWidget alerts={alerts ?? []} />
       </div>
@@ -412,8 +421,8 @@ export function OverviewModule() {
           <AreaChart data={growth} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
             <defs>
               <linearGradient id="growthGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#FF6B35" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#FF6B35" stopOpacity={0.05} />
+                <stop offset="5%" stopColor={brandColor} stopOpacity={0.3} />
+                <stop offset="95%" stopColor={brandColor} stopOpacity={0.05} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -423,7 +432,7 @@ export function OverviewModule() {
             <Area
               type="monotone"
               dataKey="session_count"
-              stroke="#FF6B35"
+              stroke={brandColor}
               strokeWidth={2.2}
               fill="url(#growthGrad)"
               name="Sessões"
@@ -431,9 +440,6 @@ export function OverviewModule() {
           </AreaChart>
         </ResponsiveContainer>
       </div>
-
-      {/* Alerts Row */}
-      {alerts && <AlertWidget alerts={alerts} />}
 
       {/* Footer */}
       <p className="text-xs text-zinc-700 text-right mt-4">

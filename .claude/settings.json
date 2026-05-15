@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [],
+    "deny": [
+      "Read(.env)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*secret*)",
+      "Read(**/*token*)",
+      "Read(**/*credential*)",
+      "Edit(api/alembic/versions/*)"
+    ]
+  },
+  "hooks": {
+    "pre_task": ".claude/hooks/pre-task.md",
+    "post_task": ".claude/hooks/post-task.md"
+  },
+  "context_files": [
+    "AGENTS.md",
+    ".ai/context.md",
+    ".ai/commands.md"
+  ]
+}

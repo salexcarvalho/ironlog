@@ -2,7 +2,7 @@
 
 > Documento vivo de acompanhamento de progresso por fase.
 >
-> **Última atualização:** 2026-04-29
+> **Última atualização:** 2026-06-30 (seções de Monorepo e Branding revisadas via auditoria real de `git log`/`git branch -a`; demais seções datam de 2026-04-29)
 
 ---
 
@@ -32,7 +32,7 @@ Phase 5: ████████████████████ 100%
 
 Trilha ativa:
 - **Branding, White-Label & Gamificação**: implementação completa (API + Dashboard + App). Zero erros de compilação. Pendente: validação E2E e go-live.
-- **Monorepo**: migração concluída (Abril 21, 2026). Três repositórios independentes unificados. CI/CD, GitFlow e CODEOWNERS configurados. Pendentes: push para origin/main, branches `develop`, branch protection rules e piloto de CI/CD.
+- **Monorepo**: migração concluída (Abril 21, 2026). Três repositórios independentes unificados. CI/CD, GitFlow e CODEOWNERS configurados. Branch `develop` **já pushada** (commits até 2026-05-15). Pendentes: sincronizar `origin/main` (ainda parado em 2026-04-29), branch protection rules e piloto de CI/CD com PR de teste.
 
 ---
 
@@ -55,7 +55,7 @@ Escopo alvo:
 
 ## ✅ Monorepo Migration (v1.8.0) — CONCLUÍDO
 
-**Status:** Migração de código completa. Pendências operacionais de setup de branches/CI.
+**Status:** Migração de código completa. Branch `develop` sincronizada com origin. Pendências operacionais restantes: `main`, branch protection e validação de CI/CD com PR real.
 
 ### O que foi feito (Abril 21, 2026)
 
@@ -77,9 +77,9 @@ Escopo alvo:
 
 ### Pendências pós-migração
 
-- [ ] Push para origin/main
-- [ ] Criar branch `develop` e fazer push
-- [ ] Configurar branch protection rules no GitHub
+- [x] Criar branch `develop` e fazer push — concluído (commits até 2026-05-15, confirmado via `git branch -a`)
+- [ ] Sincronizar `origin/main` com `develop` (preparar PR `develop` → `main`)
+- [ ] Configurar branch protection rules no GitHub (ação manual — ver checklist em [`.claude/workflows/release.md`](.claude/workflows/release.md))
 - [ ] Validar CI/CD com PR de teste
 - [ ] Treinar team no novo fluxo
 
@@ -307,8 +307,8 @@ Status: **Código completo**. Python, Dart e TypeScript compilam sem erros.
 
 ### Pendências para Go-Live
 
-- [ ] Rodar `alembic upgrade head`
-- [ ] Instalar Pillow (`pip install Pillow`) para auto-resize de ícones
+- [x] Instalar Pillow (`pillow>=10.0.0` adicionado a `api/pyproject.toml`, instalado em venv) — concluído 2026-06-30
+- [ ] Rodar `alembic upgrade head` — **bloqueado**: descoberto em 2026-06-30 que a migration falha em banco vazio por dependência de bootstrap quebrado (ver RISK-011 em [`.claude/context/risks.md`](.claude/context/risks.md))
 - [ ] Validar uploads end-to-end com MinIO ativo
 - [ ] Dashboard E2E staging com API real
 - [ ] Testar build per-academia (`--dart-define=ACADEMY_SLUG=...`)

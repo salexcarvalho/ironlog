@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlmodel import SQLModel
 
 from app.core.config import settings
+import app.models  # noqa: F401  # registers all tables on SQLModel.metadata before create_all()
 
 # ── Async Engine ──
 

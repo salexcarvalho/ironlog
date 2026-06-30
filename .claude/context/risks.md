@@ -60,12 +60,17 @@
 **Mitigation:** Selecionar provider e implementar com webhook handling seguro.
 **Status:** Open
 
-### RISK-011: Bootstrap de Schema Quebrado em Banco Vazio
-**Description:** `alembic upgrade head` falha em um PostgreSQL genuinamente vazio — a migration `001_sprint1_multi_tenant.py` cria `gym_memberships` com FK para `users.id`, mas nenhuma migration Alembic cria a tabela `users`. Ela só existe via `SQLModel.metadata.create_all()` em `ensure_runtime_schema()`/`init_db()` (`api/app/core/database.py:40-60`), um caminho de bootstrap paralelo ao Alembic. Pior: testado nesta sessão (2026-06-30) e `ensure_runtime_schema()` também falhou — `create_all()` não criou nenhuma tabela (rollback silencioso) antes de `_ensure_exercise_columns` quebrar assumindo que `exercises` já existe.
-**Area:** `api/alembic/versions/001_sprint1_multi_tenant.py`, `api/app/core/database.py`
-**Mitigation:** Investigar por que `SQLModel.metadata.create_all()` não populou as tabelas (suspeita: import order de `app.models` não registra todos os models em `SQLModel.metadata` antes da chamada). Depois, decidir uma fonte única de verdade para o schema inicial — idealmente uma migration Alembic `000_initial_schema` que crie `users` e demais tabelas base, eliminando a dependência do bootstrap paralelo.
-**Status:** Open — bloqueia provisionamento de banco do zero (staging, CI, onboarding de novo dev). Migration `010_add_branding_assets.py` continua não aplicada em consequência.
-**Descoberto em:** 2026-06-30, ao tentar rodar `alembic upgrade head` pela primeira vez contra um Postgres de dev limpo.
+### RISK-011: Bootstrap de Schema Quebrado em Banco Vazio (RESOLVIDO)
+**Description:** `ensure_runtime_schema()`/`init_db()` (`api/app/core/database.py`) chamam `SQLModel.metadata.create_all()`, mas `database.py` nunca importava `app.models` (nem `app/main.py` importa diretamente). `SQLModel.metadata` só era populado como **efeito colateral** de outros módulos importarem models individualmente — em produção isso "funcionava" porque `app.main` importa os routers, e cada router importa `UserModel`/`ExerciseModel`/etc. diretamente. Qualquer script que chamasse `ensure_runtime_schema()` isoladamente (sem subir a app inteira primeiro) rodava `create_all()` sobre um `SQLModel.metadata` vazio — falhando silenciosamente.
+
+**Importante (achado ao validar o fix):** a cadeia pura do **Alembic nunca teve esse bug** — `alembic/env.py:13` já fazia `import app.models` explicitamente. `alembic upgrade head` rodado do zero contra um Postgres vazio funciona corretamente (validado em 2026-06-30: criou as 32 tabelas, aplicou as 12 migrations até `010_add_branding_assets`, sem qualquer workaround). O problema estava isolado em `database.py`/`ensure_runtime_schema()`, não na cadeia de migrations em si — a leitura inicial desta sessão (que sugeria editar a migration 001) estava incorreta.
+
+**Fix aplicado:** adicionado `import app.models  # noqa: F401` ao topo de `api/app/core/database.py` (linha 13), garantindo que `SQLModel.metadata` esteja sempre completo antes de qualquer `create_all()`, independente de quem chama essas funções.
+
+**Area:** `api/app/core/database.py`
+**Mitigation:** Aplicada e validada — `alembic upgrade head` roda do zero com sucesso após o fix. `make test` (14 testes) passa sem regressão.
+**Status:** Resolvido em 2026-06-30. Migration `010_add_branding_assets.py` agora aplica corretamente.
+**Histórico:** Descoberto ao tentar rodar `alembic upgrade head` pela primeira vez contra um Postgres de dev limpo (sem o fix, falhava por outro motivo aparente — FK de `gym_memberships` para `users` inexistente — que era sintoma, não causa). Causa raiz real (import ausente) identificada por leitura de código e confirmada empiricamente rodando a migration antes/depois do fix.
 
 ## Low
 

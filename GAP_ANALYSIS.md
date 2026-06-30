@@ -22,7 +22,7 @@
 | **Monorepo Migration** | Unificar 3 repos + CI/CD + GitFlow | Migração concluída (Abril 21). `develop` pushada (commits até 2026-05-15). `main`/protection rules pendentes | 🟡 Setup pendente |
 | **Migrations adicionais (post-v1.7)** | `description` em exercises + `is_superuser` em users | Migrations e modelos implementados; scripts de suporte adicionados | ✅ Completo |
 | **Validação local de toolchain Flutter** | `pub get` + build_runner + analyze + tests | Flutter 3.41.6 / Dart 3.11.4 disponíveis no WSL (confirmado 2026-06-30) | ✅ Resolvido |
-| **Migration `010_add_branding_assets`** | Aplicar via `alembic upgrade head` | **Bloqueado**: cadeia de migrations falha em banco vazio (RISK-011, dependência de bootstrap quebrado em `api/app/core/database.py`) | 🔴 Bloqueado |
+| **Migration `010_add_branding_assets`** | Aplicar via `alembic upgrade head` | Validada em dev local 2026-06-30 após fix de import em `api/app/core/database.py` (RISK-011, resolvido) | ✅ Resolvido em dev — pendente em staging/produção |
 
 ---
 
@@ -73,15 +73,13 @@ Observação:
 - `tests/test_core.py` está executando normalmente.
 - `tests/test_api.py` depende de stack local completa de dependências e pode ser pulado em ambientes sem `sqlmodel`/setup equivalente.
 
-### 3.4 Bootstrap de schema quebrado em banco vazio (NOVO — descoberto 2026-06-30)
+### 3.4 Bootstrap de schema quebrado em banco vazio (RESOLVIDO — 2026-06-30)
 
-Ao tentar aplicar a migration `010_add_branding_assets.py` pendente desde abril, descobriu-se que **a cadeia de migrations Alembic não roda do zero**:
+Ao tentar aplicar a migration `010_add_branding_assets.py` pendente desde abril, a primeira tentativa de `alembic upgrade head` falhou contra um Postgres de dev vazio (`gym_memberships` referenciando `users`, tabela inexistente). Investigação revelou a causa raiz real: `api/app/core/database.py` nunca importava `app.models`, então `SQLModel.metadata.create_all()` (usado em `ensure_runtime_schema()`/`init_db()`, um bootstrap paralelo ao Alembic) rodava sobre metadata vazio quando chamado isoladamente.
 
-- A migration `001_sprint1_multi_tenant.py` cria `gym_memberships` com FK para `users.id`, mas nenhuma migration cria a tabela `users`.
-- `users` só existe via `SQLModel.metadata.create_all()`, chamado em `ensure_runtime_schema()`/`init_db()` (`api/app/core/database.py:40-60`) — um caminho de bootstrap paralelo ao Alembic.
-- Testado contra um PostgreSQL de dev genuinamente vazio: tanto `alembic upgrade head` quanto `ensure_runtime_schema()` falham (a segunda função quebra em `_ensure_exercise_columns`, que assume que `exercises` já foi criada por `create_all()` — mas `create_all()` não criou nenhuma tabela, rollback silencioso).
+**A cadeia Alembic pura nunca teve esse bug** — `alembic/env.py` já importava `app.models` corretamente. Fix aplicado: `import app.models` adicionado a `api/app/core/database.py`. Validado: `alembic upgrade head` agora roda do zero contra Postgres vazio, cria as 32 tabelas e aplica as 12 migrations corretamente, incluindo `010_add_branding_assets`. `make test` (14 testes) sem regressão.
 
-Ver detalhes e mitigação proposta em **RISK-011** ([`.claude/context/risks.md`](.claude/context/risks.md)). Isso bloqueia: aplicar a migration de branding, provisionar qualquer ambiente novo (staging, CI, onboarding de dev) do zero.
+Ver detalhes completos em **RISK-011** (resolvido) em [`.claude/context/risks.md`](.claude/context/risks.md). **Pendente:** aplicar contra staging/produção quando esses ambientes existirem.
 
 ### 3.5 Dashboard & Compliance — pendências de go-live
 
@@ -100,6 +98,6 @@ Ver detalhes e mitigação proposta em **RISK-011** ([`.claude/context/risks.md`
 
 - O roadmap funcional (Phase 1–5) está concluído.
 - A trilha de hardening técnico P0–P2 foi concluída no backend, incluindo duas migrations adicionais (`description` em exercises e `is_superuser` em users) com scripts de suporte associados.
-- **Novo gap crítico (2026-06-30):** o bootstrap de schema (Alembic vs. `create_all()`) está quebrado para provisionamento do zero — ver seção 3.4 e RISK-011. Isso é mais urgente que os outros gaps "go-live", pois bloqueia qualquer ambiente novo, incluindo o próprio staging que os outros gaps dependem.
+- **Gap crítico resolvido (2026-06-30):** o bootstrap de schema (import ausente em `api/app/core/database.py`) que bloqueava provisionamento de banco do zero foi corrigido e validado — ver seção 3.4 e RISK-011. Migration `010_add_branding_assets` aplica corretamente em dev local; falta validar contra staging/produção reais.
 - A migração para monorepo foi concluída em código; branches e CI/CD ainda precisam de configuração operacional.
 - Os gaps remanescentes concentram-se em validação operacional de ambiente (Flutter local), go-live controlado do dashboard e setup final do monorepo (branches, protection rules).

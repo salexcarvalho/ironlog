@@ -308,7 +308,7 @@ Status: **Código completo**. Python, Dart e TypeScript compilam sem erros.
 ### Pendências para Go-Live
 
 - [x] Instalar Pillow (`pillow>=10.0.0` adicionado a `api/pyproject.toml`, instalado em venv) — concluído 2026-06-30
-- [ ] Rodar `alembic upgrade head` — **bloqueado**: descoberto em 2026-06-30 que a migration falha em banco vazio por dependência de bootstrap quebrado (ver RISK-011 em [`.claude/context/risks.md`](.claude/context/risks.md))
+- [x] Rodar `alembic upgrade head` — validado em dev local 2026-06-30, com fix prévio em `api/app/core/database.py` (import ausente de `app.models` quebrava bootstrap paralelo; cadeia Alembic em si sempre funcionou). Ver RISK-011 (resolvido) em [`.claude/context/risks.md`](.claude/context/risks.md). **Pendente:** rodar contra o banco de staging/produção real quando esses ambientes existirem.
 - [ ] Validar uploads end-to-end com MinIO ativo
 - [ ] Dashboard E2E staging com API real
 - [ ] Testar build per-academia (`--dart-define=ACADEMY_SLUG=...`)

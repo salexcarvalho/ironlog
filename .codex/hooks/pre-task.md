@@ -7,8 +7,8 @@ Checks to perform BEFORE starting any coding task in IronLog.
 
 Before any task, confirm you have read:
 - [ ] `AGENTS.md` — universal rules
-- [ ] `.ai/context.md` — current project state
-- [ ] `.ai/commands.md` — verified commands
+- [ ] `.claude/context/context.md` — current project state
+- [ ] `.claude/context/commands.md` — verified commands
 - [ ] Agent file for this task type (see `.codex/config/routing.md`)
 
 ## Impact Assessment
@@ -38,4 +38,4 @@ STOP and confirm with user before proceeding if task involves:
 | Migration | last 3 migration files, related model |
 | Frontend | existing component in same module |
 | Bug fix | file with bug, test file, git log |
-| Security | `.ai/risks.md`, security docs |
+| Security | `.claude/context/risks.md`, security docs |

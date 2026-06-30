@@ -1,7 +1,7 @@
 # Skill: Documentation
 
 ## Purpose
-Criar e atualizar documentação do IronLog: docs técnicos, ADRs, README, `.ai/` context files e docstrings.
+Criar e atualizar documentação do IronLog: docs técnicos, ADRs, README, `.claude/context/` context files e docstrings.
 
 ## When to Use
 - Ao criar nova feature (atualizar docs afetados)
@@ -10,7 +10,7 @@ Criar e atualizar documentação do IronLog: docs técnicos, ADRs, README, `.ai/
 - Ao identificar documentação desatualizada
 
 ## Required Context
-- Documentação existente em `docs/` e `.ai/`
+- Documentação existente em `docs/` e `.claude/context/`
 - Código que a documentação deve descrever
 
 ## Inputs
@@ -23,12 +23,12 @@ Criar e atualizar documentação do IronLog: docs técnicos, ADRs, README, `.ai/
 Usar `docs/decisions/adr-template.md` como base.
 Campos: Título, Data, Status, Contexto, Decisão, Consequências, Alternativas.
 
-### Context Files (`.ai/`)
-- `.ai/context.md` — Resumo de contexto para agentes AI
-- `.ai/risks.md` — Riscos e status
-- `.ai/decisions.md` — Decisões arquiteturais
-- `.ai/conventions.md` — Padrões de código
-- `.ai/commands.md` — Comandos verificados
+### Context Files (`.claude/context/`)
+- `.claude/context/context.md` — Resumo de contexto para agentes AI
+- `.claude/context/risks.md` — Riscos e status
+- `.claude/context/decisions.md` — Decisões arquiteturais
+- `.claude/context/conventions.md` — Padrões de código
+- `.claude/context/commands.md` — Comandos verificados
 
 ### Technical Docs (`docs/`)
 - `docs/setup.md` — Como configurar ambiente local

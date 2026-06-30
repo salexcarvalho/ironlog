@@ -19,7 +19,7 @@ Checklist for reviewing any code change in IronLog.
 - [ ] Async functions properly awaited
 
 ### 3. Code Quality
-- [ ] Follows naming conventions (`.ai/conventions.md`)
+- [ ] Follows naming conventions (`.claude/context/conventions.md`)
 - [ ] No duplicate code (check for existing utilities)
 - [ ] No complex functions (suggest split if > 50 lines)
 - [ ] No dead code or debug prints

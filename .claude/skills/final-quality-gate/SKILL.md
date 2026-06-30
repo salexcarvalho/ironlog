@@ -21,7 +21,7 @@ Checklist final de qualidade antes de merge ou release do IronLog. Agrega todas 
 ### Code Quality
 - [ ] Lint sem erros (ruff / ESLint / flutter analyze)
 - [ ] Sem TODO/FIXME críticos adicionados sem issue
-- [ ] Código segue convenções (`.ai/conventions.md`)
+- [ ] Código segue convenções (`.claude/context/conventions.md`)
 - [ ] Sem código comentado desnecessário
 - [ ] Sem imports não utilizados
 
@@ -50,8 +50,8 @@ Checklist final de qualidade antes de merge ou release do IronLog. Agrega todas 
 - [ ] Sem breaking changes não documentadas
 
 ### Documentation
-- [ ] AGENTS.md / `.ai/context.md` atualizado se necessário
-- [ ] Novos riscos registrados em `.ai/risks.md`
+- [ ] AGENTS.md / `.claude/context/context.md` atualizado se necessário
+- [ ] Novos riscos registrados em `.claude/context/risks.md`
 - [ ] ADR criado para decisões arquiteturais
 
 ### Build

@@ -1,32 +1,5 @@
-# Prompts
+# Movido
 
-Prompts reutilizáveis para tarefas recorrentes com agentes AI no IronLog.
+Os prompts deste diretório foram movidos para [`.claude/prompts/`](../.claude/prompts/) como parte da consolidação de contexto de IA na pasta `.claude/`.
 
-## Estrutura
-
-```
-prompts/
-  README.md              # Este arquivo
-  code-review.md         # Revisão de código
-  refactor.md            # Refatoração
-  feature.md             # Nova feature
-  tests.md               # Geração de testes
-  debug.md               # Debugging
-  release.md             # Preparação de release
-  security-audit.md      # Auditoria de segurança
-  architecture-review.md # Revisão de arquitetura
-  quality-gate.md        # Quality gate final
-```
-
-## Como Usar
-
-1. Copiar o prompt relevante
-2. Substituir os placeholders `[...]`
-3. Adicionar contexto específico da tarefa
-4. Executar com o agente adequado (ver `agents/`)
-
-## Convenções
-
-- Prompts em pt-BR
-- Placeholders no formato `[DESCRIÇÃO]`
-- Sempre incluir contexto de arquivos relevantes
+Ver [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) para o índice completo.

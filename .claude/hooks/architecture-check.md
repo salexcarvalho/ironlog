@@ -44,5 +44,5 @@ Verificar impacto arquitetural de mudanças estruturais antes de aprovar.
 ## Required Output
 
 - Impacto arquitetural avaliado
-- Decisão documentada em `.ai/decisions.md` se relevante
-- Riscos novos adicionados em `.ai/risks.md` se identificados
+- Decisão documentada em `.claude/context/decisions.md` se relevante
+- Riscos novos adicionados em `.claude/context/risks.md` se identificados

@@ -11,8 +11,8 @@ Auditar riscos de segurança no IronLog seguindo OWASP Top 10 e riscos específi
 
 ## Required Context
 - Escopo da auditoria (endpoint específico, módulo, ou geral)
-- Arquitetura de auth (`.ai/architecture.md`)
-- Riscos conhecidos (`.ai/risks.md`)
+- Arquitetura de auth (`.claude/context/architecture.md`)
+- Riscos conhecidos (`.claude/context/risks.md`)
 
 ## Inputs
 - Arquivo(s) a auditar
@@ -68,5 +68,5 @@ npm audit --audit-level=high # Node.js
 
 ## Safety Rules
 - Não copiar secrets ou valores sensíveis no output
-- Documentar novos riscos em `.ai/risks.md`
+- Documentar novos riscos em `.claude/context/risks.md`
 - Riscos críticos requerem correção antes de release

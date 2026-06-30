@@ -59,13 +59,13 @@ ironlog/
 
 ## Universal Agent Rules
 
-1. **Always analyze before modifying.** Read AGENTS.md + `.ai/context.md` before any task.
+1. **Always analyze before modifying.** Read AGENTS.md + `.claude/context/context.md` before any task.
 2. **Never delete files** without explicit human confirmation.
 3. **Never expose secrets.** Do not copy .env values, tokens, passwords, or keys into any document.
 4. **Never modify production code** without understanding full impact.
 5. **Always validate real commands.** Check Makefile and package.json before suggesting commands.
 6. **Always preserve existing patterns.** Match code style, naming, and architecture conventions.
-7. **Always record relevant decisions** in `.ai/decisions.md`.
+7. **Always record relevant decisions** in `.claude/context/decisions.md`.
 8. **Always suggest tests** when changing logic.
 9. **Always evaluate security** on endpoints, inputs, auth, and permissions.
 10. **Always assess impact** on database, API contract, frontend, and deployment.
@@ -88,8 +88,9 @@ dashboard/src/modules/ → Feature modules (one per domain)
 dashboard/src/shared/  → Shared components, utils, hooks
 app/lib/features/   → Flutter feature modules
 app/lib/core/       → Flutter core (routing, DI, theme)
-.ai/                → Shared AI context (neutral, all agents)
-agents/             → Specialized agent definitions
+.claude/context/    → Shared AI context (neutral, all agents)
+.claude/agents/     → Specialized agent definitions
+.claude/            → Claude Code context layer (rules, persona, workflows, commands — see .claude/CLAUDE.md)
 specs/              → Feature specifications
 ```
 
@@ -176,7 +177,7 @@ flutter build ios       # Build iOS (requires macOS)
 ## Workflow
 
 ```
-1. Understand  → Read AGENTS.md, .ai/context.md, relevant spec
+1. Understand  → Read AGENTS.md, .claude/context/context.md, relevant spec
 2. Plan        → Identify files to change, assess impact
 3. Implement   → Small, traceable, testable changes
 4. Validate    → Run tests, lint, build

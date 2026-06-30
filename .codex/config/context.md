@@ -24,10 +24,10 @@ Branch: `develop` (active dev) | Default: `main`
 
 ## Key Files
 
-- `.ai/context.md` — Full AI context
-- `.ai/architecture.md` — Architecture details
-- `.ai/conventions.md` — Code standards
-- `.ai/risks.md` — Known risks
+- `.claude/context/context.md` — Full AI context
+- `.claude/context/architecture.md` — Architecture details
+- `.claude/context/conventions.md` — Code standards
+- `.claude/context/risks.md` — Known risks
 - `AGENTS.md` — Universal agent rules
 - `api/app/core/tenant.py` — Multi-tenant isolation (restricted)
 - `api/app/routers/auth.py` — Auth flow (restricted)

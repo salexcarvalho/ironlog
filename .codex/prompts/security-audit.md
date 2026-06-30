@@ -37,4 +37,4 @@ Output:
 ### Recommended Actions: [prioritized list]
 ```
 
-New risks must be added to `.ai/risks.md`.
+New risks must be added to `.claude/context/risks.md`.

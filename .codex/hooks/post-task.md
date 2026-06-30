@@ -41,7 +41,7 @@ ruff: no issues ✅
 ```
 
 ### 4. Risks Identified
-Any new risk discovered during the task should be added to `.ai/risks.md`.
+Any new risk discovered during the task should be added to `.claude/context/risks.md`.
 
 ### 5. Follow-up Items
 Anything that was identified but not done (out of scope):

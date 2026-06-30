@@ -37,4 +37,4 @@ Deliver:
 - Files modified (diff)
 - Regression test created
 - Confirmation: all tests pass and bug no longer reproduces
-- If architectural risk found: entry in `.ai/risks.md`
+- If architectural risk found: entry in `.claude/context/risks.md`

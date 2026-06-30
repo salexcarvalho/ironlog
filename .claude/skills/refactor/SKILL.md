@@ -12,7 +12,7 @@ Refatorar código do IronLog sem alterar comportamento externo, melhorando legib
 ## Required Context
 - Entender o comportamento atual antes de refatorar
 - Ter testes cobrindo o código a ser refatorado
-- Saber o padrão alvo (ver `.ai/conventions.md`)
+- Saber o padrão alvo (ver `.claude/context/conventions.md`)
 
 ## Inputs
 - Arquivo(s) a refatorar

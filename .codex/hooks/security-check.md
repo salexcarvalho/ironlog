@@ -33,7 +33,7 @@ Run this hook when changes touch:
 
 - **Critical finding**: Block the task and report immediately
 - **High finding**: Report in task output, must be fixed before merge
-- **Medium finding**: Add to `.ai/risks.md`, plan remediation
+- **Medium finding**: Add to `.claude/context/risks.md`, plan remediation
 
 ## Quick Scan Commands
 

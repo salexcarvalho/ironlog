@@ -6,7 +6,7 @@ Verificar qualidade, segurança e consistência do código gerado ou alterado an
 ## Checklist
 
 ### Qualidade Geral
-- [ ] Código segue padrões de `.ai/conventions.md`
+- [ ] Código segue padrões de `.claude/context/conventions.md`
 - [ ] Sem code smells óbvios (funções enormes, duplicação, magic strings)
 - [ ] Sem `print()` ou `console.log()` esquecidos em código de produção
 - [ ] Sem imports não utilizados

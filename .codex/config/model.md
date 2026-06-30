@@ -25,7 +25,7 @@
 ## Context Window
 
 - Prefer reading only relevant files (not entire project)
-- Use `.ai/context.md` as primary context injection
+- Use `.claude/context/context.md` as primary context injection
 - Limit file reads to files directly related to the task
 
 ## Notes

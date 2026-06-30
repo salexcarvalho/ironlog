@@ -30,7 +30,7 @@ Investigar e corrigir bugs no IronLog com menor impacto possível e prevenção 
 6. **Implementar** — Correção cirúrgica
 7. **Criar teste de regressão** — Garantir que o bug não volta
 8. **Validar** — Testes passam, bug não reproduz mais
-9. **Documentar** — Se causa raiz foi arquitetural, registrar em `.ai/risks.md`
+9. **Documentar** — Se causa raiz foi arquitetural, registrar em `.claude/context/risks.md`
 
 ## Validation
 ```bash
@@ -45,7 +45,7 @@ flutter test       # App
 - Arquivos modificados
 - Teste de regressão criado
 - Confirmação de que testes passam
-- Se risco arquitetural: entrada em `.ai/risks.md`
+- Se risco arquitetural: entrada em `.claude/context/risks.md`
 
 ## Safety Rules
 - Não corrigir um sintoma sem entender a causa raiz

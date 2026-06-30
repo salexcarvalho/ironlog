@@ -43,4 +43,4 @@ grep -n "@router\." api/app/routers/*.py -A 5 \
 ## Output Format
 - CRITICAL: [must fix before any deploy]
 - HIGH: [fix in current sprint]
-- MEDIUM: [track in .ai/risks.md]
+- MEDIUM: [track in .claude/context/risks.md]

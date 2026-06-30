@@ -9,7 +9,7 @@ Criar nova funcionalidade no IronLog com base em uma spec documentada, seguindo 
 
 ## Required Context
 - Spec da feature (`specs/features/nome.spec.md`)
-- Contexto de arquitetura (`.ai/architecture.md`)
+- Contexto de arquitetura (`.claude/context/architecture.md`)
 - Módulo/router existente mais próximo para seguir o padrão
 
 ## Inputs

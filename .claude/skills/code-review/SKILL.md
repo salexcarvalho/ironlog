@@ -9,7 +9,7 @@ Revisar código gerado ou alterado no IronLog, identificando bugs, inconsistênc
 - Ao revisar código legado antes de modificar
 
 ## Required Context
-- Leu `AGENTS.md` e `.ai/context.md`
+- Leu `AGENTS.md` e `.claude/context/context.md`
 - Identificou linguagem e sub-projeto (api/dashboard/app)
 - Tem o diff completo ou arquivo completo para revisão
 
@@ -20,7 +20,7 @@ Revisar código gerado ou alterado no IronLog, identificando bugs, inconsistênc
 
 ## Steps
 
-1. **Verificar padrões** — O código segue `.ai/conventions.md`?
+1. **Verificar padrões** — O código segue `.claude/context/conventions.md`?
 2. **Verificar lógica** — Existe bug, case não tratado, lógica incorreta?
 3. **Verificar segurança** — Há secret exposto, query sem tenant scope, input não validado?
 4. **Verificar testes** — Existem testes? Cobrem casos de erro?

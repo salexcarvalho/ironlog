@@ -8,12 +8,12 @@ Garantir que o agente tem contexto suficiente e identificou riscos antes de inic
 Antes de iniciar qualquer tarefa:
 
 - [ ] Leu `AGENTS.md` completo
-- [ ] Leu `.ai/context.md`
-- [ ] Leu `.ai/commands.md` para comandos reais disponíveis
+- [ ] Leu `.claude/context/context.md`
+- [ ] Leu `.claude/context/commands.md` para comandos reais disponíveis
 - [ ] Verificou spec relacionada em `specs/features/` (se for feature)
 - [ ] Identificou arquivos que serão impactados
 - [ ] Identificou comandos de validação a executar ao final
-- [ ] Verificou riscos relevantes em `.ai/risks.md`
+- [ ] Verificou riscos relevantes em `.claude/context/risks.md`
 - [ ] Planejou as mudanças antes de executar
 
 ## Blocking Conditions

@@ -108,7 +108,7 @@ dashboard/.cache/
 Thumbs.db
 .DS_Store
 *.log
-logs/
+/logs/
 *.pid
 *.seed
 
@@ -117,9 +117,9 @@ logs/
 # ============================================================================
 *.tmp
 *.temp
-.tmp/
-temp/
-cache/
+/.tmp/
+/temp/
+/cache/
 *.cache
 .cache/
 
@@ -137,14 +137,9 @@ cache/
 # CI/CD
 # ============================================================================
 .github/workflows/*.log
-ci-results/
-test-results/
+/ci-results/
+/test-results/
 .agent/
-# Ancorado na raiz de proposito: sem a barra inicial, o git aplica o padrao a
-# QUALQUER pasta chamada `data` em qualquer profundidade — foi o que manteve
-# toda a camada de dados do app Flutter (app/lib/features/*/data/) fora do
-# repositorio sem ninguem perceber.
-/data/
 
 # rtk (Rust Token Killer) - local, nao versionar
 .rtk/

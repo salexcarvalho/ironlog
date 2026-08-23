@@ -34,8 +34,14 @@ export function TenantSwitcher() {
 
   return (
     <div>
-      <label className="text-xs text-zinc-500 mb-1 block">Academia</label>
+      {/* `htmlFor`/`id` faltavam: o rótulo era visual e não estava associado ao
+          controle, então leitor de tela não o anunciava e clicar nele não
+          focava o select. */}
+      <label htmlFor="tenant-switcher" className="text-xs text-zinc-500 mb-1 block">
+        Academia
+      </label>
       <select
+        id="tenant-switcher"
         value={currentGymId ?? ''}
         onChange={(e) => selectGym(e.target.value)}
         className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-orange"

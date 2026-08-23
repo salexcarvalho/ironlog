@@ -15,9 +15,32 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
+    // Loga uma vez e grava o estado; sem isso cada teste bate em
+    // `/auth/login` e esbarra no rate limit da API.
+    {
+      name: 'setup',
+      testMatch: /auth\.setup\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.PLAYWRIGHT_CHROME_PATH
+          ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } }
+          : {}),
+      },
+    },
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        // O Chromium empacotado do Playwright não tem build para toda
+        // distribuição (Ubuntu 26.04, por exemplo). Usar o Chrome do sistema
+        // quando ele existe evita que o E2E dependa de qual distro roda o CI.
+        ...(process.env.PLAYWRIGHT_CHROME_PATH
+          ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } }
+          : {}),
+        storageState: 'tests/e2e/.auth/owner.json',
+      },
+      testIgnore: /auth\.setup\.ts/,
     },
   ],
 })

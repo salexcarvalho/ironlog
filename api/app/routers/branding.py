@@ -174,17 +174,25 @@ def _serialize_branding(b: GymBrandingModel) -> BrandingConfigResponse:
     )
 
 
-def _get_or_create_branding(
+async def _get_or_create_branding(
     session, gym_slug: str, gym_name: str, owner_user_id: str | None = None
 ) -> GymBrandingModel:
-    """Fetch existing branding or create a new one with defaults."""
-    result = session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug))
+    """Fetch existing branding or create a new one with defaults.
+
+    A sessão é assíncrona: sem o `await` o `execute` devolve uma corrotina e a
+    linha seguinte estoura em AttributeError, derrubando todos os endpoints de
+    escrita de branding com 500.
+    """
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug))
     branding = result.scalar_one_or_none()
 
     if branding is None:
+        # `owner_user_id` é UNIQUE no modelo. Gravar "" quando o dono não vem
+        # fazia a segunda academia do sistema colidir com a primeira, e todo
+        # branding a partir daí falhava com IntegrityError.
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
-            owner_user_id=owner_user_id or "",
+            owner_user_id=owner_user_id or f"unknown_{uuid.uuid4().hex[:12]}",
             gym_name=gym_name,
             gym_slug=gym_slug,
             app_name=gym_name,
@@ -217,7 +225,12 @@ async def update_branding(
     session=Depends(get_session),
 ):
     """Partial update of branding (colors, texts). Auto-increments version."""
-    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
+    )
 
     if body.app_name is not None:
         branding.app_name = body.app_name.strip()
@@ -262,7 +275,12 @@ async def upload_dashboard_logo(
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
-    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
+    )
     if variant == "2x":
         branding.dashboard_logo_2x_url = logo_url
     else:
@@ -300,7 +318,12 @@ async def upload_app_logo(
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
-    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
+    )
     branding.app_logo_url = logo_url
     branding.updated_at = datetime.utcnow()
     branding.increment_version()
@@ -330,7 +353,12 @@ async def upload_app_icons(
     """Batch upload app icons. icon_1024 auto-generates 192/512 if not provided."""
     uploads: list[AssetUploadResponse] = []
 
-    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
+    )
 
     # icon_1024 — with auto-resize to 192 and 512
     if icon_1024:
@@ -455,7 +483,12 @@ async def upload_favicon(
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar favicon: {exc}") from exc
 
-    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
+    )
     branding.favicon_url = favicon_url
     branding.updated_at = datetime.utcnow()
     branding.increment_version()

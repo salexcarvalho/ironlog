@@ -95,7 +95,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=54
+          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=55
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ironlog_test
           REDIS_URL: redis://localhost:6379/0

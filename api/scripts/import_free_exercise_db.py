@@ -95,6 +95,31 @@ MAPPING: dict[str, str] = {
     "ex_worlds_greatest_stretch": "Worlds_Greatest_Stretch",
     # ex_thoracic_rotation não tem equivalente na biblioteca; segue com o
     # ícone de modalidade até ganhar arte própria.
+    # ── Adicionados ao catálogo a partir da própria biblioteca ──
+    # O seed não tinha levantamento terra, barra fixa pronada, encolhimento
+    # nem nada de glúteo/adutor — lacunas grandes para um app de academia.
+    "ex_deadlift": "Barbell_Deadlift",
+    "ex_pullup": "Pullups",
+    "ex_shrug_barbell": "Barbell_Shrug",
+    "ex_shrug_dumbbell": "Dumbbell_Shrug",
+    "ex_back_extension": "Hyperextensions_Back_Extensions",
+    "ex_power_clean": "Power_Clean",
+    "ex_sumo_deadlift": "Sumo_Deadlift",
+    "ex_hip_thrust": "Barbell_Hip_Thrust",
+    "ex_glute_bridge": "Barbell_Glute_Bridge",
+    "ex_sumo_squat": "Plie_Dumbbell_Squat",
+    "ex_hip_abduction": "Thigh_Abductor",
+    "ex_hip_adduction": "Thigh_Adductor",
+    "ex_good_morning": "Good_Morning",
+    "ex_step_up": "Step-up_with_Knee_Raise",
+    "ex_decline_dumbbell": "Decline_Dumbbell_Bench_Press",
+    "ex_reverse_curl": "Reverse_Barbell_Curl",
+    "ex_mountain_climber": "Mountain_Climbers",
+    "ex_ab_wheel": "Ab_Roller",
+    "ex_hanging_leg_raise": "Hanging_Leg_Raise",
+    "ex_stairmaster": "Stairmaster",
+    "ex_treadmill_walk": "Walking_Treadmill",
+    "ex_farmers_walk": "Farmers_Walk",
 }
 
 

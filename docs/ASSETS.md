@@ -47,16 +47,40 @@ o campo no banco para o segundo frame.
 
 | Item | Situação |
 |---|---|
-| Exercícios no catálogo | 85 |
+| Exercícios no catálogo | **107** (eram 85) |
 | Com ilustração própria | **46** |
-| Com foto da biblioteca (2 frames) | **38** |
+| Com foto da biblioteca (2 frames) | **60** |
 | Sem imagem (ícone de modalidade) | **1** — `ex_thoracic_rotation`, sem equivalente na biblioteca |
+| Com descrição em PT-BR | **107** (100%) |
 | Ícones de modalidade | 6 SVG |
 | Animações de interface | **0** |
 | Assets de marca base | 2 SVG |
 
-Peso: 0,7 MB nas 46 próprias + 1,6 MB nos 76 frames da biblioteca = **2,3 MB** para o catálogo inteiro, contra os
+Peso: 0,7 MB nas 46 próprias + 2,4 MB nos 120 frames da biblioteca = **3,1 MB** para o catálogo inteiro, contra os
 69 MB que os PNG master ocupavam sozinhos.
+
+### 22 exercícios adicionados ao catálogo
+
+O seed tinha lacunas grandes para um app de academia — **não havia levantamento terra**, nem barra fixa pronada,
+nem encolhimento, nem nada de glúteo, abdutor ou adutor. Como a biblioteca já traz imagem e metadados, entraram
+junto:
+
+| Grupo | Adicionados |
+|---|---|
+| Costas | Levantamento Terra, Barra Fixa Pronada, Encolhimento com Barra, Encolhimento com Halteres, Hiperextensão Lombar, Power Clean |
+| Pernas | Levantamento Terra Sumô, Elevação Pélvica (Hip Thrust), Ponte de Glúteo, Agachamento Sumô, Cadeira Abdutora, Cadeira Adutora, Good Morning, Step Up |
+| Core | Mountain Climber, Roda Abdominal, Elevação de Pernas na Barra |
+| Cardio | Escada (Stairmaster), Caminhada na Esteira, Farmer's Walk |
+| Peito | Supina Declinada com Halteres |
+| Bíceps | Rosca Inversa |
+
+Todos com descrição em PT-BR escrita à mão em `scripts/seed_exercise_descriptions.py`, e com `modality` /
+`tracking_type` corretos (cardio por tempo ou distância, Mountain Climber como HIIT, Farmer's Walk e Power Clean
+como funcional).
+
+Ainda faltam grupos musculares próprios para **glúteos**, **antebraço** e **trapézio** — hoje esses exercícios
+ficam sob pernas, bíceps e costas. Criar os grupos é decisão de produto: mexe nas cores, nos filtros do app e no
+dashboard, então ficou de fora.
 
 ### Problemas encontrados no pipeline atual
 
@@ -69,21 +93,22 @@ Peso: 0,7 MB nas 46 próprias + 1,6 MB nos 76 frames da biblioteca = **2,3 MB** 
 
 ## 3. Cobertura de imagem por exercício
 
-Os 39 que estavam sem arte foram cobertos pela biblioteca, exceto um. Reproduzir com
-`python scripts/import_free_exercise_db.py`; o mapeamento id-a-id vive no próprio script e foi conferido um a um,
-porque nomes parecidos escondem movimentos diferentes.
+Reproduzir com `python scripts/import_free_exercise_db.py`; o mapeamento id-a-id vive no próprio script e foi
+conferido um a um, porque nomes parecidos escondem movimentos diferentes.
 
-| Grupo | Ilustração própria | Biblioteca | Sem imagem |
-|---|---|---|---|
-| Peito | 10 | — | — |
-| Costas | 10 | — | — |
-| Bíceps | 10 | — | — |
-| Cardio | 6 | — | — |
-| Pernas | — | 14 | — |
-| Ombros | — | 10 | — |
-| Tríceps | — | 10 | — |
-| Core / mobilidade | 10 | 4 | 1 |
-| **Total** | **46** | **38** | **1** |
+| Grupo | Ilustração própria | Biblioteca | Sem imagem | Total |
+|---|---|---|---|---|
+| Peito | 10 | 1 | — | 11 |
+| Costas | 10 | 6 | — | 16 |
+| Bíceps | 10 | 1 | — | 11 |
+| Cardio | 6 | 3 | — | 9 |
+| Pernas | — | 22 | — | 22 |
+| Ombros | — | 10 | — | 10 |
+| Tríceps | — | 10 | — | 10 |
+| Core / mobilidade | 10 | 7 | 1 | 18 |
+| **Total** | **46** | **60** | **1** | **107** |
+
+Verificado com o seeder em dry-run: 166 arquivos, 0 não encontrados.
 
 ### Dois casos onde o equivalente não é exato
 
@@ -95,7 +120,7 @@ porque nomes parecidos escondem movimentos diferentes.
 ### O único sem imagem
 
 `ex_thoracic_rotation` (Rotação Torácica) não tem equivalente na biblioteca — segue com o ícone de modalidade até
-ganhar arte própria. É o item da lista de encomenda, se você quiser fechar 100%.
+ganhar arte própria. É o único item da lista de encomenda, se você quiser fechar 100%.
 
 ---
 

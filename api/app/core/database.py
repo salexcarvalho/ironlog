@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel
 
 import app.models  # noqa: F401  # registers all tables on SQLModel.metadata before create_all()
@@ -14,11 +15,13 @@ from app.core.config import settings
 
 # ── Async Engine ──
 
-engine = create_async_engine(
-    settings.database_url,
-    echo=settings.debug,
-    pool_pre_ping=True,
-)
+_engine_kwargs: dict = {"echo": settings.debug, "pool_pre_ping": True}
+if settings.database_use_null_pool:
+    # Sem pool não há conexão reaproveitada entre loops — ver a nota em
+    # `Settings.database_use_null_pool`.
+    _engine_kwargs = {"echo": settings.debug, "poolclass": NullPool}
+
+engine = create_async_engine(settings.database_url, **_engine_kwargs)
 
 async_session_factory = async_sessionmaker(
     engine,

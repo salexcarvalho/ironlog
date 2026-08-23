@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # ── Database ──
     database_url: str = "sqlite+aiosqlite:///./ironlog-dev.db"
     database_url_sync: str = "sqlite:///./ironlog-dev.db"
+    # Desliga o pool da engine assíncrona. Necessário em teste: conexões
+    # asyncpg ficam presas ao event loop que as criou, e a suíte usa mais de um
+    # (o portal do TestClient e o loop dedicado das checagens diretas de banco).
+    # Em produção o pool fica ligado — há um loop só.
+    database_use_null_pool: bool = False
 
     # ── Redis ──
     redis_url: str = "redis://localhost:6379/0"
@@ -130,6 +135,49 @@ class Settings(BaseSettings):
                 pass
             return [item.strip() for item in text.split(",") if item.strip()]
         return v
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def ensure_async_driver(cls, v):
+        """Garante um driver assíncrono na URL do banco.
+
+        A engine da aplicação é `create_async_engine`, que recusa drivers
+        síncronos com `InvalidRequestError: The asyncio extension requires an
+        async driver`. Plataformas gerenciadas (Heroku, Railway, Render, Fly)
+        entregam `DATABASE_URL` como `postgres://` ou `postgresql://` — sem
+        driver — e o `ci-api.yml` fazia o mesmo. Nos dois casos a API morria no
+        boot, e a mensagem não aponta para a variável de ambiente.
+
+        Normalizar aqui é mais seguro que documentar: quem escreve a URL não é,
+        em geral, quem sabe qual driver o SQLAlchemy carrega.
+        """
+        if not isinstance(v, str):
+            return v
+        url = v.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+asyncpg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + url[len("postgresql://") :]
+        if url.startswith("sqlite://") and "+" not in url.split("://", 1)[0]:
+            return "sqlite+aiosqlite://" + url[len("sqlite://") :]
+        if url.startswith("mysql://"):
+            return "mysql+aiomysql://" + url[len("mysql://") :]
+        return url
+
+    @field_validator("database_url_sync", mode="before")
+    @classmethod
+    def ensure_sync_driver(cls, v):
+        """Espelho do anterior: o Alembic usa engine síncrona.
+
+        `postgres://` é aceito pelo SQLAlchemy só como `postgresql://`, e um
+        driver async aqui quebraria as migrations.
+        """
+        if not isinstance(v, str):
+            return v
+        url = v.strip()
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://") :]
+        return url.replace("+asyncpg", "").replace("+aiosqlite", "")
 
     @field_validator("admin_secret", mode="before")
     @classmethod

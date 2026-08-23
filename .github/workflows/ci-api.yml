@@ -90,14 +90,20 @@ jobs:
         run: |
           cd api && pytest -m "tenant or rbac or lgpd or contract" -q
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ironlog_test
+          # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
+          # o esquema como rede de segurança, mas o CI não deve depender disso.
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ironlog_test
+          DATABASE_URL_SYNC: postgresql://postgres:postgres@localhost:5432/ironlog_test
           REDIS_URL: redis://localhost:6379/0
 
       - name: Run tests with coverage
         run: |
           cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=56
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ironlog_test
+          # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
+          # o esquema como rede de segurança, mas o CI não deve depender disso.
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ironlog_test
+          DATABASE_URL_SYNC: postgresql://postgres:postgres@localhost:5432/ironlog_test
           REDIS_URL: redis://localhost:6379/0
 
       - name: Upload coverage to Codecov

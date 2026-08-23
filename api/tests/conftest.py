@@ -33,6 +33,9 @@ _TEST_DB_FD, _TEST_DB_PATH = tempfile.mkstemp(prefix="ironlog-test-", suffix=".d
 os.close(_TEST_DB_FD)
 os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{_TEST_DB_PATH}")
 os.environ.setdefault("DATABASE_URL_SYNC", f"sqlite:///{_TEST_DB_PATH}")
+# A suíte roda com mais de um event loop; com PostgreSQL o pool devolveria
+# conexões asyncpg presas ao loop errado ("attached to a different loop").
+os.environ.setdefault("DATABASE_USE_NULL_POOL", "true")
 
 
 @atexit.register

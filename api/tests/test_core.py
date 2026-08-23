@@ -157,3 +157,46 @@ class TestRateLimiterKey:
         request = self._request(client_ip="192.0.2.10")
         key = _rate_limit_key(request)
         assert key == "ip:192.0.2.10"
+
+
+class TestDatabaseUrlNormalization:
+    """A URL do banco chega de fontes que não conhecem drivers do SQLAlchemy.
+
+    Heroku, Railway, Render e Fly entregam `DATABASE_URL` como `postgres://`
+    ou `postgresql://`. A engine da aplicação é assíncrona e recusa driver
+    síncrono com `InvalidRequestError`, matando a API no boot — com uma
+    mensagem que não menciona a variável de ambiente.
+    """
+
+    @staticmethod
+    def _normalize(url: str) -> str:
+        from app.core.config import Settings
+
+        return Settings.ensure_async_driver(url)
+
+    @staticmethod
+    def _normalize_sync(url: str) -> str:
+        from app.core.config import Settings
+
+        return Settings.ensure_sync_driver(url)
+
+    def test_postgres_curto_ganha_asyncpg(self):
+        assert self._normalize("postgres://u:p@h/db") == "postgresql+asyncpg://u:p@h/db"
+
+    def test_postgresql_sem_driver_ganha_asyncpg(self):
+        assert self._normalize("postgresql://u:p@h/db") == "postgresql+asyncpg://u:p@h/db"
+
+    def test_url_ja_correta_fica_intacta(self):
+        url = "postgresql+asyncpg://u:p@h/db"
+        assert self._normalize(url) == url
+
+    def test_sqlite_sem_driver_ganha_aiosqlite(self):
+        assert self._normalize("sqlite:///x.db") == "sqlite+aiosqlite:///x.db"
+
+    def test_espacos_nas_pontas_sao_removidos(self):
+        assert self._normalize("  postgresql://u:p@h/db  ") == "postgresql+asyncpg://u:p@h/db"
+
+    def test_url_sincrona_perde_o_driver_async(self):
+        """O Alembic usa engine síncrona; asyncpg ali quebraria as migrations."""
+        assert self._normalize_sync("postgresql+asyncpg://u:p@h/db") == "postgresql://u:p@h/db"
+        assert self._normalize_sync("postgres://u:p@h/db") == "postgresql://u:p@h/db"

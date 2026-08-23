@@ -90,6 +90,29 @@ jobs:
         run: |
           cd dashboard && npx playwright install --with-deps
 
+      # O E2E fala com a API real pelo proxy do Vite (/api -> :9500). Sem ela
+      # no ar, só os dois testes de usuário não autenticado passariam.
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install API
+        run: |
+          cd api && pip install -e ".[dev]"
+
+      - name: Start API
+        run: |
+          cd api && nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 9500 &
+        env:
+          # Banco descartável: o E2E cria grupos musculares que ficam gravados.
+          DATABASE_URL: sqlite+aiosqlite:///./e2e.db
+          DATABASE_URL_SYNC: sqlite:///./e2e.db
+
+      - name: Seed E2E scenario
+        run: |
+          cd api && python scripts/seed_e2e_scenario.py
+
       - name: Run E2E tests
         run: |
           cd dashboard && npm run test:e2e

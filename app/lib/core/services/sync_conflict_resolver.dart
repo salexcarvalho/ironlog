@@ -16,12 +16,6 @@ enum ConflictResolution {
 
 /// Represents a sync conflict between local and server data.
 class SyncConflict {
-  final String entityId;
-  final String entityType;
-  final Map<String, dynamic> localData;
-  final Map<String, dynamic> serverData;
-  final DateTime localTimestamp;
-  final DateTime serverTimestamp;
 
   const SyncConflict({
     required this.entityId,
@@ -31,6 +25,12 @@ class SyncConflict {
     required this.localTimestamp,
     required this.serverTimestamp,
   });
+  final String entityId;
+  final String entityType;
+  final Map<String, dynamic> localData;
+  final Map<String, dynamic> serverData;
+  final DateTime localTimestamp;
+  final DateTime serverTimestamp;
 
   /// Check if local data is newer.
   bool get isLocalNewer => localTimestamp.isAfter(serverTimestamp);

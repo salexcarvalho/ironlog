@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 
-import '../branding/iron_branding.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
+
 import '../../features/workouts/domain/entities/workout_session.dart';
+import '../branding/iron_branding.dart';
 
 /// PDF Export Service for workouts.
 class PdfExportService {
@@ -41,7 +42,7 @@ class PdfExportService {
                 children: [
                   pw.Text(
                     IronBranding.appName,
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 24,
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColors.white,
@@ -76,7 +77,7 @@ class PdfExportService {
             // Exercises
             pw.Text(
               'Exercícios',
-              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+              style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 10),
 
@@ -157,9 +158,9 @@ class PdfExportService {
 
 /// Button to export workout as PDF.
 class ExportPdfButton extends StatelessWidget {
-  final WorkoutSession session;
 
   const ExportPdfButton({required this.session, super.key});
+  final WorkoutSession session;
 
   @override
   Widget build(BuildContext context) {

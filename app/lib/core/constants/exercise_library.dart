@@ -1,24 +1,25 @@
 /// Exercise library — 80 exercises covering all major muscle groups.
 /// These are seeded into the local database on first run.
+library;
 
 // ── Muscle Groups ──
 
 class MuscleGroupSeed {
+
+  const MuscleGroupSeed(this.id, this.name, this.colorHex);
   final String id;
   final String name;
   final String colorHex;
-
-  const MuscleGroupSeed(this.id, this.name, this.colorHex);
 }
 
 // ── Exercises ──
 
 class ExerciseSeed {
+
+  const ExerciseSeed(this.id, this.name, this.muscleGroupId);
   final String id;
   final String name;
   final String muscleGroupId;
-
-  const ExerciseSeed(this.id, this.name, this.muscleGroupId);
 }
 
 // ── Data ──

@@ -6,19 +6,19 @@ import '../errors/failures.dart';
 import 'cloud_sync_service.dart';
 
 class CloudRestoreResult {
-  final int restoredSessions;
-  final int restoredTemplates;
 
   const CloudRestoreResult({
     required this.restoredSessions,
     required this.restoredTemplates,
   });
+  final int restoredSessions;
+  final int restoredTemplates;
 }
 
 class CloudRestoreService {
-  final db.AppDatabase _db;
 
   const CloudRestoreService(this._db);
+  final db.AppDatabase _db;
 
   Future<Either<Failure, CloudRestoreResult>> restoreFromCloud({
     required String userId,

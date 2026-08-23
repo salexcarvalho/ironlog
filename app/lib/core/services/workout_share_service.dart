@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
-import '../branding/iron_branding.dart';
 import '../../features/workouts/domain/entities/workout_session.dart';
+import '../branding/iron_branding.dart';
 
 /// Share workout summary as text.
 class WorkoutShareService {
@@ -12,7 +12,7 @@ class WorkoutShareService {
     final date = DateFormat('dd/MM/yyyy').format(session.startedAt);
     final duration = session.durationMinutes ?? 0;
     final volume = session.totalVolumeKg;
-    final appTag = IronBranding.socialHashtag;
+    const appTag = IronBranding.socialHashtag;
 
     final buffer = StringBuffer();
     buffer.writeln('💪 ${IronBranding.appName} - Treino Concluído!');
@@ -91,9 +91,9 @@ class WorkoutShareService {
 
 /// Share button widget for workout detail screen.
 class ShareWorkoutButton extends StatelessWidget {
-  final WorkoutSession session;
 
   const ShareWorkoutButton({required this.session, super.key});
+  final WorkoutSession session;
 
   @override
   Widget build(BuildContext context) {

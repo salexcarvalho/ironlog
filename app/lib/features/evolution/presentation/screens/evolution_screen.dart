@@ -1,6 +1,6 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/unit_conversion.dart';
@@ -207,7 +207,7 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
                     Padding(
                       padding: const EdgeInsets.all(IronSpacing.md),
                       child: DropdownButtonFormField<String>(
-                        value: _selectedExerciseId,
+                        initialValue: _selectedExerciseId,
                         decoration: const InputDecoration(
                           labelText: 'Exercício',
                           contentPadding:
@@ -311,19 +311,17 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
                             : LineChart(
                                 LineChartData(
                                   gridData: FlGridData(
-                                    show: true,
-                                    drawVerticalLine: true,
                                     horizontalInterval: 10,
                                     getDrawingHorizontalLine: (value) {
                                       return FlLine(
                                           color: IronColors.border
-                                              .withOpacity(0.3),
+                                              .withValues(alpha: 0.3),
                                           strokeWidth: 1);
                                     },
                                     getDrawingVerticalLine: (value) {
                                       return FlLine(
                                           color: IronColors.border
-                                              .withOpacity(0.3),
+                                              .withValues(alpha: 0.3),
                                           strokeWidth: 1);
                                     },
                                   ),
@@ -363,11 +361,9 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
                                       ),
                                     ),
                                     topTitles: const AxisTitles(
-                                        sideTitles:
-                                            SideTitles(showTitles: false)),
+                                        ),
                                     rightTitles: const AxisTitles(
-                                        sideTitles:
-                                            SideTitles(showTitles: false)),
+                                        ),
                                   ),
                                   borderData: FlBorderData(show: false),
                                   minX: 0,
@@ -386,7 +382,6 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
                                       color: IronColors.orange,
                                       barWidth: 3,
                                       dotData: FlDotData(
-                                        show: true,
                                         getDotPainter:
                                             (spot, percent, barData, index) {
                                           return FlDotCirclePainter(
@@ -402,7 +397,7 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
                                       belowBarData: BarAreaData(
                                         show: true,
                                         color:
-                                            IronColors.orange.withOpacity(0.1),
+                                            IronColors.orange.withValues(alpha: 0.1),
                                       ),
                                     ),
                                   ],
@@ -462,8 +457,8 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
 enum EvolutionPeriod { days30, days90, year1, all }
 
 class _DataPoint {
-  final DateTime date;
-  final double weight;
 
   const _DataPoint({required this.date, required this.weight});
+  final DateTime date;
+  final double weight;
 }

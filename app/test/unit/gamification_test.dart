@@ -1,15 +1,14 @@
 /// Unit tests for gamification domain layer.
+library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dartz/dartz.dart';
-
-import '../../lib/features/gamification/domain/entities/gamification.dart';
-import '../../lib/core/errors/failures.dart';
+import 'package:ironlog/core/errors/failures.dart';
+import 'package:ironlog/features/gamification/domain/entities/gamification.dart';
 
 void main() {
   group('UserLevel', () {
     test('xpToNextLevel returns correct values for each tier', () {
-      expect(UserLevel(id: '', userId: '', level: 1, updatedAt: DateTime(2000)).xpToNextLevel, 100);
+      expect(UserLevel(id: '', userId: '', updatedAt: DateTime(2000)).xpToNextLevel, 100);
       expect(UserLevel(id: '', userId: '', level: 5, updatedAt: DateTime(2000)).xpToNextLevel, 100);
       expect(UserLevel(id: '', userId: '', level: 6, updatedAt: DateTime(2000)).xpToNextLevel, 200);
       expect(UserLevel(id: '', userId: '', level: 10, updatedAt: DateTime(2000)).xpToNextLevel, 200);

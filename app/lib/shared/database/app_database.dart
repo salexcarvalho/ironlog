@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/utils/exercise_icon_tokens.dart';
 
@@ -294,7 +294,7 @@ class AppDatabase extends _$AppDatabase {
               "'ex_worlds_greatest_stretch')",
             );
             await customStatement(
-              "UPDATE exercises SET image_asset = CASE WHEN modality = "
+              'UPDATE exercises SET image_asset = CASE WHEN modality = '
               "'cardio' THEN 'ms:monitor_heart' "
               "WHEN modality = 'hiit' THEN 'ms:sprint' "
               "WHEN modality = 'mobility' THEN 'ms:self_improvement' "
@@ -394,7 +394,7 @@ class AppDatabase extends _$AppDatabase {
     }
 
     await customStatement(
-      "UPDATE exercises SET image_asset = CASE WHEN modality = "
+      'UPDATE exercises SET image_asset = CASE WHEN modality = '
       "'cardio' THEN 'ms:monitor_heart' "
       "WHEN modality = 'hiit' THEN 'ms:sprint' "
       "WHEN modality = 'mobility' THEN 'ms:self_improvement' "
@@ -709,19 +709,13 @@ class AppDatabase extends _$AppDatabase {
 }
 
 class _SeedMG {
+  const _SeedMG(this.id, this.name, this.colorHex);
   final String id;
   final String name;
   final String colorHex;
-  const _SeedMG(this.id, this.name, this.colorHex);
 }
 
 class _SeedEx {
-  final String id;
-  final String name;
-  final String muscleGroupId;
-  final String modality;
-  final String trackingType;
-  final String? imageAsset;
 
   const _SeedEx(
     this.id,
@@ -731,16 +725,22 @@ class _SeedEx {
     this.trackingType = 'strength',
     this.imageAsset,
   });
+  final String id;
+  final String name;
+  final String muscleGroupId;
+  final String modality;
+  final String trackingType;
+  final String? imageAsset;
 }
 
 class _SeedAch {
+  const _SeedAch(
+      this.id, this.code, this.name, this.description, this.iconCode);
   final String id;
   final String code;
   final String name;
   final String description;
   final String iconCode;
-  const _SeedAch(
-      this.id, this.code, this.name, this.description, this.iconCode);
 }
 
 // ── Database Connection ──

@@ -74,7 +74,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               branding: branding,
                               width: 200,
                               height: 54,
-                              fit: BoxFit.contain,
                             ),
                           ),
                         ),

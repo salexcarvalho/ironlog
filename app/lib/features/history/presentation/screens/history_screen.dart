@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
-import '../../../workouts/domain/entities/workout_session.dart';
 import '../../../workouts/domain/entities/exercise.dart';
+import '../../../workouts/domain/entities/workout_session.dart';
 import '../../domain/services/history_filter_service.dart';
 import 'workout_detail_screen.dart';
 
@@ -204,7 +204,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
                                   child: ListTile(
                                     leading: CircleAvatar(
                                       backgroundColor:
-                                          IronColors.orange.withOpacity(0.2),
+                                          IronColors.orange.withValues(alpha: 0.2),
                                       child: const Icon(
                                         Icons.fitness_center,
                                         color: IronColors.orange,
@@ -268,11 +268,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
       child: Column(
         children: [
           DropdownButtonFormField<String?>(
-            value: _selectedMuscleGroup,
+            initialValue: _selectedMuscleGroup,
             decoration: const InputDecoration(labelText: 'Grupo muscular'),
             items: [
               const DropdownMenuItem<String?>(
-                value: null,
                 child: Text('Todos'),
               ),
               ..._allExercises
@@ -290,11 +289,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
           ),
           const SizedBox(height: IronSpacing.sm),
           DropdownButtonFormField<String?>(
-            value: _selectedExerciseId,
+            initialValue: _selectedExerciseId,
             decoration: const InputDecoration(labelText: 'Exercício'),
             items: [
               const DropdownMenuItem<String?>(
-                value: null,
                 child: Text('Todos'),
               ),
               ..._allExercises.map(

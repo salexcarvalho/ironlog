@@ -6,16 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import '../utils/local_storage.dart';
 
 class BrandAssetSnapshot {
-  final String? appLogoPath;
-  final String? appLogo2xPath;
-  final String? appIcon1024Path;
-  final String? appIcon192Path;
-  final String? appIcon512Path;
-  final String? appAdaptiveBgPath;
-  final String? appAdaptiveFgPath;
-  final String? dashboardLogoPath;
-  final String? dashboardLogo2xPath;
-  final String? faviconPath;
 
   const BrandAssetSnapshot({
     this.appLogoPath,
@@ -29,6 +19,16 @@ class BrandAssetSnapshot {
     this.dashboardLogo2xPath,
     this.faviconPath,
   });
+  final String? appLogoPath;
+  final String? appLogo2xPath;
+  final String? appIcon1024Path;
+  final String? appIcon192Path;
+  final String? appIcon512Path;
+  final String? appAdaptiveBgPath;
+  final String? appAdaptiveFgPath;
+  final String? dashboardLogoPath;
+  final String? dashboardLogo2xPath;
+  final String? faviconPath;
 }
 
 /// Syncs brand assets locally and keeps only the active brand_version folder.

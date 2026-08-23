@@ -1,37 +1,37 @@
 /// Riverpod providers — Dependency Injection container.
 ///
 /// All repositories, use cases, and services are provided via Riverpod.
+library;
 
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../database/app_database.dart';
-
-// ── Feature Repositories ──
-
-import '../../features/profile/data/repositories/user_profile_repository_impl.dart';
-import '../../features/profile/domain/repositories/user_profile_repository.dart';
-import '../../features/workouts/data/repositories/exercise_repository_impl.dart';
-import '../../features/workouts/data/repositories/workout_template_repository_impl.dart';
-import '../../features/workouts/data/repositories/workout_session_repository_impl.dart';
-import '../../features/workouts/domain/repositories/exercise_repository.dart';
-import '../../features/workouts/domain/repositories/workout_template_repository.dart';
-import '../../features/workouts/domain/repositories/workout_session_repository.dart';
+import '../../core/branding/runtime_branding.dart';
+import '../../core/config/tenant_config.dart';
+import '../../core/services/cloud_restore_service.dart';
+import '../../core/services/health_sync_service.dart';
+import '../../features/auth/data/repositories/auth_repository_impl.dart';
+import '../../features/auth/domain/entities/auth_session.dart';
+import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/evolution/domain/services/ai_progression_service.dart';
 import '../../features/gamification/data/repositories/gamification_repository_impl.dart';
 import '../../features/gamification/domain/repositories/gamification_repository.dart';
 import '../../features/premium/data/repositories/premium_repository_impl.dart';
 import '../../features/premium/data/repositories/premium_repository_revenuecat.dart';
 import '../../features/premium/domain/repositories/premium_repository.dart';
-import '../../features/auth/data/repositories/auth_repository_impl.dart';
-import '../../features/auth/domain/entities/auth_session.dart';
-import '../../features/auth/domain/repositories/auth_repository.dart';
-import '../../core/branding/runtime_branding.dart';
-import '../../features/evolution/domain/services/ai_progression_service.dart';
-import '../../core/config/tenant_config.dart';
-import '../../core/services/cloud_restore_service.dart';
-import '../../core/services/health_sync_service.dart';
+// ── Feature Repositories ──
+
+import '../../features/profile/data/repositories/user_profile_repository_impl.dart';
+import '../../features/profile/domain/repositories/user_profile_repository.dart';
+import '../../features/workouts/data/repositories/exercise_repository_impl.dart';
+import '../../features/workouts/data/repositories/workout_session_repository_impl.dart';
+import '../../features/workouts/data/repositories/workout_template_repository_impl.dart';
+import '../../features/workouts/domain/repositories/exercise_repository.dart';
+import '../../features/workouts/domain/repositories/workout_session_repository.dart';
+import '../../features/workouts/domain/repositories/workout_template_repository.dart';
+import '../database/app_database.dart';
 
 // ── Infrastructure Providers ──
 
@@ -90,7 +90,7 @@ final gamificationRepositoryProvider = Provider<GamificationRepository>((ref) {
 ///   and `--dart-define=REVENUECAT_API_KEY=<key>`.
 final premiumRepositoryProvider = Provider<PremiumRepository>((ref) {
   const useRevenueCat =
-      bool.fromEnvironment('USE_REVENUECAT', defaultValue: false);
+      bool.fromEnvironment('USE_REVENUECAT');
   const revenueCatApiKey = String.fromEnvironment('REVENUECAT_API_KEY');
 
   if (useRevenueCat && revenueCatApiKey.isNotEmpty) {
@@ -99,7 +99,7 @@ final premiumRepositoryProvider = Provider<PremiumRepository>((ref) {
     return repo;
   }
 
-  return PremiumRepositoryStub();
+  return const PremiumRepositoryStub();
 });
 
 // ── Auth Providers ──

@@ -1,19 +1,20 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:dartz/dartz.dart';
 
-import '../errors/failures.dart';
+import 'package:dartz/dartz.dart';
+import 'package:http/http.dart' as http;
+
+import '../../features/gamification/domain/entities/gamification.dart';
 import '../../features/workouts/domain/entities/workout_session.dart';
 import '../../features/workouts/domain/entities/workout_template.dart';
-import '../../features/gamification/domain/entities/gamification.dart';
+import '../errors/failures.dart';
 
 /// Cloud sync service — handles backup and sync with cloud API.
 ///
 /// Production implementation with real API calls.
 class CloudSyncService {
-  static final CloudSyncService _instance = CloudSyncService._internal();
   factory CloudSyncService() => _instance;
   CloudSyncService._internal();
+  static final CloudSyncService _instance = CloudSyncService._internal();
 
   String? _baseUrl;
   String? _authToken;
@@ -300,10 +301,6 @@ class CloudSyncService {
 
 /// Result of a sync operation.
 class SyncResult {
-  final int syncedSessions;
-  final int syncedTemplates;
-  final int conflicts;
-  final DateTime lastSyncAt;
 
   const SyncResult({
     required this.syncedSessions,
@@ -311,4 +308,8 @@ class SyncResult {
     required this.conflicts,
     required this.lastSyncAt,
   });
+  final int syncedSessions;
+  final int syncedTemplates;
+  final int conflicts;
+  final DateTime lastSyncAt;
 }

@@ -206,7 +206,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: IronSpacing.sm),
       color: isUnlocked
-          ? IronColors.warning.withOpacity(0.1)
+          ? IronColors.warning.withValues(alpha: 0.1)
           : IronColors.surfaceCard,
       child: ListTile(
         leading: Icon(

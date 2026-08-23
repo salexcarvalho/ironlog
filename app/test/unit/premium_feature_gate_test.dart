@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/features/premium/data/repositories/premium_repository_impl.dart';
-import '../../lib/features/premium/data/repositories/premium_repository_revenuecat.dart';
-import '../../lib/features/premium/domain/repositories/premium_repository.dart';
+import 'package:ironlog/features/premium/data/repositories/premium_repository_impl.dart';
+import 'package:ironlog/features/premium/data/repositories/premium_repository_revenuecat.dart';
+import 'package:ironlog/features/premium/domain/repositories/premium_repository.dart';
 
 void main() {
   group('PremiumFeatureCodes', () {
@@ -20,7 +20,7 @@ void main() {
     });
 
     test('Stub repository allows features in debug mode', () {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
 
       expect(repo.isFeatureAvailable(PremiumFeatureCodes.aiCoach), isTrue);
       expect(repo.isFeatureAvailable(PremiumFeatureCodes.aiWorkoutPlan), isTrue);

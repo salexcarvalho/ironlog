@@ -8,10 +8,10 @@ import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../premium/domain/repositories/premium_repository.dart';
 import '../../../premium/presentation/screens/premium_screen.dart';
+import '../../domain/entities/exercise.dart';
 import '../../domain/entities/workout_template.dart';
 import 'active_workout_screen.dart';
 import 'exercise_library_screen.dart';
-import '../../domain/entities/exercise.dart';
 
 /// Workout Templates screen — list, create, edit, delete templates.
 class WorkoutTemplatesScreen extends ConsumerStatefulWidget {
@@ -117,7 +117,7 @@ class _WorkoutTemplatesScreenState
           margin: const EdgeInsets.only(bottom: IronSpacing.md),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: IronColors.orange.withOpacity(0.2),
+              backgroundColor: IronColors.orange.withValues(alpha: 0.2),
               child: const Icon(Icons.fitness_center, color: IronColors.orange),
             ),
             title: Text(template.name),
@@ -423,7 +423,7 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
                   return ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.drag_indicator,
+                    leading: const Icon(Icons.drag_indicator,
                         color: IronColors.textTertiary, size: 18),
                     title: Text(ex.name,
                         style: Theme.of(context).textTheme.bodyMedium),
@@ -466,11 +466,11 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
   Future<void> _addExercise() async {
     final result = await showDialog<Exercise>(
       context: context,
-      builder: (context) => Dialog(
+      builder: (context) => const Dialog(
         child: SizedBox(
           width: 400,
           height: 500,
-          child: const ExerciseLibraryScreen(),
+          child: ExerciseLibraryScreen(),
         ),
       ),
     );
@@ -489,7 +489,7 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
         .asMap()
         .entries
         .map((e) => TemplateExercise(
-              id: '${const Uuid().v4()}',
+              id: const Uuid().v4(),
               templateId: '', // will be set by repository
               exerciseId: e.value.id,
               orderIndex: e.key,

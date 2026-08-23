@@ -165,7 +165,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: IronColors.warning.withOpacity(0.2),
+                  color: IronColors.warning.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Row(
@@ -204,7 +204,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  IronColors.orange.withOpacity(0.3),
+                  IronColors.orange.withValues(alpha: 0.3),
                   IronColors.surface,
                 ],
               ),
@@ -214,7 +214,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: IronColors.orange.withOpacity(0.2),
+                    color: IronColors.orange.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.workspace_premium,
@@ -342,9 +342,9 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: IronColors.warning.withOpacity(0.1),
+              color: IronColors.warning.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: IronColors.warning.withOpacity(0.3)),
+              border: Border.all(color: IronColors.warning.withValues(alpha: 0.3)),
             ),
             child: Column(
               children: [
@@ -396,7 +396,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: IronColors.orange.withOpacity(0.1),
+              color: IronColors.orange.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: IronColors.orange, size: 20),
@@ -427,7 +427,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: isSelected
-            ? IronColors.orange.withOpacity(0.1)
+            ? IronColors.orange.withValues(alpha: 0.1)
             : IronColors.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(

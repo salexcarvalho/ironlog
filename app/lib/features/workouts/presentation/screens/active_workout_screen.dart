@@ -8,15 +8,14 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/unit_conversion.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../community/presentation/screens/workout_share_screen.dart';
-import '../../domain/entities/workout_template.dart';
 import '../../domain/entities/workout_session.dart';
-import '../../domain/entities/exercise.dart';
+import '../../domain/entities/workout_template.dart';
 
 /// Active Workout screen — timer, exercise logging, finish/cancel.
 class ActiveWorkoutScreen extends ConsumerStatefulWidget {
-  final WorkoutTemplate template;
 
   const ActiveWorkoutScreen({required this.template, super.key});
+  final WorkoutTemplate template;
 
   @override
   ConsumerState<ActiveWorkoutScreen> createState() => _ActiveWorkoutScreenState();
@@ -63,26 +62,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
         sets: ex.defaultSets ?? 3,
       );
     }).toList();
-  }
-
-  Future<void> _loadExerciseNames() async {
-    if (_exerciseLogs.isEmpty) return;
-
-    final exerciseRepo = ref.read(exerciseRepositoryProvider);
-    final updatedLogs = [..._exerciseLogs];
-
-    for (int i = 0; i < updatedLogs.length; i++) {
-      final exercise = await exerciseRepo.getExerciseById(updatedLogs[i].exerciseId);
-      if (exercise != null) {
-        updatedLogs[i] = updatedLogs[i].copyWith(name: exercise.name);
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        _exerciseLogs = updatedLogs;
-      });
-    }
   }
 
   @override
@@ -186,13 +165,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                   return Card(
                     margin: const EdgeInsets.only(bottom: IronSpacing.md),
                     color: isCompleted
-                        ? IronColors.success.withOpacity(0.1)
+                        ? IronColors.success.withValues(alpha: 0.1)
                         : IronColors.surfaceCard,
                     child: ExpansionTile(
                       leading: CircleAvatar(
                         backgroundColor: isCompleted
                             ? IronColors.success
-                            : IronColors.orange.withOpacity(0.2),
+                            : IronColors.orange.withValues(alpha: 0.2),
                         child: Icon(
                           isCompleted ? Icons.check : Icons.fitness_center,
                           color:
@@ -221,7 +200,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                             children: [
                               Expanded(
                                   child: _buildInput(
-                                      'Peso (${_unitSystem})',
+                                      'Peso ($_unitSystem)',
                                       formatWeight(log.weight, _unitSystem), (v) {
                                 setState(() {
                                   _exerciseLogs[index] = log.copyWith(
@@ -406,7 +385,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       // Build session exercises
       final sessionExercises = _exerciseLogs.asMap().entries.map((e) {
         return SessionExercise(
-          id: '${const Uuid().v4()}',
+          id: const Uuid().v4(),
           sessionId: '', // will be set by repository
           exerciseId: e.value.exerciseId,
           weightKg: e.value.weight,
@@ -528,13 +507,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 }
 
 class _ExerciseLog {
-  final String exerciseId;
-  final String name;
-  final double weight;
-  final int reps;
-  final int sets;
-  final bool isCompleted;
-  final bool skipped;
 
   const _ExerciseLog({
     required this.exerciseId,
@@ -545,6 +517,13 @@ class _ExerciseLog {
     this.isCompleted = false,
     this.skipped = false,
   });
+  final String exerciseId;
+  final String name;
+  final double weight;
+  final int reps;
+  final int sets;
+  final bool isCompleted;
+  final bool skipped;
 
   _ExerciseLog copyWith({
     String? exerciseId,

@@ -1,16 +1,5 @@
 /// Pure domain entity — a completed workout session.
 class WorkoutSession {
-  final String id;
-  final String userId;
-  final String? templateId;
-  final String name;
-  final DateTime startedAt;
-  final DateTime? finishedAt;
-  final int? durationMinutes;
-  final double totalVolumeKg;
-  final List<SessionExercise> exercises;
-  final String? notes;
-  final bool isSynced;
 
   const WorkoutSession({
     required this.id,
@@ -25,6 +14,17 @@ class WorkoutSession {
     this.notes,
     this.isSynced = false,
   });
+  final String id;
+  final String userId;
+  final String? templateId;
+  final String name;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+  final int? durationMinutes;
+  final double totalVolumeKg;
+  final List<SessionExercise> exercises;
+  final String? notes;
+  final bool isSynced;
 
   /// Calculate total volume from exercises.
   double get calculatedVolume {
@@ -67,15 +67,6 @@ class WorkoutSession {
 
 /// A single exercise within a completed session.
 class SessionExercise {
-  final String id;
-  final String sessionId;
-  final String exerciseId;
-  final double? weightKg;
-  final int? reps;
-  final int? sets;
-  final int orderIndex;
-  final String? notes;
-  final bool isCompleted;
 
   const SessionExercise({
     required this.id,
@@ -88,6 +79,15 @@ class SessionExercise {
     this.notes,
     this.isCompleted = true,
   });
+  final String id;
+  final String sessionId;
+  final String exerciseId;
+  final double? weightKg;
+  final int? reps;
+  final int? sets;
+  final int orderIndex;
+  final String? notes;
+  final bool isCompleted;
 
   double get volume => (weightKg ?? 0) * (reps ?? 0) * (sets ?? 0);
 

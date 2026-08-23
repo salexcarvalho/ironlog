@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/core/services/workout_share_service.dart';
-import '../../lib/features/workouts/domain/entities/workout_session.dart';
+import 'package:ironlog/core/services/workout_share_service.dart';
+import 'package:ironlog/features/workouts/domain/entities/workout_session.dart';
 
 void main() {
   group('WorkoutShareService', () {
@@ -10,11 +10,11 @@ void main() {
         id: 'ws_1',
         userId: 'local',
         name: 'Treino A',
-        startedAt: DateTime(2026, 4, 7, 10, 0),
+        startedAt: DateTime(2026, 4, 7, 10),
         durationMinutes: 60,
         totalVolumeKg: 1500,
         exercises: [
-          SessionExercise(
+          const SessionExercise(
             id: 'se_1',
             sessionId: 'ws_1',
             exerciseId: 'ex_1',

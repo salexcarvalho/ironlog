@@ -1,14 +1,5 @@
 /// Pure domain entity — an exercise from the library.
 class Exercise {
-  final String id;
-  final String name;
-  final String? muscleGroupId;
-  final String modality;
-  final String trackingType;
-  final String? imageAsset;
-  final bool isCustom;
-  final String? userId;
-  final DateTime createdAt;
 
   const Exercise({
     required this.id,
@@ -21,17 +12,26 @@ class Exercise {
     this.userId,
     required this.createdAt,
   });
+  final String id;
+  final String name;
+  final String? muscleGroupId;
+  final String modality;
+  final String trackingType;
+  final String? imageAsset;
+  final bool isCustom;
+  final String? userId;
+  final DateTime createdAt;
 }
 
 /// Muscle group for categorization.
 class MuscleGroup {
-  final String id;
-  final String name;
-  final String colorHex;
 
   const MuscleGroup({
     required this.id,
     required this.name,
     required this.colorHex,
   });
+  final String id;
+  final String name;
+  final String colorHex;
 }

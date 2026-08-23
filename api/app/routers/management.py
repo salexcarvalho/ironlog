@@ -2670,21 +2670,27 @@ async def update_xp_rules(
     """Upsert gym XP rules."""
     existing_result = await session.execute(select(GymXPRuleModel).where(GymXPRuleModel.gym_id == tenant_ctx.gym_id))
     existing_rows = {row.rule_key: row for row in existing_result.scalars().all()}
-    seen_keys: set[str] = set()
 
-    for rule in body.rules:
-        seen_keys.add(rule.rule)
-        existing = existing_rows.get(rule.rule)
+    # As regras existentes são lidas antes do laço, então uma chave nova
+    # repetida no mesmo corpo não encontraria a primeira inserção — que ainda
+    # está pendente na sessão — e criaria uma segunda linha para a mesma chave.
+    # `list_xp_rules` monta um dict e esconde isso na resposta, mas as linhas
+    # ficam no banco e qual valor vence passa a depender da ordem de leitura.
+    # Vale o último valor enviado, que é o que um formulário quer dizer.
+    deduped = {rule.rule: rule.value for rule in body.rules}
+
+    for rule_key, rule_value in deduped.items():
+        existing = existing_rows.get(rule_key)
         if existing:
-            existing.value = rule.value
+            existing.value = rule_value
             existing.updated_at = datetime.utcnow()
         else:
             session.add(
                 GymXPRuleModel(
                     id=f"xpr_{uuid.uuid4().hex[:10]}",
                     gym_id=tenant_ctx.gym_id,
-                    rule_key=rule.rule,
-                    value=rule.value,
+                    rule_key=rule_key,
+                    value=rule_value,
                 )
             )
 

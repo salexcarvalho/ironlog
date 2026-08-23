@@ -157,9 +157,7 @@ def test_reset_password_full_flow(fresh_client: TestClient):
     # Retrieve the raw token from the DB to simulate clicking the email link
     async def _get_reset_entry():
         async with async_session_factory() as session:
-            result = await session.execute(
-                select(PasswordResetToken).where(PasswordResetToken.used.is_(False))
-            )
+            result = await session.execute(select(PasswordResetToken).where(PasswordResetToken.used.is_(False)))
             entries = result.scalars().all()
             return entries[-1] if entries else None
 
@@ -178,9 +176,7 @@ def test_reset_password_full_flow(fresh_client: TestClient):
         token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
         async with async_session_factory() as session:
-            user_result = await session.execute(
-                select(UserModel).where(UserModel.email == user_email)
-            )
+            user_result = await session.execute(select(UserModel).where(UserModel.email == user_email))
             user = user_result.scalar_one_or_none()
             assert user is not None
             reset_entry = PasswordResetToken(

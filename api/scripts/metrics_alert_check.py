@@ -70,4 +70,3 @@ if __name__ == "__main__":
     except Exception as exc:  # noqa: BLE001
         print(f"[ERROR] {exc}")
         sys.exit(1)
-

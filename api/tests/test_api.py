@@ -137,9 +137,7 @@ def _create_owner_gym_context(
 
 
 def _grant_premium(client: TestClient, user_id: str) -> None:
-    expires_at_ms = int(
-        ((datetime.now(UTC) + timedelta(days=30)).timestamp()) * 1000
-    )
+    expires_at_ms = int(((datetime.now(UTC) + timedelta(days=30)).timestamp()) * 1000)
     response = client.post(
         "/api/v1/premium/webhook/revenuecat",
         json={
@@ -635,8 +633,7 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
     assert any(item.get("id") == community_template_id for item in pending_templates)
 
     list_response = client.get(
-        "/api/v1/community/templates?sort=popular&scope=gym"
-        f"&gym_id={gym_id}&limit=10",
+        f"/api/v1/community/templates?sort=popular&scope=gym&gym_id={gym_id}&limit=10",
         headers=headers_consumer,
     )
     assert list_response.status_code == 200

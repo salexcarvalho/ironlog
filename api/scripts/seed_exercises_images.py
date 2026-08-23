@@ -50,105 +50,98 @@ VALID_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 # Deixe em branco ({}) para usar apenas correspondência por slug automática.
 EXERCISE_MAP: dict[str, str] = {
     # Costas (mg_back)
-    "pullover_halter":            "Pullover com Halter",
-    "puxada_frontal":             "Puxada Frontal",
-    "puxada_frontal_fechada":     "Puxada Frontal Fechada",
-    "puxada_supinada":            "Puxada Supinada",
-    "remada_baixa_triangulo":     "Remada Baixa (Triângulo)",
-    "remada_cavalinho":           "Remada Cavalinho",
-    "remada_curvada_supinada":    "Remada Curvada Supinada",
-    "remada_curvada_barra":       "Remada Curvada com Barra",
-    "remada_sentada_polia":       "Remada Sentada (Polia)",
-    "remada_unilateral_halter":   "Remada Unilateral com Halter",
-
+    "pullover_halter": "Pullover com Halter",
+    "puxada_frontal": "Puxada Frontal",
+    "puxada_frontal_fechada": "Puxada Frontal Fechada",
+    "puxada_supinada": "Puxada Supinada",
+    "remada_baixa_triangulo": "Remada Baixa (Triângulo)",
+    "remada_cavalinho": "Remada Cavalinho",
+    "remada_curvada_supinada": "Remada Curvada Supinada",
+    "remada_curvada_barra": "Remada Curvada com Barra",
+    "remada_sentada_polia": "Remada Sentada (Polia)",
+    "remada_unilateral_halter": "Remada Unilateral com Halter",
     # Bíceps (mg_biceps)
-    "barra_fixa_supinada":        "Barra Fixa Supinada",
-    "rosca_alternada":            "Rosca Alternada",
-    "rosca_concentrada":          "Rosca Concentrada",
-    "rosca_direta":               "Rosca Direta",
-    "rosca_inclinada":            "Rosca Inclinada",
-    "rosca_martelo":              "Rosca Martelo",
-    "rosca_scott":                "Rosca Scott",
-    "rosca_zottman":              "Rosca Zottman",
-    "rosca_na_polia":             "Rosca na Polia",
-    "spider_curl":                "Spider Curl",
-
+    "barra_fixa_supinada": "Barra Fixa Supinada",
+    "rosca_alternada": "Rosca Alternada",
+    "rosca_concentrada": "Rosca Concentrada",
+    "rosca_direta": "Rosca Direta",
+    "rosca_inclinada": "Rosca Inclinada",
+    "rosca_martelo": "Rosca Martelo",
+    "rosca_scott": "Rosca Scott",
+    "rosca_zottman": "Rosca Zottman",
+    "rosca_na_polia": "Rosca na Polia",
+    "spider_curl": "Spider Curl",
     # Cardio (mg_cardio)
-    "ciclismo":                   "Ciclismo",
-    "corrida":                    "Corrida",
-    "eliptico":                   "Elíptico",
-    "hiit":                       "HIIT",
-    "pular_corda":                "Pular Corda",
-    "remo_indoor":                "Remo Indoor",
-
+    "ciclismo": "Ciclismo",
+    "corrida": "Corrida",
+    "eliptico": "Elíptico",
+    "hiit": "HIIT",
+    "pular_corda": "Pular Corda",
+    "remo_indoor": "Remo Indoor",
     # Peito (mg_chest)
-    "chest_press_maquina":        "Chest Press Máquina",
-    "crossover":                  "Crossover",
-    "crucifixo_halteres":         "Crucifixo com Halteres",
-    "flexao_braco":               "Flexão de Braço",
-    "voador":                     "Peck Deck (Voador)",
-    "supino_declinado_barra":     "Supina Declinada com Barra",
-    "supino_inclinado_barra":     "Supina Inclinada com Barra",
-    "supino_inclinado_halteres":  "Supina Inclinada com Halteres",
-    "supino_reto_barra":          "Supina Reta com Barra",
-    "supino_reto_halteres":       "Supina Reta com Halteres",
-
+    "chest_press_maquina": "Chest Press Máquina",
+    "crossover": "Crossover",
+    "crucifixo_halteres": "Crucifixo com Halteres",
+    "flexao_braco": "Flexão de Braço",
+    "voador": "Peck Deck (Voador)",
+    "supino_declinado_barra": "Supina Declinada com Barra",
+    "supino_inclinado_barra": "Supina Inclinada com Barra",
+    "supino_inclinado_halteres": "Supina Inclinada com Halteres",
+    "supino_reto_barra": "Supina Reta com Barra",
+    "supino_reto_halteres": "Supina Reta com Halteres",
     # Core (mg_core)
-    "abdominal_bicicleta":        "Abdominal Bicicleta",
-    "abdominal_crunch":           "Abdominal Crunch",
-    "abdominal_na_polia":         "Abdominal na Polia",
-    "alongamento_dinamico":       "Alongamento Dinâmico",
-    "bird_dog":                   "Bird Dog",
-    "cat_cow":                    "Cat-Cow",
-    "dead_bug":                   "Dead Bug",
-    "elevacao_pernas":            "Elevação de Pernas",
-    "mobilidade_quadril":         "Fluxo de Mobilidade de Quadril",
-    "pallof_press":               "Pallof Press",
-    "prancha_frontal":            "Prancha Frontal",
-    "prancha_lateral":            "Prancha Lateral",
-    "rotacao_toracica":           "Rotação Torácica",
-    "russian_twist":              "Russian Twist",
-    "greatest_stretch":           "World's Greatest Stretch",
-
+    "abdominal_bicicleta": "Abdominal Bicicleta",
+    "abdominal_crunch": "Abdominal Crunch",
+    "abdominal_na_polia": "Abdominal na Polia",
+    "alongamento_dinamico": "Alongamento Dinâmico",
+    "bird_dog": "Bird Dog",
+    "cat_cow": "Cat-Cow",
+    "dead_bug": "Dead Bug",
+    "elevacao_pernas": "Elevação de Pernas",
+    "mobilidade_quadril": "Fluxo de Mobilidade de Quadril",
+    "pallof_press": "Pallof Press",
+    "prancha_frontal": "Prancha Frontal",
+    "prancha_lateral": "Prancha Lateral",
+    "rotacao_toracica": "Rotação Torácica",
+    "russian_twist": "Russian Twist",
+    "greatest_stretch": "World's Greatest Stretch",
     # Pernas (mg_legs)
-    "afundo_passada":             "Afundo / Passada",
-    "agachamento_frontal":        "Agachamento Frontal",
-    "agachamento_livre":          "Agachamento Livre",
-    "bulgarian_split_squat":      "Bulgarian Split Squat",
-    "cadeira_extensora":          "Cadeira Extensora",
-    "cadeira_flexora":            "Cadeira Flexora",
-    "hack_squat":                 "Hack Squat",
-    "leg_press_45":               "Leg Press 45°",
-    "mesa_flexora":               "Mesa Flexora",
-    "panturrilha_sentado":        "Panturrilha Sentado",
-    "panturrilha_em_pe":          "Panturrilha em Pé",
-    "rdl":                        "RDL (Romanian Deadlift)",
-    "sissy_squat":                "Sissy Squat",
-    "stiff":                      "Stiff",
-
+    "afundo_passada": "Afundo / Passada",
+    "agachamento_frontal": "Agachamento Frontal",
+    "agachamento_livre": "Agachamento Livre",
+    "bulgarian_split_squat": "Bulgarian Split Squat",
+    "cadeira_extensora": "Cadeira Extensora",
+    "cadeira_flexora": "Cadeira Flexora",
+    "hack_squat": "Hack Squat",
+    "leg_press_45": "Leg Press 45°",
+    "mesa_flexora": "Mesa Flexora",
+    "panturrilha_sentado": "Panturrilha Sentado",
+    "panturrilha_em_pe": "Panturrilha em Pé",
+    "rdl": "RDL (Romanian Deadlift)",
+    "sissy_squat": "Sissy Squat",
+    "stiff": "Stiff",
     # Ombros (mg_shoulders)
-    "arnold_press":               "Arnold Press",
-    "crucifixo_inverso":          "Crucifixo Inverso",
-    "desenvolvimento_militar":    "Desenvolvimento Militar",
-    "desenvolvimento_maquina":    "Desenvolvimento Máquina",
-    "desenvolvimento_halteres":   "Desenvolvimento com Halteres",
-    "elevacao_frontal":           "Elevação Frontal",
-    "elevacao_lateral":           "Elevação Lateral",
-    "face_pull":                  "Face Pull",
-    "landmine_press":             "Landmine Press",
-    "remada_alta":                "Remada Alta",
-
+    "arnold_press": "Arnold Press",
+    "crucifixo_inverso": "Crucifixo Inverso",
+    "desenvolvimento_militar": "Desenvolvimento Militar",
+    "desenvolvimento_maquina": "Desenvolvimento Máquina",
+    "desenvolvimento_halteres": "Desenvolvimento com Halteres",
+    "elevacao_frontal": "Elevação Frontal",
+    "elevacao_lateral": "Elevação Lateral",
+    "face_pull": "Face Pull",
+    "landmine_press": "Landmine Press",
+    "remada_alta": "Remada Alta",
     # Tríceps (mg_triceps)
-    "flexao_diamante":            "Flexão Diamante",
-    "jm_press":                   "JM Press",
-    "mergulho_paralelas":         "Mergulho / Paralelas",
-    "supino_fechado":             "Supina Fechada",
-    "triceps_banco":              "Tríceps Banco",
-    "triceps_coice":              "Tríceps Coice",
-    "triceps_corda":              "Tríceps Corda",
-    "triceps_frances":            "Tríceps Francês",
-    "triceps_pulley":             "Tríceps Pulley",
-    "triceps_testa":              "Tríceps Testa",
+    "flexao_diamante": "Flexão Diamante",
+    "jm_press": "JM Press",
+    "mergulho_paralelas": "Mergulho / Paralelas",
+    "supino_fechado": "Supina Fechada",
+    "triceps_banco": "Tríceps Banco",
+    "triceps_coice": "Tríceps Coice",
+    "triceps_corda": "Tríceps Corda",
+    "triceps_frances": "Tríceps Francês",
+    "triceps_pulley": "Tríceps Pulley",
+    "triceps_testa": "Tríceps Testa",
 }
 
 # ── Bucket prefix para exercícios ────────────────────────────────────────────
@@ -158,6 +151,7 @@ OBJECT_PREFIX = "exercises/"
 def slug_from_name(name: str) -> str:
     """Transforma 'Supino Reto com Barra' → 'supino_reto_com_barra'."""
     import re
+
     return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
 
@@ -208,10 +202,7 @@ async def seed_images(
         return (0, 0, 0, 0)
 
     # Coletar arquivos de imagem
-    image_files = [
-        f for f in sorted(assets_dir.iterdir())
-        if f.is_file() and f.suffix.lower() in VALID_EXTS
-    ]
+    image_files = [f for f in sorted(assets_dir.iterdir()) if f.is_file() and f.suffix.lower() in VALID_EXTS]
 
     if not image_files:
         print(f"⚠️   Nenhuma imagem encontrada em {assets_dir}")
@@ -297,9 +288,7 @@ async def seed_images(
 
                 # Atualizar no banco
                 await session.execute(
-                    update(ExerciseModel)
-                    .where(ExerciseModel.id == exercise.id)
-                    .values(image_asset=public_url)
+                    update(ExerciseModel).where(ExerciseModel.id == exercise.id).values(image_asset=public_url)
                 )
                 await session.flush()
 
@@ -329,9 +318,7 @@ async def seed_images(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Seed de imagens de exercícios → MinIO → PostgreSQL"
-    )
+    parser = argparse.ArgumentParser(description="Seed de imagens de exercícios → MinIO → PostgreSQL")
     parser.add_argument(
         "--dir",
         type=Path,
@@ -349,9 +336,7 @@ def main() -> None:
         help="Sobrescreve image_asset existente quando houver",
     )
     args = parser.parse_args()
-    updated, skipped, not_found, total = asyncio.run(
-        seed_images(args.dir, args.dry_run, args.force)
-    )
+    updated, skipped, not_found, total = asyncio.run(seed_images(args.dir, args.dry_run, args.force))
     if total == 0:
         sys.exit(1)
     if not args.dry_run and updated == 0 and not_found > 0:

@@ -29,17 +29,13 @@ async def main():
         # 2. Convert Exercises
         # Targeting only those owned by this user or this gym context
         ex_result = await session.execute(
-            update(ExerciseModel)
-            .where(ExerciseModel.user_id == user_id)
-            .values(user_id=None, gym_id=None)
+            update(ExerciseModel).where(ExerciseModel.user_id == user_id).values(user_id=None, gym_id=None)
         )
         exercises_updated = ex_result.rowcount
 
         # 3. Convert Workout Templates (Sync table)
         wt_result = await session.execute(
-            update(WorkoutTemplateModel)
-            .where(WorkoutTemplateModel.user_id == user_id)
-            .values(user_id=None)
+            update(WorkoutTemplateModel).where(WorkoutTemplateModel.user_id == user_id).values(user_id=None)
         )
         templates_updated = wt_result.rowcount
 
@@ -47,7 +43,7 @@ async def main():
         ct_result = await session.execute(
             update(CommunityTemplateModel)
             .where(CommunityTemplateModel.author_user_id == user_id)
-            .values(gym_id=None, source='global')
+            .values(gym_id=None, source="global")
         )
         community_updated = ct_result.rowcount
 
@@ -57,6 +53,7 @@ async def main():
         print(f"- {exercises_updated} Exercises converted.")
         print(f"- {templates_updated} Workout Templates converted.")
         print(f"- {community_updated} Community Templates converted.")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

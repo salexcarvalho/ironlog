@@ -95,10 +95,7 @@ async def list_muscle_groups(
 
     return {
         "success": True,
-        "data": [
-            {"id": g.id, "name": g.name, "color_hex": g.color_hex}
-            for g in groups
-        ],
+        "data": [{"id": g.id, "name": g.name, "color_hex": g.color_hex} for g in groups],
     }
 
 
@@ -117,8 +114,7 @@ async def create_custom_exercise(
         muscle_group_id=data.muscle_group_id,
         modality=data.modality,
         tracking_type=data.tracking_type,
-        image_asset=data.image_asset
-        or DEFAULT_EXERCISE_ASSETS.get(data.modality, DEFAULT_EXERCISE_ASSETS["strength"]),
+        image_asset=data.image_asset or DEFAULT_EXERCISE_ASSETS.get(data.modality, DEFAULT_EXERCISE_ASSETS["strength"]),
         is_default=False,
         user_id=user.id,
     )
@@ -149,9 +145,7 @@ async def update_custom_exercise(
     session: AsyncSession = Depends(get_session),
 ):
     """Update a custom exercise owned by current user."""
-    result = await session.execute(
-        select(ExerciseModel).where(ExerciseModel.id == exercise_id)
-    )
+    result = await session.execute(select(ExerciseModel).where(ExerciseModel.id == exercise_id))
     exercise = result.scalar_one_or_none()
 
     if not exercise:

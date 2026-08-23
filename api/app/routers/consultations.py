@@ -52,9 +52,7 @@ async def _load_consultation_for_user(
     session: AsyncSession,
 ) -> ConsultationModel:
     consultation = (
-        await session.execute(
-            select(ConsultationModel).where(ConsultationModel.id == consultation_id)
-        )
+        await session.execute(select(ConsultationModel).where(ConsultationModel.id == consultation_id))
     ).scalar_one_or_none()
 
     if consultation is None:
@@ -85,13 +83,9 @@ def _serialize_consultation(
         "status": _normalize_consultation_status(consultation.status),
         "plan": consultation.plan,
         "topic": consultation.topic,
-        "scheduled_at": consultation.scheduled_at.isoformat()
-        if consultation.scheduled_at
-        else None,
+        "scheduled_at": consultation.scheduled_at.isoformat() if consultation.scheduled_at else None,
         "ended_at": consultation.ended_at.isoformat() if consultation.ended_at else None,
-        "last_message_at": consultation.last_message_at.isoformat()
-        if consultation.last_message_at
-        else None,
+        "last_message_at": consultation.last_message_at.isoformat() if consultation.last_message_at else None,
         "created_at": consultation.created_at.isoformat(),
         "updated_at": consultation.updated_at.isoformat(),
         "professional_profile": {
@@ -128,8 +122,7 @@ async def list_consultations(
     session: AsyncSession = Depends(get_session),
 ):
     query = select(ConsultationModel).where(
-        (ConsultationModel.client_user_id == user.id)
-        | (ConsultationModel.professional_user_id == user.id)
+        (ConsultationModel.client_user_id == user.id) | (ConsultationModel.professional_user_id == user.id)
     )
     if status_filter:
         normalized_filter = _normalize_consultation_status(status_filter)
@@ -147,24 +140,16 @@ async def list_consultations(
         return {"success": True, "data": []}
 
     profile_ids = {c.professional_profile_id for c in consultations}
-    user_ids = {
-        uid
-        for c in consultations
-        for uid in (c.client_user_id, c.professional_user_id)
-    }
+    user_ids = {uid for c in consultations for uid in (c.client_user_id, c.professional_user_id)}
 
     profiles = (
-        await session.execute(
-            select(ProfessionalProfileModel).where(
-                ProfessionalProfileModel.id.in_(profile_ids)
-            )
-        )
-    ).scalars().all()
+        (await session.execute(select(ProfessionalProfileModel).where(ProfessionalProfileModel.id.in_(profile_ids))))
+        .scalars()
+        .all()
+    )
     profiles_by_id = {p.id: p for p in profiles}
 
-    users = (
-        await session.execute(select(UserModel).where(UserModel.id.in_(user_ids)))
-    ).scalars().all()
+    users = (await session.execute(select(UserModel).where(UserModel.id.in_(user_ids)))).scalars().all()
     users_by_id = {u.id: u for u in users}
 
     data = [
@@ -251,20 +236,14 @@ async def get_consultation_detail(
 
     profile = (
         await session.execute(
-            select(ProfessionalProfileModel).where(
-                ProfessionalProfileModel.id == consultation.professional_profile_id
-            )
+            select(ProfessionalProfileModel).where(ProfessionalProfileModel.id == consultation.professional_profile_id)
         )
     ).scalar_one_or_none()
     client_user = (
-        await session.execute(
-            select(UserModel).where(UserModel.id == consultation.client_user_id)
-        )
+        await session.execute(select(UserModel).where(UserModel.id == consultation.client_user_id))
     ).scalar_one_or_none()
     professional_user = (
-        await session.execute(
-            select(UserModel).where(UserModel.id == consultation.professional_user_id)
-        )
+        await session.execute(select(UserModel).where(UserModel.id == consultation.professional_user_id))
     ).scalar_one_or_none()
 
     return {
@@ -287,18 +266,20 @@ async def get_consultation_messages(
 ):
     await _load_consultation_for_user(consultation_id, user.id, session)
     messages = (
-        await session.execute(
-            select(ConsultationMessageModel)
-            .where(ConsultationMessageModel.consultation_id == consultation_id)
-            .order_by(ConsultationMessageModel.created_at.asc())
-            .limit(limit)
+        (
+            await session.execute(
+                select(ConsultationMessageModel)
+                .where(ConsultationMessageModel.consultation_id == consultation_id)
+                .order_by(ConsultationMessageModel.created_at.asc())
+                .limit(limit)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     sender_ids = {m.sender_user_id for m in messages}
-    users = (
-        await session.execute(select(UserModel).where(UserModel.id.in_(sender_ids)))
-    ).scalars().all()
+    users = (await session.execute(select(UserModel).where(UserModel.id.in_(sender_ids)))).scalars().all()
     users_by_id = {u.id: u for u in users}
 
     return {
@@ -396,11 +377,7 @@ async def get_professional_dashboard(
     session: AsyncSession = Depends(get_session),
 ):
     profile = (
-        await session.execute(
-            select(ProfessionalProfileModel).where(
-                ProfessionalProfileModel.user_id == user.id
-            )
-        )
+        await session.execute(select(ProfessionalProfileModel).where(ProfessionalProfileModel.user_id == user.id))
     ).scalar_one_or_none()
 
     if profile is None:
@@ -419,9 +396,7 @@ async def get_professional_dashboard(
     total_consultations = int(
         (
             await session.execute(
-                select(func.count(ConsultationModel.id)).where(
-                    ConsultationModel.professional_user_id == user.id
-                )
+                select(func.count(ConsultationModel.id)).where(ConsultationModel.professional_user_id == user.id)
             )
         ).scalar()
         or 0

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 class TimestampMixin(SQLModel):
     """Mixin for created_at / updated_at timestamps."""
+
     created_at: datetime = Field(default_factory=utc_now_naive)
     updated_at: datetime = Field(default_factory=utc_now_naive)
 

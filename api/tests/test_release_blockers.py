@@ -71,12 +71,14 @@ def _add_member(user_id: str, gym_id: str, role: str) -> None:
 
     async def _run():
         async with async_session_factory() as session:
-            await session.merge(GymMembershipModel(
-                id=f"gm_{gym_id}_{user_id}",
-                user_id=user_id,
-                gym_id=gym_id,
-                role=role,
-            ))
+            await session.merge(
+                GymMembershipModel(
+                    id=f"gm_{gym_id}_{user_id}",
+                    user_id=user_id,
+                    gym_id=gym_id,
+                    role=role,
+                )
+            )
             await session.commit()
 
     run_async(_run())
@@ -175,11 +177,7 @@ def test_privacy_request_lifecycle_is_audited(client: TestClient):
     assert logs.status_code == 200, logs.text
     entries = _data(logs)["logs"]
     assert entries, "nenhuma entrada de auditoria gravada para o fluxo LGPD"
-    trail = [
-        (e["resource_type"], e["action"], e["resource_id"])
-        for e in entries
-        if e["resource_id"] == request_id
-    ]
+    trail = [(e["resource_type"], e["action"], e["resource_id"]) for e in entries if e["resource_id"] == request_id]
     assert ("privacy_request", "process_completed", request_id) in trail, trail
 
 
@@ -286,11 +284,13 @@ def test_push_then_pull_round_trip(client: TestClient):
     headers, _ = _register(client, "SyncRoundTrip")
     session_id = _push_session(client, headers)
 
-    pushed = _data(client.post(
-        "/api/v1/sync/push",
-        headers=headers,
-        json={"operations": [], "last_sync_at": None},
-    ))
+    pushed = _data(
+        client.post(
+            "/api/v1/sync/push",
+            headers=headers,
+            json={"operations": [], "last_sync_at": None},
+        )
+    )
     assert "synced" in pushed
 
     pulled = client.get("/api/v1/sync/pull", headers=headers)

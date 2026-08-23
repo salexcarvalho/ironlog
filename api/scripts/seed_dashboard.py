@@ -68,12 +68,14 @@ async def seed():
         if perm_count < len(DEFAULT_PERMISSIONS):
             print(f"  📋 Seeding permissions (found {perm_count}, need {len(DEFAULT_PERMISSIONS)})...")
             for role, resource, action in DEFAULT_PERMISSIONS:
-                session.add(PermissionModel(
-                    id=f"perm_{role}_{resource}_{action}",
-                    role=role,
-                    resource=resource,
-                    action=action,
-                ))
+                session.add(
+                    PermissionModel(
+                        id=f"perm_{role}_{resource}_{action}",
+                        role=role,
+                        resource=resource,
+                        action=action,
+                    )
+                )
             await session.commit()
             print(f"    ✅ {len(DEFAULT_PERMISSIONS)} permissions created")
         else:
@@ -83,9 +85,7 @@ async def seed():
         print("  🏋️ Creating gyms...")
         created_gyms = {}
         for gym_data in SEED_GYMS:
-            existing = await session.execute(
-                select(GymModel).where(GymModel.slug == gym_data["slug"])
-            )
+            existing = await session.execute(select(GymModel).where(GymModel.slug == gym_data["slug"]))
             if existing.scalar_one_or_none():
                 print(f"    ⏭️  Gym '{gym_data['slug']}' already exists")
                 continue
@@ -103,9 +103,7 @@ async def seed():
         print("  👤 Creating users...")
 
         for i, user_data in enumerate(SEED_USERS):
-            existing = await session.execute(
-                select(UserModel).where(UserModel.email == user_data["email"])
-            )
+            existing = await session.execute(select(UserModel).where(UserModel.email == user_data["email"]))
             if existing.scalar_one_or_none():
                 print(f"    ⏭️  User '{user_data['email']}' already exists")
                 continue

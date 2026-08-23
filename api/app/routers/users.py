@@ -24,12 +24,9 @@ async def get_profile(
     """Get current user profile with real stats."""
     # Query real stats from database
     workout_count = await session.execute(
-        select(func.count(WorkoutSessionModel.id)).where(
-            WorkoutSessionModel.user_id == user.id
-        )
+        select(func.count(WorkoutSessionModel.id)).where(WorkoutSessionModel.user_id == user.id)
     )
     total_workouts = workout_count.scalar() or 0
-
 
     # TODO: fetch real streak and level from gamification tables
     stats = UserStatsResponse(

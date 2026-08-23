@@ -101,13 +101,9 @@ async def list_professionals(
             | ProfessionalProfileModel.bio.ilike(term)
         )
     if specialty:
-        query = query.where(
-            ProfessionalProfileModel.specialties_csv.ilike(f"%{specialty.strip()}%")
-        )
+        query = query.where(ProfessionalProfileModel.specialties_csv.ilike(f"%{specialty.strip()}%"))
     if mode:
-        query = query.where(
-            ProfessionalProfileModel.service_modes_csv.ilike(f"%{mode.strip()}%")
-        )
+        query = query.where(ProfessionalProfileModel.service_modes_csv.ilike(f"%{mode.strip()}%"))
     if city:
         query = query.where(ProfessionalProfileModel.city.ilike(f"%{city.strip()}%"))
 
@@ -122,11 +118,7 @@ async def get_my_professional_profile(
     session: AsyncSession = Depends(get_session),
 ):
     profile = (
-        await session.execute(
-            select(ProfessionalProfileModel).where(
-                ProfessionalProfileModel.user_id == user.id
-            )
-        )
+        await session.execute(select(ProfessionalProfileModel).where(ProfessionalProfileModel.user_id == user.id))
     ).scalar_one_or_none()
 
     if profile is None:
@@ -142,11 +134,7 @@ async def upsert_my_professional_profile(
     session: AsyncSession = Depends(get_session),
 ):
     existing = (
-        await session.execute(
-            select(ProfessionalProfileModel).where(
-                ProfessionalProfileModel.user_id == user.id
-            )
-        )
+        await session.execute(select(ProfessionalProfileModel).where(ProfessionalProfileModel.user_id == user.id))
     ).scalar_one_or_none()
 
     specialties = _normalize_tags(payload.specialties)
@@ -181,9 +169,7 @@ async def upsert_my_professional_profile(
         existing.state = payload.state.strip() if payload.state else None
         existing.years_experience = payload.years_experience
         existing.session_price_brl = payload.session_price_brl
-        existing.contact_url = (
-            payload.contact_url.strip() if payload.contact_url else None
-        )
+        existing.contact_url = payload.contact_url.strip() if payload.contact_url else None
         existing.is_active = payload.is_active
         existing.updated_at = datetime.utcnow()
 

@@ -33,11 +33,7 @@ def _rate_limit_key(request: Request) -> str:
 # Global limiter instance
 limiter = Limiter(
     key_func=_rate_limit_key,
-    default_limits=(
-        [f"{settings.rate_limit_per_minute}/minute"]
-        if settings.rate_limit_per_minute > 0
-        else []
-    ),
+    default_limits=([f"{settings.rate_limit_per_minute}/minute"] if settings.rate_limit_per_minute > 0 else []),
     headers_enabled=True,
 )
 

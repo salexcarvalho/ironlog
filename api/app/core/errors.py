@@ -64,6 +64,7 @@ def create_error_response(
         error["error"]["requestId"] = request_id
 
     from datetime import datetime
+
     error["error"]["timestamp"] = datetime.now(UTC).isoformat()
 
     return error
@@ -245,7 +246,5 @@ def normalize_error_detail(detail, status_code: int, request_id: str | None = No
 
     if request_id:
         envelope["error"].setdefault("requestId", request_id)
-    envelope["error"].setdefault(
-        "timestamp", datetime.now(UTC).isoformat()
-    )
+    envelope["error"].setdefault("timestamp", datetime.now(UTC).isoformat())
     return envelope

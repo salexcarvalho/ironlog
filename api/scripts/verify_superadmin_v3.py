@@ -5,6 +5,7 @@ import os
 
 API_URL = "http://localhost:9501/api/v1"
 
+
 class IronLogQA:
     def __init__(self):
         self.admin_email = "salexcarvalho@gmail.com"
@@ -17,10 +18,7 @@ class IronLogQA:
 
     async def login(self, email, password):
         async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                f"{API_URL}/auth/login",
-                json={"email": email, "password": password}
-            )
+            resp = await client.post(f"{API_URL}/auth/login", json={"email": email, "password": password})
             json_resp = resp.json()
             if resp.status_code == 200 and "data" in json_resp and "tokens" in json_resp["data"]:
                 return json_resp["data"]["tokens"]["access_token"]
@@ -50,8 +48,7 @@ class IronLogQA:
             async with httpx.AsyncClient() as client:
                 print("Verificando acesso a academias...")
                 resp = await client.get(
-                    f"{API_URL}/management/gyms",
-                    headers={"Authorization": f"Bearer {self.token_admin}"}
+                    f"{API_URL}/management/gyms", headers={"Authorization": f"Bearer {self.token_admin}"}
                 )
                 if resp.status_code == 200:
                     gyms = resp.json()["data"]["gyms"]
@@ -70,10 +67,7 @@ class IronLogQA:
                 print("Verificando exercícios globais...")
                 resp = await client.get(
                     f"{API_URL}/management/exercises",
-                    headers={
-                        "Authorization": f"Bearer {self.token_admin}",
-                        "X-Gym-Id": self.gym_id
-                    }
+                    headers={"Authorization": f"Bearer {self.token_admin}", "X-Gym-Id": self.gym_id},
                 )
                 if resp.status_code == 200:
                     exercises = resp.json()["data"]["items"]
@@ -87,7 +81,7 @@ class IronLogQA:
             async with httpx.AsyncClient() as client:
                 headers = {"Authorization": f"Bearer {self.token_admin}", "X-Gym-Id": self.gym_id}
                 resp = await client.get(f"{API_URL}/management/workout-templates", headers=headers)
-                
+
                 if resp.status_code == 200:
                     print("🔥 SUCESSO: SuperAdmin acessou templates de gerenciamento!")
                     templates = resp.json()["data"]["items"]
@@ -103,13 +97,14 @@ class IronLogQA:
             async with httpx.AsyncClient() as client:
                 headers = {"Authorization": f"Bearer {self.token_control}", "X-Gym-Id": self.gym_id}
                 resp = await client.get(f"{API_URL}/management/workout-templates", headers=headers)
-                
+
                 if resp.status_code == 403:
                     print("✅ SEGURANÇA OK: Usuário comum recebeu 403 Forbidden.")
                 else:
                     print(f"⚠️ VULNERABILIDADE: Usuário comum recebeu {resp.status_code} em endpoint restrito!")
 
         print("\n🏁 Testes finalizados.")
+
 
 if __name__ == "__main__":
     qa = IronLogQA()

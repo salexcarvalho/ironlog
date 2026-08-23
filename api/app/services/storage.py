@@ -52,9 +52,9 @@ class StorageService:
                             "Effect": "Allow",
                             "Principal": "*",
                             "Action": ["s3:GetObject"],
-                            "Resource": [f"arn:aws:s3:::{self.bucket}/*"]
+                            "Resource": [f"arn:aws:s3:::{self.bucket}/*"],
                         }
-                    ]
+                    ],
                 }
                 self.client.set_bucket_policy(self.bucket, json.dumps(policy))
         except (S3Error, OSError, ConnectionError, TimeoutError, _Urllib3HTTPError) as e:
@@ -74,13 +74,7 @@ class StorageService:
         try:
             stream = io.BytesIO(file_content)
             length = len(file_content)
-            self.client.put_object(
-                self.bucket,
-                unique_name,
-                stream,
-                length=length,
-                content_type=content_type
-            )
+            self.client.put_object(self.bucket, unique_name, stream, length=length, content_type=content_type)
             # Retornar a URL baseada no endpoint
             return _build_url(unique_name)
 
@@ -134,6 +128,7 @@ class StorageService:
         if sizes:
             try:
                 from PIL import Image
+
                 img = Image.open(BytesIO(file_content))
 
                 for width, height, suffix in sizes:
@@ -143,6 +138,7 @@ class StorageService:
                     if width == height and resized.size != (width, height):
                         # Center crop to exact square
                         from PIL import ImageOps
+
                         resized = ImageOps.fit(resized, (width, height), method=Image.LANCZOS)
 
                     buf = BytesIO()

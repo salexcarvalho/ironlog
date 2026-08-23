@@ -86,13 +86,9 @@ def _ensure_exercise_columns(connection) -> None:
     statements: list[str] = []
 
     if "modality" not in columns:
-        statements.append(
-            "ALTER TABLE exercises ADD COLUMN modality VARCHAR NOT NULL DEFAULT 'strength'"
-        )
+        statements.append("ALTER TABLE exercises ADD COLUMN modality VARCHAR NOT NULL DEFAULT 'strength'")
     if "tracking_type" not in columns:
-        statements.append(
-            "ALTER TABLE exercises ADD COLUMN tracking_type VARCHAR NOT NULL DEFAULT 'strength'"
-        )
+        statements.append("ALTER TABLE exercises ADD COLUMN tracking_type VARCHAR NOT NULL DEFAULT 'strength'")
     if "image_asset" not in columns:
         statements.append("ALTER TABLE exercises ADD COLUMN image_asset VARCHAR")
 
@@ -100,17 +96,9 @@ def _ensure_exercise_columns(connection) -> None:
         connection.execute(text(statement))
 
     # Backfill for existing rows.
+    connection.execute(text("UPDATE exercises SET modality = 'strength' WHERE modality IS NULL OR modality = ''"))
     connection.execute(
-        text(
-            "UPDATE exercises SET modality = 'strength' "
-            "WHERE modality IS NULL OR modality = ''"
-        )
-    )
-    connection.execute(
-        text(
-            "UPDATE exercises SET tracking_type = 'strength' "
-            "WHERE tracking_type IS NULL OR tracking_type = ''"
-        )
+        text("UPDATE exercises SET tracking_type = 'strength' WHERE tracking_type IS NULL OR tracking_type = ''")
     )
     connection.execute(
         text(
@@ -119,17 +107,9 @@ def _ensure_exercise_columns(connection) -> None:
         )
     )
     connection.execute(
-        text(
-            "UPDATE exercises SET modality = 'cardio', tracking_type = 'time' "
-            "WHERE id = 'ex_jump_rope'"
-        )
+        text("UPDATE exercises SET modality = 'cardio', tracking_type = 'time' WHERE id = 'ex_jump_rope'")
     )
-    connection.execute(
-        text(
-            "UPDATE exercises SET modality = 'hiit', tracking_type = 'interval' "
-            "WHERE id = 'ex_hiit'"
-        )
-    )
+    connection.execute(text("UPDATE exercises SET modality = 'hiit', tracking_type = 'interval' WHERE id = 'ex_hiit'"))
     connection.execute(
         text(
             "UPDATE exercises SET modality = 'mobility', tracking_type = 'time' "
@@ -179,18 +159,13 @@ def _ensure_community_template_columns(connection) -> None:
     if "approved_at" not in columns:
         statements.append("ALTER TABLE community_templates ADD COLUMN approved_at TIMESTAMP")
     if "source" not in columns:
-        statements.append(
-            "ALTER TABLE community_templates ADD COLUMN source VARCHAR NOT NULL DEFAULT 'global'"
-        )
+        statements.append("ALTER TABLE community_templates ADD COLUMN source VARCHAR NOT NULL DEFAULT 'global'")
 
     for statement in statements:
         connection.execute(text(statement))
 
     connection.execute(
-        text(
-            "UPDATE community_templates "
-            "SET approval_status = COALESCE(NULLIF(approval_status, ''), 'approved')"
-        )
+        text("UPDATE community_templates SET approval_status = COALESCE(NULLIF(approval_status, ''), 'approved')")
     )
     connection.execute(
         text(
@@ -206,29 +181,11 @@ def _ensure_community_template_columns(connection) -> None:
 def _migrate_consultation_statuses(connection) -> None:
     """Normalize legacy consultation statuses to canonical values."""
     connection.execute(
-        text(
-            "UPDATE consultations SET status = 'confirmed' "
-            "WHERE status IN ('active', 'accepted', 'in_progress')"
-        )
+        text("UPDATE consultations SET status = 'confirmed' WHERE status IN ('active', 'accepted', 'in_progress')")
     )
-    connection.execute(
-        text(
-            "UPDATE consultations SET status = 'pending' "
-            "WHERE status IN ('requested', 'new')"
-        )
-    )
-    connection.execute(
-        text(
-            "UPDATE consultations SET status = 'cancelled' "
-            "WHERE status IN ('canceled', 'declined')"
-        )
-    )
-    connection.execute(
-        text(
-            "UPDATE consultations SET status = 'completed' "
-            "WHERE status IN ('done', 'closed')"
-        )
-    )
+    connection.execute(text("UPDATE consultations SET status = 'pending' WHERE status IN ('requested', 'new')"))
+    connection.execute(text("UPDATE consultations SET status = 'cancelled' WHERE status IN ('canceled', 'declined')"))
+    connection.execute(text("UPDATE consultations SET status = 'completed' WHERE status IN ('done', 'closed')"))
 
 
 async def _seed_exercises() -> None:
@@ -239,21 +196,11 @@ async def _seed_exercises() -> None:
     from app.models.exercise import ExerciseModel, MuscleGroupModel
 
     async with async_session_factory() as session:
-        existing_mg_ids = set(
-            (
-                await session.execute(select(MuscleGroupModel.id))
-            ).scalars().all()
-        )
-        existing_ex_ids = set(
-            (
-                await session.execute(select(ExerciseModel.id))
-            ).scalars().all()
-        )
+        existing_mg_ids = set((await session.execute(select(MuscleGroupModel.id))).scalars().all())
+        existing_ex_ids = set((await session.execute(select(ExerciseModel.id))).scalars().all())
 
         missing_muscle_groups = [
-            (mg_id, mg_name, mg_color)
-            for mg_id, mg_name, mg_color in MUSCLE_GROUPS
-            if mg_id not in existing_mg_ids
+            (mg_id, mg_name, mg_color) for mg_id, mg_name, mg_color in MUSCLE_GROUPS if mg_id not in existing_mg_ids
         ]
         for mg_id, mg_name, mg_color in missing_muscle_groups:
             session.add(MuscleGroupModel(id=mg_id, name=mg_name, color_hex=mg_color))
@@ -294,9 +241,7 @@ async def _seed_training_templates() -> None:
 
     seed_author_email = settings.seed_dashboard_admin_email.strip().lower()
     async with async_session_factory() as session:
-        user_result = await session.execute(
-            select(UserModel).where(UserModel.email == seed_author_email)
-        )
+        user_result = await session.execute(select(UserModel).where(UserModel.email == seed_author_email))
         author = user_result.scalar_one_or_none()
         if author is None:
             return

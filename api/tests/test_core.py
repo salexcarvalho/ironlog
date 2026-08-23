@@ -42,9 +42,7 @@ class TestPagination:
         _, first_page = paginate_query(items, limit=3)
 
         # Get second page
-        paginated, pagination = paginate_query(
-            items, limit=3, cursor=first_page.cursor
-        )
+        paginated, pagination = paginate_query(items, limit=3, cursor=first_page.cursor)
 
         assert len(paginated) == 2
         assert pagination.has_next_page is False

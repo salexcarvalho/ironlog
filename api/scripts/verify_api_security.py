@@ -16,9 +16,10 @@ TEST_CASES = [
     (f"{API_PREFIX}/whitelabel/config/default", 200, "Whitelabel Config (Public - Guest Theme)"),
 ]
 
+
 async def run_security_check():
     print(f"--- Iniciando Auditoria de Endpoints Públicos ({BASE_URL}) ---")
-    
+
     async with httpx.AsyncClient() as client:
         failures = 0
         for path, expected_status, desc in TEST_CASES:
@@ -26,25 +27,26 @@ async def run_security_check():
                 # Use GET for checks, change for specific endpoints if needed
                 method = "POST" if "login" in path else "GET"
                 response = await client.request(method, f"{BASE_URL}{path}")
-                
+
                 status = response.status_code
                 icon = "✅" if status == expected_status else "❌"
-                
+
                 print(f"{icon} {desc}: {path}")
                 print(f"   Status: {status} (Esperado: {expected_status})")
-                
+
                 if status != expected_status:
                     failures += 1
             except Exception as e:
                 print(f"❌ Erro ao acessar {path}: {e}")
                 failures += 1
-                
+
     print("\n--- Auditoria Finalizada ---")
     if failures > 0:
         print(f"ALERTA: {failures} falhas detectadas na política de segurança.")
         sys.exit(1)
     else:
         print("Sucesso: Todos os endpoints estão seguindo a política de segurança definida.")
+
 
 if __name__ == "__main__":
     asyncio.run(run_security_check())

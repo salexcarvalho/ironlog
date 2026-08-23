@@ -28,9 +28,9 @@ router = APIRouter()
 
 # ── Constants ──────────────────────────────────────────────────
 
-MAX_LOGO_SIZE = 5 * 1024 * 1024        # 5 MB
-MAX_ICON_SIZE = 2 * 1024 * 1024        # 2 MB
-MAX_FAVICON_SIZE = 512 * 1024          # 512 KB
+MAX_LOGO_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_ICON_SIZE = 2 * 1024 * 1024  # 2 MB
+MAX_FAVICON_SIZE = 512 * 1024  # 512 KB
 LOGO_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ICON_ALLOWED_TYPES = {"image/png"}
 FAVICON_ALLOWED_TYPES = {"image/svg+xml", "image/png", "image/jpeg", "image/webp"}
@@ -40,6 +40,7 @@ FAVICON_ALLOWED_TYPES = {"image/svg+xml", "image/png", "image/jpeg", "image/webp
 
 class BrandingConfigResponse(BaseModel):
     """Full branding config — used by dashboard and app."""
+
     gym_name: str
     gym_slug: str
     app_name: str
@@ -69,6 +70,7 @@ class BrandingConfigResponse(BaseModel):
 
 class BrandingUpdateRequest(BaseModel):
     """Partial update — only sent fields are applied."""
+
     app_name: str | None = None
     primary_color_hex: str | None = None
     secondary_color_hex: str | None = None
@@ -89,6 +91,7 @@ class BatchAssetUploadResponse(BaseModel):
 
 class PublicBrandingResponse(BaseModel):
     """Public branding — no auth required, for app boot."""
+
     gym_slug: str
     gym_name: str
     app_name: str
@@ -175,9 +178,7 @@ def _get_or_create_branding(
     session, gym_slug: str, gym_name: str, owner_user_id: str | None = None
 ) -> GymBrandingModel:
     """Fetch existing branding or create a new one with defaults."""
-    result = session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug)
-    )
+    result = session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug))
     branding = result.scalar_one_or_none()
 
     if branding is None:
@@ -202,9 +203,7 @@ async def get_branding(
     session=Depends(get_session),
 ):
     """Get full branding config for the current gym."""
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
     if not branding:
         return None
@@ -218,9 +217,7 @@ async def update_branding(
     session=Depends(get_session),
 ):
     """Partial update of branding (colors, texts). Auto-increments version."""
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
-    )
+    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
 
     if body.app_name is not None:
         branding.app_name = body.app_name.strip()
@@ -265,9 +262,7 @@ async def upload_dashboard_logo(
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
-    )
+    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
     if variant == "2x":
         branding.dashboard_logo_2x_url = logo_url
     else:
@@ -305,9 +300,7 @@ async def upload_app_logo(
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
-    )
+    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
     branding.app_logo_url = logo_url
     branding.updated_at = datetime.utcnow()
     branding.increment_version()
@@ -337,9 +330,7 @@ async def upload_app_icons(
     """Batch upload app icons. icon_1024 auto-generates 192/512 if not provided."""
     uploads: list[AssetUploadResponse] = []
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
-    )
+    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
 
     # icon_1024 — with auto-resize to 192 and 512
     if icon_1024:
@@ -358,9 +349,9 @@ async def upload_app_icons(
             if "-512" in result_urls:
                 branding.app_icon_512_url = result_urls["-512"]
 
-            uploads.append(AssetUploadResponse(
-                success=True, asset_type="app_icon_1024", url=result_urls.get("default", "")
-            ))
+            uploads.append(
+                AssetUploadResponse(success=True, asset_type="app_icon_1024", url=result_urls.get("default", ""))
+            )
         except S3Error as exc:
             raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
@@ -464,9 +455,7 @@ async def upload_favicon(
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar favicon: {exc}") from exc
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
-    )
+    branding = _get_or_create_branding(session, tenant_ctx.gym.slug, tenant_ctx.gym.name)
     branding.favicon_url = favicon_url
     branding.updated_at = datetime.utcnow()
     branding.increment_version()
@@ -490,9 +479,7 @@ async def reset_assets(
     session=Depends(get_session),
 ):
     """Remove all custom branding assets and revert to defaults."""
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
 
     if not branding:

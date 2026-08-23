@@ -131,7 +131,5 @@ def downgrade() -> None:
         op.drop_column("community_templates", "illustration_image")
 
     inspector = sa.inspect(bind)
-    if inspector.has_table("workout_templates") and _has_column(
-        inspector, "workout_templates", "illustration_image"
-    ):
+    if inspector.has_table("workout_templates") and _has_column(inspector, "workout_templates", "illustration_image"):
         op.drop_column("workout_templates", "illustration_image")

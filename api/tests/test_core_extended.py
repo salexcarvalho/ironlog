@@ -252,6 +252,7 @@ class TestPaginationEdgeCases:
         """Cursor JSON without 'id' should be handled gracefully."""
         import base64
         import json
+
         cursor = base64.urlsafe_b64encode(json.dumps({"other": "value"}).encode()).decode().rstrip("=")
         items = [{"id": str(i)} for i in range(5)]
         paginated, pagination = paginate_query(items, limit=3, cursor=cursor)
@@ -274,6 +275,7 @@ class TestPaginationEdgeCases:
 
     def test_paginate_object_with_attribute(self):
         """paginate_query should work with objects using getattr() for sort key."""
+
         class Item:
             def __init__(self, id_):
                 self.id = id_
@@ -341,6 +343,7 @@ class TestPremiumHelpers:
         after = datetime.now(UTC).replace(tzinfo=None)
         # Should be approximately 30 days ago
         from datetime import timedelta
+
         expected_low = before - timedelta(days=30, seconds=1)
         expected_high = after - timedelta(days=30) + timedelta(seconds=1)
         assert expected_low <= result <= expected_high

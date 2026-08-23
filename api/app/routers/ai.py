@@ -229,8 +229,10 @@ def _default_workout_plan(data: WorkoutPlanGenerateRequest) -> dict[str, Any]:
     sessions: list[dict[str, Any]] = []
     for i in range(data.days_per_week):
         focus = (
-            "Força - Superior" if i % 2 == 0 else "Força - Inferior"
-        ) if "cardio" not in data.objective.lower() else "Cardio / Condicionamento"
+            ("Força - Superior" if i % 2 == 0 else "Força - Inferior")
+            if "cardio" not in data.objective.lower()
+            else "Cardio / Condicionamento"
+        )
         sessions.append(
             {
                 "day": days[i],
@@ -293,11 +295,7 @@ async def _call_openrouter(prompt: str, model: str) -> str:
         response = await client.post(settings.openrouter_base_url, json=payload, headers=headers)
     response.raise_for_status()
     body = response.json()
-    return (
-        body.get("choices", [{}])[0]
-        .get("message", {})
-        .get("content", "")
-    )
+    return body.get("choices", [{}])[0].get("message", {}).get("content", "")
 
 
 async def _call_openai(prompt: str, model: str) -> str:
@@ -325,11 +323,7 @@ async def _call_openai(prompt: str, model: str) -> str:
         )
     response.raise_for_status()
     body = response.json()
-    return (
-        body.get("choices", [{}])[0]
-        .get("message", {})
-        .get("content", "")
-    )
+    return body.get("choices", [{}])[0].get("message", {}).get("content", "")
 
 
 def _parse_plan(raw_content: str, fallback: WorkoutPlanGenerateRequest) -> dict[str, Any]:
@@ -394,7 +388,11 @@ async def generate_workout_plan(
             except Exception as fallback_error:
                 logger.warning(
                     "ai.generate.failed user=%s provider=%s model=%s fallback=%s err=%s",
-                    user.id, provider, model, fallback_provider, fallback_error,
+                    user.id,
+                    provider,
+                    model,
+                    fallback_provider,
+                    fallback_error,
                 )
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -403,7 +401,10 @@ async def generate_workout_plan(
         else:
             logger.warning(
                 "ai.generate.failed user=%s provider=%s model=%s err=%s",
-                user.id, provider, model, primary_error,
+                user.id,
+                provider,
+                model,
+                primary_error,
             )
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

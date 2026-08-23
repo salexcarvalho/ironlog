@@ -27,6 +27,7 @@ from app.models.workout import WorkoutSessionModel
 
 router = APIRouter()
 
+
 def require_admin_access(
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> None:
@@ -70,10 +71,7 @@ async def admin_list_users(
     query = select(UserModel)
 
     if search:
-        query = query.where(
-            (UserModel.name.ilike(f"%{search}%")) |
-            (UserModel.email.ilike(f"%{search}%"))
-        )
+        query = query.where((UserModel.name.ilike(f"%{search}%")) | (UserModel.email.ilike(f"%{search}%")))
 
     query = query.order_by(UserModel.created_at.desc()).limit(limit).offset(offset)
     result = await session.execute(query)
@@ -82,10 +80,7 @@ async def admin_list_users(
     # Get total count
     count_query = select(func.count(UserModel.id))
     if search:
-        count_query = count_query.where(
-            (UserModel.name.ilike(f"%{search}%")) |
-            (UserModel.email.ilike(f"%{search}%"))
-        )
+        count_query = count_query.where((UserModel.name.ilike(f"%{search}%")) | (UserModel.email.ilike(f"%{search}%")))
     total = (await session.execute(count_query)).scalar()
 
     return {
@@ -127,9 +122,7 @@ async def admin_get_user(
 
     # Get user stats
     workout_count = await session.execute(
-        select(func.count(WorkoutSessionModel.id)).where(
-            WorkoutSessionModel.user_id == user_id
-        )
+        select(func.count(WorkoutSessionModel.id)).where(WorkoutSessionModel.user_id == user_id)
     )
     total_volume = await session.execute(
         select(func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0)).where(
@@ -169,18 +162,10 @@ async def admin_delete_user(
     """Delete a user and all their data (admin only)."""
 
     # Delete user's workout sessions (cascade)
-    await session.execute(
-        WorkoutSessionModel.__table__.delete().where(
-            WorkoutSessionModel.user_id == user_id
-        )
-    )
+    await session.execute(WorkoutSessionModel.__table__.delete().where(WorkoutSessionModel.user_id == user_id))
 
     # Delete user's password reset tokens
-    await session.execute(
-        PasswordResetToken.__table__.delete().where(
-            PasswordResetToken.user_id == user_id
-        )
-    )
+    await session.execute(PasswordResetToken.__table__.delete().where(PasswordResetToken.user_id == user_id))
 
     # Delete user
     result = await session.execute(select(UserModel).where(UserModel.id == user_id))
@@ -295,9 +280,7 @@ async def admin_delete_exercise(
 ):
     """Delete an exercise (admin only)."""
 
-    result = await session.execute(
-        select(ExerciseModel).where(ExerciseModel.id == exercise_id)
-    )
+    result = await session.execute(select(ExerciseModel).where(ExerciseModel.id == exercise_id))
     exercise = result.scalar_one_or_none()
 
     if not exercise:
@@ -325,10 +308,7 @@ async def admin_list_muscle_groups(
 
     return {
         "success": True,
-        "data": [
-            {"id": g.id, "name": g.name, "color_hex": g.color_hex}
-            for g in groups
-        ],
+        "data": [{"id": g.id, "name": g.name, "color_hex": g.color_hex} for g in groups],
     }
 
 
@@ -347,33 +327,31 @@ async def admin_get_metrics(
 
     # User metrics
     total_users = (await session.execute(select(func.count(UserModel.id)))).scalar()
-    premium_users = (await session.execute(
-        select(func.count(UserModel.id)).where(UserModel.is_premium.is_(True))
-    )).scalar()
+    premium_users = (
+        await session.execute(select(func.count(UserModel.id)).where(UserModel.is_premium.is_(True)))
+    ).scalar()
 
     # Workout metrics
-    total_sessions = (await session.execute(
-        select(func.count(WorkoutSessionModel.id))
-    )).scalar()
-    total_volume = (await session.execute(
-        select(func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0))
-    )).scalar()
+    total_sessions = (await session.execute(select(func.count(WorkoutSessionModel.id)))).scalar()
+    total_volume = (
+        await session.execute(select(func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0)))
+    ).scalar()
 
     # Exercise metrics
-    total_exercises = (await session.execute(
-        select(func.count(ExerciseModel.id)).where(ExerciseModel.is_default.is_(True))
-    )).scalar()
-    custom_exercises = (await session.execute(
-        select(func.count(ExerciseModel.id)).where(ExerciseModel.is_default.is_(False))
-    )).scalar()
+    total_exercises = (
+        await session.execute(select(func.count(ExerciseModel.id)).where(ExerciseModel.is_default.is_(True)))
+    ).scalar()
+    custom_exercises = (
+        await session.execute(select(func.count(ExerciseModel.id)).where(ExerciseModel.is_default.is_(False)))
+    ).scalar()
 
     # Recent activity (last 7 days)
     week_ago = utc_now_naive() - timedelta(days=7)
-    recent_sessions = (await session.execute(
-        select(func.count(WorkoutSessionModel.id)).where(
-            WorkoutSessionModel.started_at >= week_ago
+    recent_sessions = (
+        await session.execute(
+            select(func.count(WorkoutSessionModel.id)).where(WorkoutSessionModel.started_at >= week_ago)
         )
-    )).scalar()
+    ).scalar()
 
     return {
         "success": True,

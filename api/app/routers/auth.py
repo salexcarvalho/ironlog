@@ -231,9 +231,7 @@ async def register(
 ):
     """Create a new user account."""
     normalized_email = data.email.strip().lower()
-    existing = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    existing = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     if existing.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -277,9 +275,7 @@ async def login(
 ):
     """Authenticate user and return tokens."""
     normalized_email = data.email.strip().lower()
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(data.password, user.password_hash):
@@ -332,10 +328,7 @@ async def social_login(
     if data.provider == "google":
         google_payload = provider_payload
         verified_email = google_payload.get("email")
-        if (
-            verified_email
-            and str(google_payload.get("email_verified", "")).lower() not in {"true", "1"}
-        ):
+        if verified_email and str(google_payload.get("email_verified", "")).lower() not in {"true", "1"}:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Google email is not verified",
@@ -351,9 +344,7 @@ async def social_login(
     else:
         resolved_email = resolved_email or f"{data.provider}_{provider_user_id}@social.ironlog.local"
 
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == resolved_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == resolved_email))
     user = result.scalar_one_or_none()
 
     if user is None:
@@ -483,9 +474,7 @@ async def forgot_password(
 ):
     """Request password reset email."""
     normalized_email = data.email.strip().lower()
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     user = result.scalar_one_or_none()
 
     if not user:
@@ -549,9 +538,7 @@ async def reset_password(
         )
 
     # Update password
-    user_result = await session.execute(
-        select(UserModel).where(UserModel.id == reset_entry.user_id)
-    )
+    user_result = await session.execute(select(UserModel).where(UserModel.id == reset_entry.user_id))
     user = user_result.scalar_one_or_none()
     if not user:
         raise HTTPException(

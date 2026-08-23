@@ -244,9 +244,7 @@ async def sync_pull(
     exercises_by_session: dict[str, list[dict]] = {session_id: [] for session_id in session_ids}
     if session_ids:
         exercises_result = await session.execute(
-            select(WorkoutSessionExerciseModel).where(
-                WorkoutSessionExerciseModel.session_id.in_(session_ids)
-            )
+            select(WorkoutSessionExerciseModel).where(WorkoutSessionExerciseModel.session_id.in_(session_ids))
         )
         for exercise in exercises_result.scalars().all():
             exercises_by_session.setdefault(exercise.session_id, []).append(
@@ -322,9 +320,7 @@ async def sync_resolve(
             session_model.started_at = parse_iso_to_naive_utc(payload["started_at"])
         if "finished_at" in payload:
             session_model.finished_at = (
-                parse_iso_to_naive_utc(payload["finished_at"])
-                if payload["finished_at"]
-                else None
+                parse_iso_to_naive_utc(payload["finished_at"]) if payload["finished_at"] else None
             )
         if "duration_minutes" in payload:
             session_model.duration_minutes = payload.get("duration_minutes")

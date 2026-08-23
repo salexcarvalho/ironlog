@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
@@ -617,6 +617,22 @@ async def update_social_preferences(
 LEADERBOARD_CAP_KG = 50_000  # Volume cap to prevent score distortion
 
 
+def _leaderboard_score(total_volume_column):
+    """Volume limitado pelo teto do ranking, como coluna rotulada `score`.
+
+    Estava duplicado no ranking e no gerador de snapshots, e as duas cópias
+    carregavam os mesmos dois defeitos: `func.least()` não existe em SQLite —
+    o banco de desenvolvimento e de teste, o que escondia o problema — e
+    `subquery.c.score` levanta KeyError, porque `score` é rótulo do SELECT
+    externo e não coluna da subquery. `CASE` é portável nos três bancos, e ter
+    um helper só impede as cópias de divergirem de novo.
+    """
+    return case(
+        (total_volume_column > LEADERBOARD_CAP_KG, LEADERBOARD_CAP_KG),
+        else_=total_volume_column,
+    ).label("score")
+
+
 @router.get("/social/leaderboard", response_model=LeaderboardResponse)
 async def get_leaderboard(
     period: str = Query("weekly", pattern="^(weekly|monthly)$"),
@@ -705,15 +721,16 @@ async def get_leaderboard(
             .subquery()
         )
 
+    score_column = _leaderboard_score(subquery.c.total_volume)
     result = await session.execute(
         select(
             subquery.c.user_id,
             subquery.c.user_name,
-            func.least(subquery.c.total_volume, LEADERBOARD_CAP_KG).label("score"),
+            score_column,
             subquery.c.total_volume.label("volume_kg"),
             subquery.c.session_count,
         )
-        .order_by(subquery.c.score.desc())
+        .order_by(score_column.desc())
         .limit(10)
     )
     rows = result.all()
@@ -2933,7 +2950,7 @@ async def get_referral_stats(
     claims_result = await session.execute(
         select(func.count())
         .select_from(ReferralClaimModel)
-        .join(ReferralCodeModel, ReferralClaimModel.code_id == ReferralCodeModel.id)
+        .join(ReferralCodeModel, ReferralClaimModel.referral_code_id == ReferralCodeModel.id)
         .where(ReferralCodeModel.user_id.in_(user_ids))
     )
     total_claims = claims_result.scalar() or 0
@@ -3342,15 +3359,16 @@ async def generate_leaderboard_snapshot(
         .subquery()
     )
 
+    score_column = _leaderboard_score(subquery.c.total_volume)
     result = await session.execute(
         select(
             subquery.c.user_id,
             subquery.c.user_name,
-            func.least(subquery.c.total_volume, LEADERBOARD_CAP_KG).label("score"),
+            score_column,
             subquery.c.total_volume.label("volume_kg"),
             subquery.c.session_count,
         )
-        .order_by(subquery.c.score.desc())
+        .order_by(score_column.desc())
         .limit(50)
     )
     rows = result.all()

@@ -1,5 +1,7 @@
 import asyncio
+
 from sqlalchemy import update
+
 from app.core.database import async_session_factory
 from app.models.exercise import ExerciseModel
 

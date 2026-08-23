@@ -1,9 +1,10 @@
 import asyncio
+
 import httpx
 from app.core.auth import create_access_token
-from app.core.config import settings
-from app.core.database import get_session
 from sqlalchemy import select
+
+from app.core.database import get_session
 from app.models.user import UserModel
 
 

@@ -1,8 +1,9 @@
 import asyncio
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy import text
-import sys
 import os
+import sys
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 # Adiciona o diretório atual ao sys.path para importar app
 sys.path.append(os.getcwd())

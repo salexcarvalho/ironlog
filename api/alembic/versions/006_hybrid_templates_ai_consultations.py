@@ -5,9 +5,9 @@ Revises: 005_dashboard_mgmt
 Create Date: 2026-04-10
 """
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 revision = "006_hybrid_tpl_ai_consults"
 down_revision = "005_dashboard_mgmt"

@@ -1,7 +1,6 @@
 import asyncio
+
 import httpx
-import sys
-import os
 
 # Add api to path to use models/configs if needed, but we'll stick to requests
 API_URL = "http://localhost:9500/api/v1"

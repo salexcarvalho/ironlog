@@ -11,22 +11,19 @@ Ou via Docker:
 """
 
 import asyncio
-import uuid
-from datetime import datetime
-
-import sys
 import os
+import sys
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from app.core.database import async_session_factory
 from app.core.seed_permissions import DEFAULT_PERMISSIONS
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
 from app.services.auth_service import hash_password
-
 
 # ── Configuração de Teste ──
 
@@ -102,7 +99,7 @@ async def seed():
         # 3. Create users and memberships
         print("  👤 Creating users...")
 
-        for i, user_data in enumerate(SEED_USERS):
+        for user_data in SEED_USERS:
             existing = await session.execute(select(UserModel).where(UserModel.email == user_data["email"]))
             if existing.scalar_one_or_none():
                 print(f"    ⏭️  User '{user_data['email']}' already exists")
@@ -150,9 +147,9 @@ async def seed():
     print("\n📝 Credenciais de teste:")
     for u in SEED_USERS:
         print(f"   {u['name']:20s} | {u['email']:20s} | {u['password']}")
-    print(f"\n🔗 Dashboard: http://localhost:3000")
-    print(f"🔗 API:        http://localhost:9500")
-    print(f"🔗 Swagger:    http://localhost:9500/api/v1/docs")
+    print("\n🔗 Dashboard: http://localhost:3000")
+    print("🔗 API:        http://localhost:9500")
+    print("🔗 Swagger:    http://localhost:9500/api/v1/docs")
 
 
 if __name__ == "__main__":

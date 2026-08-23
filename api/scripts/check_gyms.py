@@ -1,7 +1,9 @@
 import asyncio
+
 from sqlalchemy import select
+
 from app.core.database import get_session
-from app.models.gym import GymModel, GymMembershipModel
+from app.models.gym import GymMembershipModel, GymModel
 from app.models.user import UserModel
 
 
@@ -15,7 +17,7 @@ async def check_gyms():
             print(f"ID: {g.id} | Name: {g.name} | Slug: {g.slug} | Status: {g.status}")
 
         # Check Superusers
-        result = await session.execute(select(UserModel).where(UserModel.is_superuser == True))
+        result = await session.execute(select(UserModel).where(UserModel.is_superuser.is_(True)))
         supers = result.scalars().all()
         print(f"\n--- Superusuários ({len(supers)}) ---")
         for s in supers:

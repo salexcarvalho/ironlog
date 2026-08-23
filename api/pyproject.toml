@@ -78,6 +78,8 @@ ignore = ["B008"]
 [tool.ruff.lint.per-file-ignores]
 # Seed data tables: one exercise/template per line keeps diffs readable.
 "app/core/seed_workout_templates.py" = ["E501"]
+# Tabela de descricoes: uma frase por exercicio, quebrar piora a leitura.
+"scripts/seed_exercise_descriptions.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

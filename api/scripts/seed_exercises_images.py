@@ -190,7 +190,7 @@ async def seed_images(
     Returns:
         (updated, skipped, not_found, total_images)
     """
-    print(f"\n🏋️  IronLog — Exercise Image Seeder")
+    print("\n🏋️  IronLog — Exercise Image Seeder")
     print(f"   Diretório : {assets_dir}")
     print(f"   Dry-run   : {'SIM (nada será gravado)' if dry_run else 'NÃO — gravar no banco e MinIO'}")
     print(f"   Force     : {'SIM — sobrescrever image_asset existente' if force else 'NÃO'}")
@@ -236,11 +236,8 @@ async def seed_images(
             exercise_name = EXERCISE_MAP.get(stem)
             exercise: ExerciseModel | None = None
 
-            if exercise_name:
-                exercise = name_index.get(exercise_name)
-            else:
-                # Tenta correspondência por slug automático
-                exercise = slug_index.get(stem)
+            # Sem nome mapeado, tenta correspondência por slug automático.
+            exercise = name_index.get(exercise_name) if exercise_name else slug_index.get(stem)
 
             if exercise is None:
                 print(f"  ⚠️  [{stem}] → Exercício não encontrado no banco — pulando")
@@ -257,7 +254,7 @@ async def seed_images(
             print(f"       Arquivo : {img_path.name}")
 
             if dry_run:
-                print(f"       [DRY-RUN] Faria upload e atualizaria image_asset")
+                print("       [DRY-RUN] Faria upload e atualizaria image_asset")
                 updated += 1
                 continue
 
@@ -267,7 +264,7 @@ async def seed_images(
 
             try:
                 import io as _io
-                import json as _json
+
                 from minio.error import S3Error
 
                 # Upload direto com nome canônico (exercise.id + ext)
@@ -293,7 +290,7 @@ async def seed_images(
                 await session.flush()
 
                 print(f"       URL     : {public_url}")
-                print(f"       ✅  Atualizado com sucesso")
+                print("       ✅  Atualizado com sucesso")
                 updated += 1
 
             except S3Error as e:

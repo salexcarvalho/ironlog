@@ -1,7 +1,6 @@
 import asyncio
+
 import httpx
-import sys
-import os
 
 API_URL = "http://localhost:9501/api/v1"
 

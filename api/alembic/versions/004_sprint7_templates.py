@@ -5,8 +5,9 @@ Revises: 003_sprint4_privacy_audit
 Create Date: 2026-04-10
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "004_sprint7_templates"
 down_revision = "003_sprint4_privacy_audit"

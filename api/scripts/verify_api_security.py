@@ -1,6 +1,7 @@
-import httpx
 import asyncio
 import sys
+
+import httpx
 
 BASE_URL = "http://localhost:9501"
 API_PREFIX = "/api/v1"

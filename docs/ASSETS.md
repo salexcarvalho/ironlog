@@ -4,122 +4,98 @@
 
 ---
 
-## 1. Resposta rápida: usar biblioteca pública do GitHub?
+## 1. Decisão: usar a biblioteca pública para os exercícios sem arte própria
 
-**Sim para os dados. Não para as imagens.** Os dois casos são diferentes e a resposta não é a mesma.
+**Decidido:** manter as 46 ilustrações já produzidas e cobrir os demais com a
+[`free-exercise-db`](https://github.com/yuhonas/free-exercise-db). Nada do que já foi gerado é descartado.
 
-### Dados — vale muito a pena
+### Por que essa biblioteca
 
-A [`free-exercise-db`](https://github.com/yuhonas/free-exercise-db) está sob **Unlicense (domínio público)**, tem **800+ exercícios** e traz por exercício: nome, músculos primários e secundários, equipamento, nível, mecânica (composto/isolado), categoria e **instruções passo a passo em array**.
+Está sob **Unlicense (domínio público)** — sem exigência de atribuição nem share-alike. Isso importa porque o
+IronLog é revendido com a marca da academia: licenças CC-BY-SA (caso do
+[everkinetic](https://github.com/chaosbastler/opentraining-exercises)) propagam obrigações para derivados, e a
+[wger](https://github.com/wger-project/wger) tem código AGPL-3.0. A `free-exercise-db` tem 873 exercícios, todos
+com **exatamente 2 frames** e metadados completos (músculos, equipamento, nível, mecânica, instruções).
 
-Domínio público importa aqui: o IronLog é SaaS comercial com white-label revendido para academias. Licenças CC-BY-SA (que é o caso do [everkinetic/opentraining-exercises](https://github.com/chaosbastler/opentraining-exercises)) exigem atribuição e propagam share-alike para derivados — atrito real num produto que academias revendem com a marca delas. A [wger](https://github.com/wger-project/wger) tem código AGPL-3.0, o que é pior ainda se algum código for aproveitado; os dados dela são CC, mas variam por item.
+### O custo assumido
 
-O catálogo atual tem **85 exercícios**. A biblioteca levaria isso para a casa das centenas sem custo nem risco jurídico, e preencheria o campo `description`, que hoje é gerado sem fonte.
+Os dois acervos têm registros visuais diferentes, e isso vai aparecer no app:
 
-### Imagens — não misturar
-
-Comparei as duas de fato, lado a lado:
-
-| | IronLog hoje | free-exercise-db |
+| | Ilustração própria (46) | Biblioteca (38) |
 |---|---|---|
-| Registro | Ilustração vetorial estilizada | Fotografia de modelo real |
-| Enquadramento | Isométrico 3/4 | Foto frontal/lateral em academia |
-| Fundo | Roxo escuro sólido | Academia real, parede vermelha, piso de madeira |
-| Formato | PNG 1024×1024 quadrado | JPG 850×567 paisagem |
-| Frames | 1 (posição única) | 2 (início e fim do movimento) |
+| Registro | Arte vetorial isométrica | Fotografia de modelo real |
+| Fundo | Roxo escuro sólido | Academia real |
+| Original | PNG 1024×1024 | JPG 850×567 paisagem |
+| Frames | 1 | 2 (início e fim) |
 
-Colocar foto de academia real ao lado das 46 ilustrações existentes quebra a identidade visual do app — e quebra pior ainda no white-label, onde a academia cliente espera um app que pareça dela. **Recomendo manter o estilo ilustrado e completar os 39 que faltam no mesmo padrão.**
+Ambos foram normalizados para **WebP 512×512**, então a grade fica uniforme em dimensão e peso — o que difere é o
+estilo da imagem em si. Se um dia as 39 ganharem arte própria, basta apagar `assets/exercises_lib/` e regerar.
 
-Há uma exceção que vale considerar: se você expandir o catálogo para as centenas de exercícios da biblioteca, a cauda longa não vai ter ilustração tão cedo. Aí um caminho honesto é **ilustração para o catálogo curado, e nenhuma imagem (só o ícone de modalidade) para a cauda** — melhor um placeholder consistente do que uma foto destoante.
+### Como as fotos foram encaixadas no quadrado
 
-### O que copiar da biblioteca mesmo sem usar as imagens
+Recortar o centro parecia o óbvio, mas decepa as extremidades justamente nos exercícios horizontais — na prancha
+os pés ficavam fora do quadro, que é o oposto do que a imagem precisa mostrar. A foto inteira entra e as faixas
+que sobram acima e abaixo recebem a cor média da borda vizinha, de modo que a emenda não lê como tarja preta.
 
-A convenção de **dois frames por exercício** (`0.jpg` = posição inicial, `1.jpg` = posição final). É exatamente o que falta para ter animação: duas posições em loop já leem como movimento, e é o padrão que todo app de treino usa. Detalhes na seção 5.
+### Ganho colateral: animação quase de graça
 
----
+Cada exercício da biblioteca vem com dois frames (`_0` = posição inicial, `_1` = posição final). São exatamente as
+duas posições que a animação da seção 5 pede — para esses 38 exercícios a animação já está no disco, faltando só
+o campo no banco para o segundo frame.
 
 ## 2. Estado atual verificado
 
 | Item | Situação |
 |---|---|
 | Exercícios no catálogo | 85 |
-| Com ilustração real | **46** |
-| Sem ilustração (usam ícone genérico de modalidade) | **39** |
-| Ícones de modalidade | 6 SVG (`cardio`, `functional`, `hiit`, `mobility`, `recovery`, `strength`) |
-| Animações | **0** |
-| Assets de marca base | 2 SVG (`icon.svg`, `logo.svg`) |
+| Com ilustração própria | **46** |
+| Com foto da biblioteca (2 frames) | **38** |
+| Sem imagem (ícone de modalidade) | **1** — `ex_thoracic_rotation`, sem equivalente na biblioteca |
+| Ícones de modalidade | 6 SVG |
+| Animações de interface | **0** |
+| Assets de marca base | 2 SVG |
+
+Peso: 0,7 MB nas 46 próprias + 1,6 MB nos 76 frames da biblioteca = **2,3 MB** para o catálogo inteiro, contra os
+69 MB que os PNG master ocupavam sozinhos.
 
 ### Problemas encontrados no pipeline atual
 
-1. **Peso.** As 46 imagens somam **69 MB** — média de ~1,5 MB cada, em PNG 1024×1024. Para 85 exercícios daria ~128 MB. É inviável para app mobile e caro em banda. Ver seção 4 para o formato correto.
+1. ~~**Peso.**~~ **Resolvido.** As 46 masters somavam 69 MB (~1,5 MB cada). `scripts/optimize_exercise_images.py` gera WebP 512×512 e derruba para 0,7 MB. Os PNG seguem versionados como fonte.
 2. **O prompt pede 512×512, os arquivos saíram 1024×1024.** O `api/assets/exercise_generation.csv` especifica `512x512` em todos os 85 prompts, mas os PNGs entregues são 1024×1024.
 3. **O CSV nunca foi atualizado.** Os 85 registros estão como `Pendente`, incluindo os 46 já gerados. Não dá para saber pelo arquivo o que falta — tive que cruzar com o disco.
 4. **Divergência de cor de fundo.** Os prompts pedem `#0B1220` (navy). As imagens entregues têm fundo roxo escuro. Um dos dois está errado; decida qual é o correto antes de gerar os 39 restantes, senão a inconsistência aumenta.
 
 ---
 
-## 3. Imagens de exercício a solicitar — 39 pendentes
+## 3. Cobertura de imagem por exercício
 
-Mesmo estilo das 46 existentes. Ordenadas por grupo muscular.
+Os 39 que estavam sem arte foram cobertos pela biblioteca, exceto um. Reproduzir com
+`python scripts/import_free_exercise_db.py`; o mapeamento id-a-id vive no próprio script e foi conferido um a um,
+porque nomes parecidos escondem movimentos diferentes.
 
-### Pernas — 14
+| Grupo | Ilustração própria | Biblioteca | Sem imagem |
+|---|---|---|---|
+| Peito | 10 | — | — |
+| Costas | 10 | — | — |
+| Bíceps | 10 | — | — |
+| Cardio | 6 | — | — |
+| Pernas | — | 14 | — |
+| Ombros | — | 10 | — |
+| Tríceps | — | 10 | — |
+| Core / mobilidade | 10 | 4 | 1 |
+| **Total** | **46** | **38** | **1** |
 
-| ID | Exercício | Grupo |
-|---|---|---|
-| `ex_squat_barbell` | Agachamento Livre | legs |
-| `ex_front_squat` | Agachamento Frontal | legs |
-| `ex_leg_press` | Leg Press 45° | legs |
-| `ex_leg_extension` | Cadeira Extensora | legs |
-| `ex_leg_curl_lying` | Mesa Flexora | legs |
-| `ex_leg_curl_seated` | Cadeira Flexora | legs |
-| `ex_stiff` | Stiff | legs |
-| `ex_rdl` | RDL (Romanian Deadlift) | legs |
-| `ex_lunge` | Afundo / Passada | legs |
-| `ex_bulgarian_split` | Bulgarian Split Squat | legs |
-| `ex_calf_raise_standing` | Panturrilha em Pé | legs |
-| `ex_calf_raise_seated` | Panturrilha Sentado | legs |
-| `ex_hack_squat` | Hack Squat | legs |
-| `ex_sissy_squat` | Sissy Squat | legs |
+### Dois casos onde o equivalente não é exato
 
-### Ombros — 10
+- **`ex_bulgarian_split`** → `Split_Squat_with_Dumbbells`. O búlgaro tem o pé traseiro elevado; a biblioteca só
+  tem a versão no plano.
+- **`ex_landmine_press`** → `Landmine_Linear_Jammer`. Não há "landmine press"; o jammer é o movimento de empurrar
+  mais próximo (o `Landmine_180s` é rotação, não serve).
 
-| ID | Exercício | Grupo |
-|---|---|---|
-| `ex_ohp_barbell` | Desenvolvimento Militar | shoulders |
-| `ex_ohp_dumbbell` | Desenvolvimento com Halteres | shoulders |
-| `ex_lateral_raise` | Elevação Lateral | shoulders |
-| `ex_front_raise` | Elevação Frontal | shoulders |
-| `ex_reverse_fly` | Crucifixo Inverso | shoulders |
-| `ex_arnold_press` | Arnold Press | shoulders |
-| `ex_usher` | Remada Alta | shoulders |
-| `ex_face_pull` | Face Pull | shoulders |
-| `ex_shoulder_press_machine` | Desenvolvimento Máquina | shoulders |
-| `ex_landmine_press` | Landmine Press | shoulders |
+### O único sem imagem
 
-### Tríceps — 10
-
-| ID | Exercício | Grupo |
-|---|---|---|
-| `ex_triceps_pushdown` | Tríceps Pulley | triceps |
-| `ex_rope_pushdown` | Tríceps Corda | triceps |
-| `ex_skull_crusher` | Tríceps Testa | triceps |
-| `ex_overhead_extension` | Tríceps Francês | triceps |
-| `ex_close_grip_bench` | Supina Fechada | triceps |
-| `ex_dips` | Mergulho / Paralelas | triceps |
-| `ex_kickback` | Tríceps Coice | triceps |
-| `ex_diamond_pushup` | Flexão Diamante | triceps |
-| `ex_bench_dips` | Tríceps Banco | triceps |
-| `ex_jm_press` | JM Press | triceps |
-
-### Core / Mobilidade — 5
-
-| ID | Exercício | Grupo |
-|---|---|---|
-| `ex_plank` | Prancha Frontal | core |
-| `ex_side_plank` | Prancha Lateral | core |
-| `ex_russian_twist` | Russian Twist | core |
-| `ex_thoracic_rotation` | Rotação Torácica | core |
-| `ex_worlds_greatest_stretch` | World's Greatest Stretch | core |
+`ex_thoracic_rotation` (Rotação Torácica) não tem equivalente na biblioteca — segue com o ícone de modalidade até
+ganhar arte própria. É o item da lista de encomenda, se você quiser fechar 100%.
 
 ---
 

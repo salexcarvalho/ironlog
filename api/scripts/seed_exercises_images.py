@@ -219,9 +219,10 @@ async def seed_images(
         result = await session.execute(select(ExerciseModel))
         exercises = result.scalars().all()
 
-        # Índices: name → exercise, e slug → exercise
+        # Índices: name → exercise, slug → exercise, e id → exercise
         name_index: dict[str, ExerciseModel] = {e.name: e for e in exercises}
         slug_index: dict[str, ExerciseModel] = {slug_from_name(e.name): e for e in exercises}
+        id_index: dict[str, ExerciseModel] = {e.id: e for e in exercises}
 
         updated = 0
         skipped = 0
@@ -232,20 +233,33 @@ async def seed_images(
             ext = img_path.suffix.lower()
             content_type = content_type_from_ext(ext)
 
-            # Resolver exercício correspondente
-            exercise_name = EXERCISE_MAP.get(stem)
-            exercise: ExerciseModel | None = None
-
-            # Sem nome mapeado, tenta correspondência por slug automático.
-            exercise = name_index.get(exercise_name) if exercise_name else slug_index.get(stem)
+            # Arquivos vindos da free-exercise-db chegam como `{ex_id}_{frame}`
+            # (ver scripts/import_free_exercise_db.py). Casar por id é mais
+            # robusto que por nome, que quebra assim que o exercício é renomeado.
+            # Só o frame 0 vira `image_asset`; o frame 1 sobe para o storage e
+            # fica disponível para a animação de duas posições.
+            frame: int | None = None
+            base, _, suffix = stem.rpartition("_")
+            if base in id_index and suffix.isdigit():
+                exercise = id_index[base]
+                frame = int(suffix)
+            elif stem in id_index:
+                exercise = id_index[stem]
+            else:
+                # Sem id, tenta nome mapeado e depois slug automático.
+                exercise_name = EXERCISE_MAP.get(stem)
+                exercise = name_index.get(exercise_name) if exercise_name else slug_index.get(stem)
 
             if exercise is None:
                 print(f"  ⚠️  [{stem}] → Exercício não encontrado no banco — pulando")
                 not_found += 1
                 continue
 
+            # Só o frame 0 (ou arquivo sem frame) alimenta `image_asset`.
+            sets_asset = frame in (None, 0)
+
             # Verificar se já tem imagem e não forçar sobrescrita
-            if exercise.image_asset and not dry_run and not force:
+            if sets_asset and exercise.image_asset and not dry_run and not force:
                 print(f"  ⏭️  [{exercise.name}] → Já tem image_asset, pulando")
                 skipped += 1
                 continue
@@ -260,7 +274,8 @@ async def seed_images(
 
             # Upload para MinIO
             file_bytes = img_path.read_bytes()
-            object_name = f"{OBJECT_PREFIX}{exercise.id}{ext}"
+            frame_suffix = "" if frame is None else f"_{frame}"
+            object_name = f"{OBJECT_PREFIX}{exercise.id}{frame_suffix}{ext}"
 
             try:
                 import io as _io
@@ -283,11 +298,12 @@ async def seed_images(
                 )
                 public_url = f"{protocol}://{endpoint}/{storage_service.bucket}/{object_name}"
 
-                # Atualizar no banco
-                await session.execute(
-                    update(ExerciseModel).where(ExerciseModel.id == exercise.id).values(image_asset=public_url)
-                )
-                await session.flush()
+                # Atualizar no banco — apenas o frame que representa o exercício.
+                if sets_asset:
+                    await session.execute(
+                        update(ExerciseModel).where(ExerciseModel.id == exercise.id).values(image_asset=public_url)
+                    )
+                    await session.flush()
 
                 print(f"       URL     : {public_url}")
                 print("       ✅  Atualizado com sucesso")

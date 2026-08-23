@@ -73,12 +73,10 @@ dashboard/.cache/
 # ============================================================================
 # Docker & Data
 # ============================================================================
-data/
-data/postgres-data/
-data/redis/
-data/minio/
-data/logs/
-data/backups/
+# Todos ancorados na raiz: `data/` sem a barra inicial vale para qualquer pasta
+# `data` em qualquer profundidade, e o app Flutter usa `features/*/data/` como
+# camada de dados da Clean Architecture.
+/data/
 .docker/
 
 # ============================================================================
@@ -142,4 +140,11 @@ cache/
 ci-results/
 test-results/
 .agent/
-data/
+# Ancorado na raiz de proposito: sem a barra inicial, o git aplica o padrao a
+# QUALQUER pasta chamada `data` em qualquer profundidade — foi o que manteve
+# toda a camada de dados do app Flutter (app/lib/features/*/data/) fora do
+# repositorio sem ninguem perceber.
+/data/
+
+# rtk (Rust Token Killer) - local, nao versionar
+.rtk/

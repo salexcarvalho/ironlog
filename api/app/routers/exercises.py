@@ -1,17 +1,18 @@
 """IronLog API — Exercise library router with DB-backed data."""
 
 import uuid
-from fastapi import APIRouter, Depends, Query, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
+from app.core.dependencies import get_current_user
 from app.core.seed_data import (
     DEFAULT_EXERCISE_ASSETS,
 )
-from app.models.exercise import MuscleGroupModel, ExerciseModel
-from app.core.dependencies import get_current_user
+from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.user import UserModel
 
 router = APIRouter()
@@ -49,7 +50,7 @@ async def list_exercises(
     session: AsyncSession = Depends(get_session),
 ):
     """List exercise library with optional filters."""
-    query = select(ExerciseModel).where(ExerciseModel.is_default == True)
+    query = select(ExerciseModel).where(ExerciseModel.is_default.is_(True))
 
     if muscle_group:
         query = query.where(ExerciseModel.muscle_group_id == muscle_group)

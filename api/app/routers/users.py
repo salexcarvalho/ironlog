@@ -2,16 +2,16 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.models.profile import UpdateProfileRequest, UserProfileResponse, UserStatsResponse
 from app.models.user import UserModel
 from app.models.workout import WorkoutSessionModel
-from app.models.profile import UserProfileResponse, UpdateProfileRequest, UserStatsResponse
 
 router = APIRouter()
 
@@ -30,12 +30,6 @@ async def get_profile(
     )
     total_workouts = workout_count.scalar() or 0
 
-    total_volume_result = await session.execute(
-        select(func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0)).where(
-            WorkoutSessionModel.user_id == user.id
-        )
-    )
-    total_volume = total_volume_result.scalar() or 0.0
 
     # TODO: fetch real streak and level from gamification tables
     stats = UserStatsResponse(
@@ -97,20 +91,21 @@ async def upload_avatar(
     session: AsyncSession = Depends(get_session),
 ):
     """Upload user avatar to MinIO and update profile."""
-    from app.services.storage import storage as _storage
     from minio.error import S3Error
 
-    MAX_SIZE = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+    from app.services.storage import storage as _storage
 
-    if avatar.content_type not in ALLOWED_TYPES:
+    max_size = 5 * 1024 * 1024  # 5 MB
+    allowed_types = {"image/jpeg", "image/png", "image/webp"}
+
+    if avatar.content_type not in allowed_types:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.",
         )
 
     file_bytes = await avatar.read()
-    if len(file_bytes) > MAX_SIZE:
+    if len(file_bytes) > max_size:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail="Arquivo muito grande. Máximo: 5 MB.",
@@ -125,7 +120,7 @@ async def upload_avatar(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao salvar avatar: {exc}",
-        )
+        ) from exc
 
     # Update user record
     user.avatar_url = avatar_url

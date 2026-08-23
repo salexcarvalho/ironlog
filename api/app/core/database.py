@@ -2,15 +2,15 @@
 
 import json
 import uuid
+from collections.abc import AsyncGenerator
 from datetime import datetime
-from typing import AsyncGenerator
 
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
-from app.core.config import settings
 import app.models  # noqa: F401  # registers all tables on SQLModel.metadata before create_all()
+from app.core.config import settings
 
 # ── Async Engine ──
 
@@ -234,8 +234,9 @@ def _migrate_consultation_statuses(connection) -> None:
 async def _seed_exercises() -> None:
     """Seed missing muscle groups/exercises without duplicating existing rows."""
     from sqlalchemy import select
-    from app.models.exercise import MuscleGroupModel, ExerciseModel
-    from app.core.seed_data import MUSCLE_GROUPS, EXERCISES, resolve_exercise_profile
+
+    from app.core.seed_data import EXERCISES, MUSCLE_GROUPS, resolve_exercise_profile
+    from app.models.exercise import ExerciseModel, MuscleGroupModel
 
     async with async_session_factory() as session:
         existing_mg_ids = set(
@@ -310,7 +311,10 @@ async def _seed_training_templates() -> None:
                 "payload": {
                     "blocks": [
                         {"name": "Upper A", "exercises": ["ex_bench_barbell", "ex_barbell_row", "ex_ohp_barbell"]},
-                        {"name": "Lower A", "exercises": ["ex_squat_barbell", "ex_leg_press", "ex_calf_raise_standing"]},
+                        {
+                            "name": "Lower A",
+                            "exercises": ["ex_squat_barbell", "ex_leg_press", "ex_calf_raise_standing"],
+                        },
                     ]
                 },
             },
@@ -335,8 +339,14 @@ async def _seed_training_templates() -> None:
                 "total_exercises": 10,
                 "payload": {
                     "blocks": [
-                        {"name": "Flow A", "exercises": ["ex_dynamic_stretch", "ex_cat_cow", "ex_worlds_greatest_stretch"]},
-                        {"name": "Flow B", "exercises": ["ex_hip_mobility_flow", "ex_thoracic_rotation", "ex_bird_dog"]},
+                        {
+                            "name": "Flow A",
+                            "exercises": ["ex_dynamic_stretch", "ex_cat_cow", "ex_worlds_greatest_stretch"],
+                        },
+                        {
+                            "name": "Flow B",
+                            "exercises": ["ex_hip_mobility_flow", "ex_thoracic_rotation", "ex_bird_dog"],
+                        },
                     ]
                 },
             },

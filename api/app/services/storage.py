@@ -1,11 +1,12 @@
 import io
-import os
 import json
+import os
+import uuid
+from datetime import UTC
+from io import BytesIO
+
 from minio import Minio
 from minio.error import S3Error
-import uuid
-from io import BytesIO
-from typing import Optional
 
 try:
     from urllib3.exceptions import HTTPError as _Urllib3HTTPError
@@ -108,7 +109,7 @@ class StorageService:
         object_name: str,
         file_content: bytes,
         content_type: str = "image/jpeg",
-        sizes: Optional[list[tuple[int, int, str]]] = None,
+        sizes: list[tuple[int, int, str]] | None = None,
     ) -> dict[str, str]:
         """Upload file and optionally generate resized variants.
 
@@ -126,7 +127,6 @@ class StorageService:
 
         # Upload base image
         self.upload_to(object_name, file_content, content_type)
-        base_ext = object_name.rsplit(".", 1)[-1] if "." in object_name else "png"
         base_path = object_name.rsplit(".", 1)[0] if "." in object_name else object_name
         urls["default"] = _build_url(object_name)
 
@@ -169,11 +169,11 @@ class StorageService:
         Returns:
             Public URL of the manifest
         """
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         manifest = {
             "version": version,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
             "gym_id": gym_id,
             "assets": asset_paths,
         }

@@ -4,7 +4,7 @@ import { useTenantStore } from '../../shared/hooks/useTenantStore'
 import { api } from '../../infra/api'
 
 export function TenantSwitcher() {
-  const { gyms, currentGymId, setGyms, selectGym } = useTenantStore()
+  const { gyms, currentGymId, selectGym } = useTenantStore()
 
   // Load gyms on mount
   useEffect(() => {
@@ -13,6 +13,8 @@ export function TenantSwitcher() {
         const res = await api.get('/management/gyms')
         const data = res.data.data ?? res.data
         const gyms = (data.gyms ?? []) as Array<{ id: string; name: string; slug: string }>
+        // Lê o estado no momento da resposta, não o do render que montou o efeito.
+        const { setGyms, selectGym, currentGymId } = useTenantStore.getState()
         setGyms(gyms)
 
         const hasValidCurrentGym = Boolean(currentGymId && gyms.some((gym) => gym.id === currentGymId))

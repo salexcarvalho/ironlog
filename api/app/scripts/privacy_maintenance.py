@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, delete, select
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.models.privacy import PrivacyRequestModel, AuditLogModel
+from app.models.privacy import AuditLogModel, PrivacyRequestModel
 
 
 @dataclass

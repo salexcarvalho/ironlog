@@ -82,9 +82,20 @@ jobs:
         run: |
           cd api && pip install -e ".[dev]"
 
+      # Falha aqui = uma das tres condicoes que SPECS.md 4.7 diz que impedem o
+      # release (isolamento tenant, permissao em rota de gestao, audit trail
+      # LGPD) mais o contrato de erro do API_PLAN. Roda antes da suite geral
+      # para que a causa apareca isolada no PR.
+      - name: Bloqueadores de release (SPECS 4.7)
+        run: |
+          cd api && pytest -m "tenant or rbac or lgpd or contract" -q
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ironlog_test
+          REDIS_URL: redis://localhost:6379/0
+
       - name: Run tests with coverage
         run: |
-          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing
+          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=54
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ironlog_test
           REDIS_URL: redis://localhost:6379/0

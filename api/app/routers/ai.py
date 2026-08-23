@@ -256,7 +256,9 @@ def _build_prompt(data: WorkoutPlanGenerateRequest) -> str:
     return (
         "Você é um treinador experiente. Gere um plano de treino em JSON válido. "
         "Responda APENAS JSON com shape: "
-        "{title:string,rationale:string,sessions:[{day:string,focus:string,exercises:[{name:string,sets:number|null,reps:string|null,rest_seconds:number|null,intensity:string|null}]}]}. "
+        "{title:string,rationale:string,sessions:[{day:string,focus:string,"
+        "exercises:[{name:string,sets:number|null,reps:string|null,"
+        "rest_seconds:number|null,intensity:string|null}]}]}. "
         "Sem markdown, sem texto fora do JSON.\n\n"
         f"Objetivo: {data.objective}\n"
         f"Nível: {data.level}\n"

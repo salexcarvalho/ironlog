@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
+from conftest import run_async
+
 from app.core.database import async_session_factory
 from app.core.runtime_seeds import seed_sonderclub
 from app.main import app
@@ -177,9 +179,8 @@ async def test_sonderclub_branding_has_onboarding_message():
 
 def test_sonderclub_branding_accessible_by_slug(client: TestClient):
     """GET /api/v1/whitelabel/config/sonderclub must return SonderClub branding."""
-    import asyncio
 
-    asyncio.get_event_loop().run_until_complete(seed_sonderclub())
+    run_async(seed_sonderclub())
 
     response = client.get("/api/v1/whitelabel/config/sonderclub")
     assert response.status_code == 200
@@ -191,9 +192,8 @@ def test_sonderclub_branding_accessible_by_slug(client: TestClient):
 
 def test_sonderclub_branding_colors_valid_via_api(client: TestClient):
     """Branding colors returned via API must be valid hex values."""
-    import asyncio
 
-    asyncio.get_event_loop().run_until_complete(seed_sonderclub())
+    run_async(seed_sonderclub())
 
     response = client.get("/api/v1/whitelabel/config/sonderclub")
     assert response.status_code == 200

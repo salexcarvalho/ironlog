@@ -4,13 +4,17 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.database import ensure_runtime_schema, init_db, seed_core_reference_data
+from app.core.errors import APIError, normalize_error_detail
 from app.core.logger import logger, request_logger
 from app.core.middleware import ResponseEnvelopeMiddleware
 from app.core.observability import api_observability
@@ -54,7 +58,7 @@ def create_app() -> FastAPI:
 ## IronLog API — Backend para o app de treino
 
 ### Autenticação
-Endpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.  
+Endpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.
 Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exigem header CSRF.
 
 ### Resposta Padrão
@@ -131,6 +135,44 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
 
         response.headers["X-Process-Time"] = f"{process_time:.3f}"
         return response
+
+    # ── Error contract ──
+    #
+    # FastAPI's default handler serializes ``HTTPException.detail`` under a
+    # ``detail`` key, which buries the standardized ``error.code`` built by
+    # ``app.core.errors`` and leaves clients unable to branch on it. These
+    # handlers emit the envelope documented in API_PLAN/SPECS §4 directly;
+    # ResponseEnvelopeMiddleware passes it through untouched because it already
+    # carries a ``success`` key.
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+        payload = normalize_error_detail(
+            exc.detail,
+            exc.status_code,
+            request_id=getattr(request.state, "request_id", None),
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=payload,
+            headers=getattr(exc, "headers", None),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        details = [
+            {
+                "field": ".".join(str(part) for part in err.get("loc", [])[1:]) or None,
+                "message": err.get("msg"),
+                "type": err.get("type"),
+            }
+            for err in exc.errors()
+        ]
+        payload = normalize_error_detail(None, 422, request_id=getattr(request.state, "request_id", None))
+        payload["error"]["code"] = APIError.VALIDATION_ERROR
+        payload["error"]["message"] = "Request validation failed"
+        payload["error"]["details"] = details
+        return JSONResponse(status_code=422, content=payload)
 
     # Rate limiting
     if settings.rate_limit_per_minute > 0:

@@ -3,7 +3,7 @@
 import json
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,8 +20,8 @@ from app.models.social import (
 from app.models.user import UserModel
 from app.models.workout import (
     WorkoutSessionModel,
-    WorkoutTemplateModel,
     WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
 )
 
 router = APIRouter()
@@ -177,7 +177,11 @@ async def share_workout(
         content = await image.read()
         if content:
             from app.services.storage import storage
-            image_url = storage.upload_file(content, image.filename or "workout.jpg", image.content_type or "image/jpeg")
+            image_url = storage.upload_file(
+                content,
+                image.filename or "workout.jpg",
+                image.content_type or "image/jpeg",
+            )
 
     if shared is None:
         shared = SharedWorkoutModel(

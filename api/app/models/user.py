@@ -1,8 +1,9 @@
 """IronLog API — SQLAlchemy models."""
 
 from datetime import datetime
-from sqlmodel import SQLModel, Field
 from typing import TYPE_CHECKING
+
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 

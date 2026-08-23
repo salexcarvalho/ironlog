@@ -10,11 +10,55 @@ by shared test-client IP address accumulation.
 
 from __future__ import annotations
 
+import asyncio
+import atexit
+import contextlib
+import os
 import sys
+import tempfile
 import types
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+# ── Hermetic test database ──
+#
+# Without this the suite runs against ``./ironlog-dev.db``, a checked-out dev
+# database. Tests then depend on (and pollute) leftover rows from previous runs
+# — the source of "UNIQUE constraint failed" errors on fixed-id seed data.
+# Point the app at a throwaway SQLite file before ``app.core.config`` is
+# imported, so ``Settings`` picks it up from the environment.
+
+_TEST_DB_FD, _TEST_DB_PATH = tempfile.mkstemp(prefix="ironlog-test-", suffix=".db")
+os.close(_TEST_DB_FD)
+os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{_TEST_DB_PATH}")
+os.environ.setdefault("DATABASE_URL_SYNC", f"sqlite:///{_TEST_DB_PATH}")
+
+
+@atexit.register
+def _remove_test_db() -> None:
+    with contextlib.suppress(OSError):
+        os.unlink(_TEST_DB_PATH)
+
+
+# ── Shared event loop for sync tests ──
+#
+# Several tests reach the async DB layer from sync test functions. On Python
+# 3.12 ``asyncio.get_event_loop()`` raises when no loop is set in the main
+# thread. The engine also uses ``AsyncAdaptedQueuePool``, so a fresh loop per
+# call (``asyncio.run``) would hand back connections bound to a dead loop.
+# One dedicated loop reused for the whole session satisfies both constraints.
+
+_SESSION_LOOP: asyncio.AbstractEventLoop | None = None
+
+
+def run_async(coro):
+    """Run ``coro`` on the session-wide event loop and return its result."""
+    global _SESSION_LOOP
+    if _SESSION_LOOP is None or _SESSION_LOOP.is_closed():
+        _SESSION_LOOP = asyncio.new_event_loop()
+    asyncio.set_event_loop(_SESSION_LOOP)
+    return _SESSION_LOOP.run_until_complete(coro)
 
 
 # ── Mock MinIO / storage before any app import ──
@@ -62,9 +106,46 @@ def fresh_client():
     429 Too Many Requests errors across the test suite.
     """
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.core.rate_limiter import limiter
+    from app.main import app
 
     limiter.reset()
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """Reset the shared slowapi limiter before every test.
+
+    ``app.core.rate_limiter.limiter`` is a module-level singleton with
+    in-memory storage keyed by client IP. Every ``TestClient`` uses the
+    same IP, so counters accumulate across the whole session and unrelated
+    tests start receiving 429 instead of their expected status. Resetting
+    per test keeps files independent regardless of execution order.
+    """
+    try:
+        from app.core.rate_limiter import limiter
+    except Exception:  # pragma: no cover - app deps unavailable in some envs
+        yield
+        return
+
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _bootstrap_test_schema(_mock_minio_session):
+    """Create the schema on the throwaway test database.
+
+    Tests that hit the DB directly (without going through a ``TestClient``
+    lifespan) previously relied on the checked-out ``ironlog-dev.db`` already
+    having tables. With a hermetic database the schema has to be created up
+    front, once per session.
+    """
+    from app.core.database import init_db
+
+    run_async(init_db())
+    yield

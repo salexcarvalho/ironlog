@@ -75,9 +75,21 @@ line-length = 120
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM"]
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# Seed data tables: one exercise/template per line keeps diffs readable.
+"app/core/seed_workout_templates.py" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = [
+    "tenant: isolamento por gym_id (bloqueador de release, SPECS.md 4.7)",
+    "rbac: permissao por papel em rotas de gestao (bloqueador, SPECS.md 4.7)",
+    "lgpd: fluxo de privacidade e audit trail (bloqueador, SPECS.md 4.7)",
+    "contract: envelope e codigos de erro da API (API_PLAN.md)",
+    "sync: caminho offline-first (push/pull/resolve)",
+    "smoke: subida da app e rotas de saude",
+]
 
 [tool.mypy]
 python_version = "3.12"

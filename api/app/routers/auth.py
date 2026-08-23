@@ -1,13 +1,13 @@
 """IronLog API — Authentication router."""
 
-import uuid
 import hashlib
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request, Response
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.csrf import (
@@ -21,27 +21,27 @@ from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.logger import logger
 from app.core.rate_limiter import auth_rate_limit
-from app.models.user import UserModel
-from app.models.password_reset import PasswordResetToken
 from app.models.auth import (
-    RegisterRequest,
-    LoginRequest,
-    SocialLoginRequest,
-    RefreshRequest,
-    ForgotPasswordRequest,
-    ResetPasswordRequest,
     AuthResponse,
-    UserResponse,
+    ForgotPasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    RefreshRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    SocialLoginRequest,
     TokenResponse,
     TokensResponse,
-    MessageResponse,
+    UserResponse,
 )
+from app.models.password_reset import PasswordResetToken
+from app.models.user import UserModel
 from app.services.auth_service import (
-    hash_password,
-    verify_password,
     create_access_token,
     create_refresh_token,
     decode_token,
+    hash_password,
+    verify_password,
 )
 
 router = APIRouter()
@@ -189,7 +189,7 @@ async def _verify_google_id_token(id_token: str) -> dict:
     except (TypeError, ValueError):
         expires_at = 0
 
-    if expires_at <= int(datetime.now(timezone.utc).timestamp()):
+    if expires_at <= int(datetime.now(UTC).timestamp()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Expired Google token",
@@ -501,7 +501,7 @@ async def forgot_password(
         update(PasswordResetToken)
         .where(
             PasswordResetToken.user_id == user.id,
-            PasswordResetToken.used == False,
+            PasswordResetToken.used.is_(False),
         )
         .values(used=True)
     )
@@ -536,7 +536,7 @@ async def reset_password(
     result = await session.execute(
         select(PasswordResetToken).where(
             PasswordResetToken.token_hash == token_hash,
-            PasswordResetToken.used == False,
+            PasswordResetToken.used.is_(False),
             PasswordResetToken.expires_at > utc_now_naive(),
         )
     )

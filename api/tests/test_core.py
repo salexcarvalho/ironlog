@@ -1,8 +1,8 @@
 """Tests for IronLog API core modules."""
 
-import pytest
 from starlette.requests import Request
-from app.core.pagination import encode_cursor, decode_cursor, paginate_query
+
+from app.core.config import Settings
 from app.core.errors import (
     APIError,
     create_error_response,
@@ -10,7 +10,7 @@ from app.core.errors import (
     premium_required_error,
     validation_error,
 )
-from app.core.config import Settings
+from app.core.pagination import decode_cursor, encode_cursor, paginate_query
 from app.core.rate_limiter import _rate_limit_key
 
 

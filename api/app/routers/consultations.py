@@ -189,7 +189,7 @@ async def create_consultation(
         await session.execute(
             select(ProfessionalProfileModel).where(
                 ProfessionalProfileModel.id == payload.professional_id,
-                ProfessionalProfileModel.is_active == True,
+                ProfessionalProfileModel.is_active.is_(True),
             )
         )
     ).scalar_one_or_none()

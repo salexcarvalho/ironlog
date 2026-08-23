@@ -17,16 +17,15 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
-from app.main import app
-from app.core.config import settings
+from conftest import run_async
 
+from app.core.config import settings
 
 # ── Helpers ──
 
@@ -139,8 +138,8 @@ def test_reset_password_invalid_token_returns_400(fresh_client: TestClient):
 
 def test_reset_password_full_flow(fresh_client: TestClient):
     """End-to-end: register → forgot-password (capture token from DB) → reset → login."""
-    import asyncio
     from sqlalchemy import select
+
     from app.core.database import async_session_factory
     from app.models.password_reset import PasswordResetToken
 
@@ -164,15 +163,16 @@ def test_reset_password_full_flow(fresh_client: TestClient):
             entries = result.scalars().all()
             return entries[-1] if entries else None
 
-    entry = asyncio.get_event_loop().run_until_complete(_get_reset_entry())
+    entry = run_async(_get_reset_entry())
     assert entry is not None, "No reset token was created"
 
     # We have the hash but not the raw token. Reconstruct a known token by patching:
     # Instead, we test via creating a known token directly in DB.
     async def _plant_token(user_email: str):
         from sqlalchemy import select
-        from app.models.user import UserModel
+
         from app.core.database import async_session_factory
+        from app.models.user import UserModel
 
         raw_token = "test-reset-token-abc123"
         token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
@@ -193,7 +193,7 @@ def test_reset_password_full_flow(fresh_client: TestClient):
             await session.commit()
         return raw_token
 
-    raw_token = asyncio.get_event_loop().run_until_complete(_plant_token(email))
+    raw_token = run_async(_plant_token(email))
 
     resp = fresh_client.post(
         "/api/v1/auth/reset-password",

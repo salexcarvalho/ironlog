@@ -1,8 +1,8 @@
 """IronLog API — Sync log and workout session models for cloud sync."""
 
 from datetime import datetime
-from sqlmodel import SQLModel, Field
-from typing import Optional
+
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 

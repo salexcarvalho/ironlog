@@ -1,11 +1,14 @@
 import asyncio
+
 from sqlalchemy import select, update
+
+from app.core.config import settings
 from app.core.database import async_session_factory
-from app.models.workout import WorkoutTemplateModel
 from app.models.exercise import ExerciseModel
 from app.models.social import CommunityTemplateModel
 from app.models.user import UserModel
-from app.core.config import settings
+from app.models.workout import WorkoutTemplateModel
+
 
 async def main():
     email = settings.seed_dashboard_admin_email
@@ -15,7 +18,7 @@ async def main():
         # 1. Get User ID
         res = await session.execute(select(UserModel).where(UserModel.email == email))
         user = res.scalar_one_or_none()
-        
+
         if not user:
             print(f"User {email} not found. Skipping targeted conversion.")
             return
@@ -49,8 +52,8 @@ async def main():
         community_updated = ct_result.rowcount
 
         await session.commit()
-        
-        print(f"Success!")
+
+        print("Success!")
         print(f"- {exercises_updated} Exercises converted.")
         print(f"- {templates_updated} Workout Templates converted.")
         print(f"- {community_updated} Community Templates converted.")

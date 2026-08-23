@@ -1,6 +1,7 @@
 """IronLog API — CSRF helpers for cookie-based auth flows."""
 
 import secrets
+
 from fastapi import HTTPException, Request, status
 
 from app.core.config import settings

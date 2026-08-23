@@ -103,7 +103,7 @@ async def get_current_branding(
             .join(GymModel, GymMembershipModel.gym_id == GymModel.id)
             .where(
                 GymMembershipModel.user_id == user.id,
-                GymMembershipModel.is_active == True,
+                GymMembershipModel.is_active.is_(True),
                 GymModel.status == "active",
             )
             .order_by(GymMembershipModel.created_at.asc())
@@ -133,7 +133,7 @@ async def get_current_branding(
         await session.execute(
             select(GymBrandingModel).where(
                 GymBrandingModel.gym_slug == selected_gym.slug,
-                GymBrandingModel.is_active == True,
+                GymBrandingModel.is_active.is_(True),
             )
         )
     ).scalar_one_or_none()
@@ -271,7 +271,7 @@ async def get_whitelabel_config_by_slug(
         await session.execute(
             select(GymBrandingModel).where(
                 GymBrandingModel.gym_slug == slug,
-                GymBrandingModel.is_active == True,
+                GymBrandingModel.is_active.is_(True),
             )
         )
     ).scalar_one_or_none()

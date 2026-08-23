@@ -1,8 +1,9 @@
 """Health check endpoint with real DB connectivity check."""
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter
 from pydantic import BaseModel
-from datetime import datetime, timezone
 
 from app.core.database import engine
 from app.core.observability import api_observability
@@ -36,7 +37,7 @@ async def health_check():
 
     return HealthResponse(
         status="ok" if db_status == "connected" else "degraded",
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
         version="0.1.0",
         database=db_status,
     )
@@ -46,6 +47,6 @@ async def health_check():
 async def health_metrics():
     """Operational metrics snapshot for alerts/dashboards."""
     return MetricsResponse(
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
         metrics=api_observability.snapshot(),
     )

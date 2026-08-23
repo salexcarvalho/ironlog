@@ -10,11 +10,11 @@ from app.core.database import get_session
 from app.core.dependencies import get_current_user
 from app.core.errors import (
     missing_tenant_error,
-    tenant_access_denied_error,
     permission_denied_error,
+    tenant_access_denied_error,
 )
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
 
 
 @dataclass
@@ -73,7 +73,7 @@ async def get_tenant_context(
         select(GymMembershipModel)
         .where(GymMembershipModel.user_id == user.id)
         .where(GymMembershipModel.gym_id == gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
     )
     membership = membership_result.scalar_one_or_none()
 

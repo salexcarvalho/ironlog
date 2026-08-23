@@ -85,7 +85,7 @@ async def list_professionals(
     query = (
         select(ProfessionalProfileModel, UserModel)
         .join(UserModel, ProfessionalProfileModel.user_id == UserModel.id)
-        .where(ProfessionalProfileModel.is_active == True)
+        .where(ProfessionalProfileModel.is_active.is_(True))
         .order_by(
             ProfessionalProfileModel.rating_count.desc(),
             ProfessionalProfileModel.updated_at.desc(),
@@ -205,7 +205,7 @@ async def get_professional_profile(
             .join(UserModel, ProfessionalProfileModel.user_id == UserModel.id)
             .where(
                 ProfessionalProfileModel.id == professional_id,
-                ProfessionalProfileModel.is_active == True,
+                ProfessionalProfileModel.is_active.is_(True),
             )
         )
     ).first()

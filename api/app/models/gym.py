@@ -1,9 +1,8 @@
 """IronLog API — Gym / multi-tenant models."""
 
 from datetime import datetime
-from typing import Optional
 
-from sqlmodel import SQLModel, Field, Relationship
+from sqlmodel import Field, Relationship, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 
@@ -38,7 +37,7 @@ class GymMembershipModel(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utc_now_naive)
 
     # Relationships
-    gym: Optional[GymModel] = Relationship(back_populates="memberships")
+    gym: GymModel | None = Relationship(back_populates="memberships")
 
 
 class PermissionModel(SQLModel, table=True):

@@ -5,24 +5,25 @@ Strategy: last-write-wins with conflict detection.
 """
 
 import uuid
-from fastapi import APIRouter, Depends, Request
+
+from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete
 
 from app.core.database import get_session
 from app.core.datetime_utils import parse_iso_to_naive_utc, utc_now_iso, utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.rate_limiter import sync_rate_limit
-from app.models.user import UserModel
-from app.models.workout import WorkoutSessionModel, WorkoutSessionExerciseModel, SyncLogModel
 from app.models.sync import (
-    SyncPushRequest,
-    SyncResolveRequest,
-    SyncPushResponse,
     SyncedItem,
     SyncPullResponse,
+    SyncPushRequest,
+    SyncPushResponse,
+    SyncResolveRequest,
     SyncResolveResponse,
 )
+from app.models.user import UserModel
+from app.models.workout import SyncLogModel, WorkoutSessionExerciseModel, WorkoutSessionModel
 
 router = APIRouter()
 
@@ -174,6 +175,7 @@ async def _process_delete_op(op, user_id: str, session: AsyncSession) -> SyncedI
 @sync_rate_limit
 async def sync_push(
     request: Request,
+    response: Response,
     data: SyncPushRequest,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
@@ -214,6 +216,7 @@ async def sync_push(
 @sync_rate_limit
 async def sync_pull(
     request: Request,
+    response: Response,
     last_sync_at: str | None = None,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
@@ -224,7 +227,7 @@ async def sync_pull(
     """
     query = select(WorkoutSessionModel).where(
         WorkoutSessionModel.user_id == user.id,
-        WorkoutSessionModel.is_synced == True,
+        WorkoutSessionModel.is_synced.is_(True),
     )
 
     if last_sync_at:
@@ -284,6 +287,7 @@ async def sync_pull(
 @sync_rate_limit
 async def sync_resolve(
     request: Request,
+    response: Response,
     data: SyncResolveRequest,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
@@ -353,7 +357,7 @@ async def sync_status(
     pending = await session.execute(
         select(SyncLogModel).where(
             SyncLogModel.user_id == user.id,
-            SyncLogModel.is_synced == False,
+            SyncLogModel.is_synced.is_(False),
         )
     )
     pending_count = len(pending.scalars().all())

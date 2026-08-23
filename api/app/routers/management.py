@@ -8,74 +8,71 @@ Sprint 3: Social preferences, leaderboard, moderation
 import json
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, and_, or_
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.dependencies import get_current_user
+from app.core.errors import not_found_error
+from app.core.logger import logger
+from app.core.seed_permissions import DEFAULT_PERMISSIONS
 from app.core.tenant import (
     TenantContext,
     get_tenant_context,
-    require_overview_read,
-    require_members_read,
-    require_members_write,
-    require_exercises_read,
-    require_exercises_write,
-    require_exercises_delete,
-    require_muscle_groups_read,
-    require_muscle_groups_write,
-    require_templates_read,
-    require_templates_write,
-    require_templates_delete,
-    require_social_read,
-    require_social_write,
-    require_ranking_write,
-    require_moderation_write,
-    require_privacy_read,
-    require_privacy_write,
-    require_agenda_read,
-    require_agenda_write,
-    require_consultations_read,
-    require_consultations_write,
     require_branding_read,
     require_branding_write,
-    require_referrals_read,
-    require_premium_read,
+    require_consultations_read,
+    require_exercises_delete,
+    require_exercises_read,
+    require_exercises_write,
+    require_members_read,
+    require_members_write,
     require_metrics_read,
+    require_moderation_write,
+    require_muscle_groups_read,
+    require_muscle_groups_write,
+    require_overview_read,
+    require_permissions_delete,
     require_permissions_read,
     require_permissions_write,
-    require_permissions_delete,
+    require_premium_read,
+    require_privacy_read,
+    require_privacy_write,
+    require_ranking_write,
+    require_referrals_read,
+    require_social_read,
+    require_social_write,
+    require_templates_delete,
+    require_templates_read,
+    require_templates_write,
 )
-from app.core.errors import not_found_error
-from app.core.logger import logger
-from app.models.user import UserModel
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
+from app.models.consultation import ConsultationMessageModel, ConsultationModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
-from app.models.workout import (
-    WorkoutSessionModel,
-    WorkoutSessionExerciseModel,
-    WorkoutTemplateModel,
-    WorkoutTemplateExerciseModel,
-)
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
+from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
+from app.models.marketplace import ProfessionalProfileModel
+from app.models.privacy import AuditLogModel, PrivacyRequestModel
+from app.models.referral import ReferralClaimModel, ReferralCodeModel
 from app.models.social import CommunityTemplateModel
 from app.models.social_ranking import (
-    SocialPreferenceModel,
-    LeaderboardSnapshotModel,
     ContentReportModel,
+    LeaderboardSnapshotModel,
+    SocialPreferenceModel,
 )
-from app.models.privacy import PrivacyRequestModel, AuditLogModel
+from app.models.user import UserModel
 from app.models.user_level import UserLevelModel
-from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
-from app.models.consultation import ConsultationModel, ConsultationMessageModel
-from app.models.marketplace import ProfessionalProfileModel
-from app.models.referral import ReferralCodeModel, ReferralClaimModel
-from app.core.seed_permissions import DEFAULT_PERMISSIONS
+from app.models.workout import (
+    WorkoutSessionExerciseModel,
+    WorkoutSessionModel,
+    WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
+)
 
 router = APIRouter()
 HEX_COLOR_REGEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -237,7 +234,7 @@ async def list_user_gyms(
             select(GymMembershipModel, GymModel)
             .join(GymModel, GymMembershipModel.gym_id == GymModel.id)
             .where(GymMembershipModel.user_id == user.id)
-            .where(GymMembershipModel.is_active == True)
+            .where(GymMembershipModel.is_active.is_(True))
             .where(GymModel.status == "active")
             .order_by(GymModel.name)
         )
@@ -306,7 +303,7 @@ async def get_overview(
     members_result = await session.execute(
         select(
             func.count(GymMembershipModel.id),
-            func.count(GymMembershipModel.id).filter(GymMembershipModel.is_active == True),
+            func.count(GymMembershipModel.id).filter(GymMembershipModel.is_active.is_(True)),
         ).where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
     )
     total_members, active_members = members_result.one()
@@ -335,7 +332,7 @@ async def get_overview(
         .join(UserModel, WorkoutSessionModel.user_id == UserModel.id)
         .join(GymMembershipModel, UserModel.id == GymMembershipModel.user_id)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
         .where(WorkoutSessionModel.started_at >= week_start)
     )
     active_with_workout_count = active_with_workout.scalar() or 0
@@ -670,13 +667,13 @@ async def get_leaderboard(
     if scope == "global":
         active_users = (
             select(GymMembershipModel.user_id)
-            .where(GymMembershipModel.is_active == True)
+            .where(GymMembershipModel.is_active.is_(True))
             .distinct()
             .subquery()
         )
         opt_in_users = (
             select(SocialPreferenceModel.user_id)
-            .where(SocialPreferenceModel.ranking_opt_in == True)
+            .where(SocialPreferenceModel.ranking_opt_in.is_(True))
             .distinct()
             .subquery()
         )
@@ -728,8 +725,8 @@ async def get_leaderboard(
                 ),
             )
             .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-            .where(GymMembershipModel.is_active == True)
-            .where(SocialPreferenceModel.ranking_opt_in == True)
+            .where(GymMembershipModel.is_active.is_(True))
+            .where(SocialPreferenceModel.ranking_opt_in.is_(True))
             .group_by(UserModel.id, UserModel.name)
             .subquery()
         )
@@ -1040,7 +1037,7 @@ async def create_privacy_request(
             select(GymMembershipModel).where(
                 GymMembershipModel.user_id == user.id,
                 GymMembershipModel.gym_id == gym_id,
-                GymMembershipModel.is_active == True,
+                GymMembershipModel.is_active.is_(True),
             )
         )
         if membership_result.scalar_one_or_none() is None:
@@ -1321,7 +1318,7 @@ async def list_slots(
     query = select(ConsultationModel).where(ConsultationModel.professional_user_id.in_(
         select(GymMembershipModel.user_id).where(
             GymMembershipModel.gym_id == tenant_ctx.gym_id,
-            GymMembershipModel.is_active == True,
+            GymMembershipModel.is_active.is_(True),
         )
     ))
 
@@ -1371,7 +1368,7 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             )
         )
@@ -1384,7 +1381,7 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
             ConsultationModel.status.in_(["confirmed", "active"]),
@@ -1398,7 +1395,7 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
             ConsultationModel.status == "cancelled",
@@ -1412,7 +1409,7 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
             ConsultationModel.status.in_(["confirmed", "active"]),
@@ -1431,7 +1428,7 @@ async def get_consultation_stats(
                     ConsultationModel.professional_user_id.in_(
                         select(GymMembershipModel.user_id).where(
                             GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                            GymMembershipModel.is_active == True,
+                            GymMembershipModel.is_active.is_(True),
                         )
                     ),
                     ConsultationModel.status.in_(["confirmed", "active"]),
@@ -1451,7 +1448,7 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
             ConsultationModel.scheduled_at.is_not(None),
@@ -1634,10 +1631,10 @@ async def list_exercises(
         select(ExerciseModel)
         .where(
             or_(
-                ExerciseModel.is_default == True,
+                ExerciseModel.is_default.is_(True),
                 ExerciseModel.gym_id == tenant_ctx.gym_id,
                 and_(
-                    ExerciseModel.is_default == False,
+                    ExerciseModel.is_default.is_(False),
                     ExerciseModel.gym_id.is_(None),
                     ExerciseModel.user_id.in_(gym_user_ids),
                 ),
@@ -1650,18 +1647,18 @@ async def list_exercises(
     if search:
         query = query.where(ExerciseModel.name.ilike(f"%{search}%"))
     if origin == "global":
-        query = query.where(ExerciseModel.is_default == True)
+        query = query.where(ExerciseModel.is_default.is_(True))
     elif origin == "override":
         query = query.where(
             and_(
-                ExerciseModel.is_default == False,
+                ExerciseModel.is_default.is_(False),
                 ExerciseModel.source_exercise_id.is_not(None),
             )
         )
     elif origin == "custom":
         query = query.where(
             and_(
-                ExerciseModel.is_default == False,
+                ExerciseModel.is_default.is_(False),
                 ExerciseModel.source_exercise_id.is_(None),
             )
         )
@@ -1876,8 +1873,9 @@ async def upload_exercise_image(
     tenant_ctx: TenantContext = Depends(require_exercises_write),
 ):
     """Upload exercise image and return public URL."""
-    from app.services.storage import storage as _storage
     from minio.error import S3Error
+
+    from app.services.storage import storage as _storage
 
     max_size = 5 * 1024 * 1024  # 5 MB
     allowed_types = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
@@ -1894,7 +1892,7 @@ async def upload_exercise_image(
     try:
         image_url = _storage.upload_to(object_name, image_bytes, image.content_type or "image/png")
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}")
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
 
     return ExerciseImageUploadResponse(image_url=image_url)
 
@@ -2050,7 +2048,7 @@ async def _get_gym_user_ids(tenant_ctx: TenantContext, session: AsyncSession) ->
         select(GymMembershipModel.user_id).where(
             and_(
                 GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                GymMembershipModel.is_active == True,
+                GymMembershipModel.is_active.is_(True),
             )
         )
     )
@@ -2226,8 +2224,9 @@ async def upload_template_illustration(
     session: AsyncSession = Depends(get_session),
 ):
     """Upload and persist template illustration image."""
-    from app.services.storage import storage as _storage
     from minio.error import S3Error
+
+    from app.services.storage import storage as _storage
 
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
     result = await session.execute(
@@ -2252,7 +2251,7 @@ async def upload_template_illustration(
     try:
         image_url = _storage.upload_to(object_name, image_bytes, image.content_type or "image/png")
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}")
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
 
     template.illustration_image = image_url
     template.updated_at = datetime.utcnow()
@@ -2545,7 +2544,7 @@ async def get_gamification_overview(
     user_count_result = await session.execute(
         select(func.count()).select_from(GymMembershipModel)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
     )
     total_users = user_count_result.scalar() or 0
 
@@ -2560,7 +2559,7 @@ async def get_gamification_overview(
     achievements_result = await session.execute(
         select(func.count()).select_from(GymAchievementModel)
         .where(GymAchievementModel.gym_id == tenant_ctx.gym_id)
-        .where(GymAchievementModel.is_active == True)
+        .where(GymAchievementModel.is_active.is_(True))
     )
 
     return GamificationOverview(
@@ -2910,14 +2909,14 @@ async def upload_whitelabel_logo(
     from app.models.whitelabel import GymBrandingModel
     from app.services.storage import storage as _storage
 
-    MAX_SIZE = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+    max_size = 5 * 1024 * 1024  # 5 MB
+    allowed_types = {"image/jpeg", "image/png", "image/webp"}
 
-    if logo.content_type not in ALLOWED_TYPES:
+    if logo.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.")
 
     file_bytes = await logo.read()
-    if len(file_bytes) > MAX_SIZE:
+    if len(file_bytes) > max_size:
         raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
 
     # Upload ao MinIO com prefixo de logos
@@ -2927,7 +2926,7 @@ async def upload_whitelabel_logo(
     try:
         logo_url = _storage.upload_to(object_name, file_bytes, logo.content_type or "image/jpeg")
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}")
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
     # Persiste no banco
     result = await session.execute(
@@ -2969,7 +2968,7 @@ async def get_referral_stats(
     session: AsyncSession = Depends(get_session),
 ):
     """Get referral program stats for the gym."""
-    from app.models.referral import ReferralCodeModel, ReferralClaimModel
+    from app.models.referral import ReferralClaimModel, ReferralCodeModel
 
     # Count active codes for gym members
     user_ids_result = await session.execute(
@@ -3013,7 +3012,7 @@ async def get_premium_stats(
     premium_result = await session.execute(
         select(func.count()).select_from(UserModel)
         .where(UserModel.id.in_(user_ids))
-        .where(UserModel.is_premium == True)
+        .where(UserModel.is_premium.is_(True))
     )
     total_premium = premium_result.scalar() or 0
 
@@ -3323,7 +3322,7 @@ async def get_global_metrics(
     active_result = await session.execute(
         select(func.count()).select_from(GymMembershipModel)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
     )
     active_members = active_result.scalar() or 0
 
@@ -3386,8 +3385,8 @@ async def generate_leaderboard_snapshot(
             WorkoutSessionModel.started_at >= cutoff,
         ))
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
-        .where(SocialPreferenceModel.ranking_opt_in == True)
+        .where(GymMembershipModel.is_active.is_(True))
+        .where(SocialPreferenceModel.ranking_opt_in.is_(True))
         .group_by(UserModel.id, UserModel.name)
         .subquery()
     )
@@ -3523,7 +3522,7 @@ async def get_ops_insights(
     profiles_result = await session.execute(
         select(ProfessionalProfileModel).where(
             ProfessionalProfileModel.user_id.in_(gym_user_ids),
-            ProfessionalProfileModel.is_active == True,
+            ProfessionalProfileModel.is_active.is_(True),
         )
     )
     profiles = profiles_result.scalars().all()

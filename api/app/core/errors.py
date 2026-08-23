@@ -1,5 +1,7 @@
 """IronLog API — Standardized Error Codes per API_PLAN spec."""
 
+from datetime import UTC, datetime
+
 from fastapi import HTTPException, status
 
 
@@ -61,8 +63,8 @@ def create_error_response(
     if request_id:
         error["error"]["requestId"] = request_id
 
-    from datetime import datetime, timezone
-    error["error"]["timestamp"] = datetime.now(timezone.utc).isoformat()
+    from datetime import datetime
+    error["error"]["timestamp"] = datetime.now(UTC).isoformat()
 
     return error
 
@@ -190,3 +192,60 @@ def permission_denied_error(resource: str, action: str) -> HTTPException:
             status_code=status.HTTP_403_FORBIDDEN,
         ),
     )
+
+
+# ── Status → default error code mapping ──
+#
+# Endpoints that raise a bare ``HTTPException(status_code=..., detail="msg")``
+# still have to satisfy the documented error contract, so map the status to the
+# closest standardized code when no explicit one was supplied.
+_STATUS_CODE_MAP: dict[int, str] = {
+    400: APIError.INVALID_REQUEST,
+    401: APIError.AUTH_REQUIRED,
+    402: APIError.PREMIUM_REQUIRED,
+    403: APIError.PERMISSION_DENIED,
+    404: APIError.NOT_FOUND,
+    409: APIError.CONFLICT,
+    422: APIError.VALIDATION_ERROR,
+    429: APIError.RATE_LIMITED,
+    500: APIError.INTERNAL_ERROR,
+    503: APIError.SERVICE_UNAVAILABLE,
+}
+
+
+def default_code_for_status(status_code: int) -> str:
+    """Return the standardized error code that matches ``status_code``."""
+    if status_code in _STATUS_CODE_MAP:
+        return _STATUS_CODE_MAP[status_code]
+    return APIError.INTERNAL_ERROR if status_code >= 500 else APIError.INVALID_REQUEST
+
+
+def normalize_error_detail(detail, status_code: int, request_id: str | None = None) -> dict:
+    """Coerce any ``HTTPException.detail`` into the documented error envelope.
+
+    Helpers in this module already build ``{"success": False, "error": {...}}``,
+    but FastAPI nests that under ``{"detail": ...}``, which hides ``error.code``
+    from clients. Returning the envelope directly keeps the contract in
+    ``API_PLAN``/``SPECS`` §4 intact for both helper-built and bare exceptions.
+    """
+    if isinstance(detail, dict) and "error" in detail and isinstance(detail["error"], dict):
+        envelope = {"success": False, "error": dict(detail["error"])}
+    else:
+        if isinstance(detail, dict):
+            message = str(detail.get("message") or detail.get("detail") or detail)
+        else:
+            message = str(detail) if detail is not None else "Request failed"
+        envelope = {
+            "success": False,
+            "error": {
+                "code": default_code_for_status(status_code),
+                "message": message,
+            },
+        }
+
+    if request_id:
+        envelope["error"].setdefault("requestId", request_id)
+    envelope["error"].setdefault(
+        "timestamp", datetime.now(UTC).isoformat()
+    )
+    return envelope

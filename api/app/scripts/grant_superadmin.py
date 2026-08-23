@@ -1,11 +1,11 @@
 import asyncio
-import os
 import sys
 
 from sqlalchemy import select
+
 from app.core.database import async_session_factory
 from app.models.user import UserModel
-from app.core.logger import logger
+
 
 async def main():
     if len(sys.argv) < 2:

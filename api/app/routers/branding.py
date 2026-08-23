@@ -16,14 +16,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from minio.error import S3Error
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.core.database import get_session
-from app.core.dependencies import get_current_user
 from app.core.tenant import TenantContext, require_branding_read, require_branding_write
 from app.models.whitelabel import GymBrandingModel
-from app.models.gym import GymModel
 from app.services.storage import storage as _storage
 
 router = APIRouter()
@@ -265,7 +263,7 @@ async def upload_dashboard_logo(
     try:
         logo_url = _storage.upload_to(object_name, data, logo.content_type or "image/png")
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}")
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
     branding = _get_or_create_branding(
         session, tenant_ctx.gym.slug, tenant_ctx.gym.name
@@ -305,7 +303,7 @@ async def upload_app_logo(
     try:
         logo_url = _storage.upload_to(object_name, data, logo.content_type or "image/png")
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}")
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 
     branding = _get_or_create_branding(
         session, tenant_ctx.gym.slug, tenant_ctx.gym.name
@@ -364,7 +362,7 @@ async def upload_app_icons(
                 success=True, asset_type="app_icon_1024", url=result_urls.get("default", "")
             ))
         except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
+            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
     # icon_192 (manual override)
     if icon_192:
@@ -380,7 +378,7 @@ async def upload_app_icons(
                 )
             )
         except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
+            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
     # icon_512 (manual override)
     if icon_512:
@@ -396,7 +394,7 @@ async def upload_app_icons(
                 )
             )
         except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
+            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
     # adaptive background
     if adaptive_bg:
@@ -412,7 +410,7 @@ async def upload_app_icons(
                 )
             )
         except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
+            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
     # adaptive foreground
     if adaptive_fg:
@@ -428,7 +426,7 @@ async def upload_app_icons(
                 )
             )
         except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
+            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
     branding.updated_at = datetime.utcnow()
     branding.increment_version()
@@ -464,7 +462,7 @@ async def upload_favicon(
     try:
         favicon_url = _storage.upload_to(object_name, data, content_type or "image/png")
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar favicon: {exc}")
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar favicon: {exc}") from exc
 
     branding = _get_or_create_branding(
         session, tenant_ctx.gym.slug, tenant_ctx.gym.name
@@ -560,7 +558,7 @@ async def get_public_branding(
     result = await session.execute(
         select(GymBrandingModel).where(
             GymBrandingModel.gym_slug == slug,
-            GymBrandingModel.is_active == True,
+            GymBrandingModel.is_active.is_(True),
         )
     )
     branding = result.scalar_one_or_none()

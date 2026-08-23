@@ -54,7 +54,8 @@ export function PermissionsModule() {
   const resources = data?.resources ?? []
   const actions = data?.actions ?? ['read', 'write', 'delete']
   const roleOptions = data?.roles ?? ['owner', 'manager', 'professional', 'staff']
-  const selected = draft[selectedRole] ?? {}
+  // `?? {}` devolveria um objeto novo a cada render, invalidando o useMemo abaixo.
+  const selected = useMemo(() => draft[selectedRole] ?? {}, [draft, selectedRole])
 
   const summary = useMemo(() => {
     if (!selectedRole || !selected) return '0 permissões'

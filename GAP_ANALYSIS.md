@@ -204,6 +204,10 @@ A tabela de fases em `API_PLAN.md` §1.3 declara as cinco fases como
   `POST /professionals/:id/workouts` (§8.3, treino prescrito por profissional,
   que não existe em lugar nenhum). `API_PLAN.md` linha 69 declara
   "Phase 4 | Marketplace + Professionals | ✅ Complete".
+- ~~Dashboard sem runner de teste unitário~~ — **fechado**. `vitest` + `jsdom`,
+  27 testes cobrindo o gate de RBAC e o mapa de navegação, e o passo na CI. A
+  regra de ranking e a de LGPD que `DASHBOARD_PLAN.md` linha 468 cita moram no
+  servidor e já têm teste lá.
 - **PDF sem fonte Unicode**: o relatório usa a Helvetica embutida do dart_pdf,
   que cobre Latin-1. Acento do português desenha; travessão e emoji digitados
   no nome do treino, não. Empacotar uma fonte com cobertura Unicode é adicionar

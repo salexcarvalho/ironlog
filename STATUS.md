@@ -49,7 +49,7 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **37
+Auditoria executando os três projetos, não lendo documentação. Resultado: **38
 defeitos**, dos quais **18 quebravam produção**.
 
 ### Causa raiz do maior deles
@@ -144,6 +144,14 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **O dashboard não tinha teste unitário nem runner.** `DASHBOARD_PLAN.md`
+  linha 468 exige "Unit tests > 80% em regras de RBAC, ranking score, LGPD" e
+  declara "14/14 core tests passing" na mesma linha. Não havia script `test` no
+  `package.json`, e a CI passava sem executar um teste unitário sequer.
+- **O logout do dashboard não zerava a academia ativa.** `useTenantStore` lê o
+  `localStorage` só na criação, e `logout` removia a chave sem tocar no estado.
+  Numa troca de conta na mesma aba, o `X-Gym-Id` continuava sendo o da conta
+  anterior até um reload — sintoma: "erro de permissão" logo após o login.
 - **Todo PDF exportado saía com um caractere faltando.** O rodapé trazia um
   bullet U+2022 fixo, e a fonte embutida do dart_pdf (Helvetica) cobre apenas
   Latin-1. Não era caso de borda: eram 100% das exportações. Acento do

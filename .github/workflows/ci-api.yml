@@ -98,7 +98,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=59
+          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=60
         env:
           # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
           # o esquema como rede de segurança, mas o CI não deve depender disso.

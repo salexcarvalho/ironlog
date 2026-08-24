@@ -11,6 +11,8 @@ from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.models.profile import UpdateProfileRequest, UserProfileResponse, UserStatsResponse
 from app.models.user import UserModel
+from app.models.user_level import UserLevelModel
+from app.models.user_streak import UserStreakModel
 from app.models.workout import WorkoutSessionModel
 
 router = APIRouter()
@@ -28,14 +30,25 @@ async def get_profile(
     )
     total_workouts = workout_count.scalar() or 0
 
-    # TODO: fetch real streak and level from gamification tables
+    # Estes números eram constantes: nível 1, 0 de XP e 0 de sequência para
+    # todo mundo, com um TODO no lugar da consulta. As tabelas existiam —
+    # `user_levels` nunca era escrita por ninguém e `user_streaks` nem
+    # existia. O sync agora as popula (ver `_process_gamification_op`), então
+    # a tela de perfil passa a mostrar a progressão real.
+    level_result = await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user.id))
+    user_level = level_result.scalar_one_or_none()
+
+    streak_result = await session.execute(select(UserStreakModel).where(UserStreakModel.user_id == user.id))
+    user_streak = streak_result.scalar_one_or_none()
+
     stats = UserStatsResponse(
         total_workouts=total_workouts,
-        current_streak=0,
-        longest_streak=0,
-        level=1,
-        xp=0,
-        level_title="Iniciante",
+        current_streak=user_streak.current_streak if user_streak else 0,
+        longest_streak=user_streak.longest_streak if user_streak else 0,
+        level=user_level.level if user_level else 1,
+        xp=user_level.xp if user_level else 0,
+        # Conta nova ainda não sincronizou nada; "Iniciante" é o rótulo certo.
+        level_title=(user_level.title if user_level and user_level.title else "Iniciante"),
     )
 
     return UserProfileResponse(

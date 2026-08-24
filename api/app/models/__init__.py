@@ -22,6 +22,7 @@ from app.models.social_ranking import (
 )
 from app.models.user import UserModel
 from app.models.user_level import UserLevelModel
+from app.models.user_streak import UserStreakModel
 from app.models.whitelabel import GymBrandingModel
 from app.models.workout import (
     SyncLogModel,
@@ -70,4 +71,5 @@ __all__ = [
     "GymXPRuleModel",
     "BaseModel",
     "AIUsageModel",
+    "UserStreakModel",
 ]

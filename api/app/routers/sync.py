@@ -4,7 +4,9 @@ Handles offline→cloud data synchronization.
 Strategy: last-write-wins with conflict detection.
 """
 
+import contextlib
 import uuid
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import delete, select
@@ -23,7 +25,15 @@ from app.models.sync import (
     SyncResolveResponse,
 )
 from app.models.user import UserModel
-from app.models.workout import SyncLogModel, WorkoutSessionExerciseModel, WorkoutSessionModel
+from app.models.user_level import UserLevelModel
+from app.models.user_streak import UserStreakModel
+from app.models.workout import (
+    SyncLogModel,
+    WorkoutSessionExerciseModel,
+    WorkoutSessionModel,
+    WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
+)
 
 router = APIRouter()
 
@@ -58,6 +68,155 @@ async def _replace_session_exercises(
                 is_completed=exercise.get("is_completed", True),
             )
         )
+
+
+# ── Gamificação: nível e sequência ──
+#
+# As duas viviam só no app. O `/sync/push` já recebia operações de `streak`
+# (API_PLAN.md §5.3 as traz na request de exemplo) e devolvia
+# `status: "error"`, e `user_level` nem era enviado pelo cliente. Resultado:
+# quem reinstalava o app ou trocava de aparelho perdia XP e sequência.
+#
+# São upsert por usuário, não create/update: cada conta tem um nível e uma
+# sequência, então `type` não muda o comportamento — o que importa é o dado
+# mais recente ganhar.
+
+
+async def _upsert_user_level(data: dict, user_id: str, session: AsyncSession) -> None:
+    result = await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user_id))
+    atual = result.scalar_one_or_none()
+
+    level = int(data.get("level") or 1)
+    xp = int(data.get("xp") or 0)
+    title = data.get("title")
+
+    if atual is None:
+        session.add(
+            UserLevelModel(
+                id=data.get("id") or f"lv_{uuid.uuid4().hex[:12]}",
+                user_id=user_id,
+                level=level,
+                xp=xp,
+                title=title,
+                updated_at=utc_now_naive(),
+            )
+        )
+        return
+
+    # XP só sobe. Um aparelho com dado velho não pode rebaixar o usuário —
+    # é o cenário normal de quem usa dois aparelhos e sincroniza o atrasado
+    # por último.
+    if xp >= atual.xp:
+        atual.level = level
+        atual.xp = xp
+        atual.title = title or atual.title
+        atual.updated_at = utc_now_naive()
+        session.add(atual)
+
+
+def _parse_optional_date(value) -> date | None:
+    if not value:
+        return None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    try:
+        return parse_iso_to_naive_utc(str(value)).date()
+    except Exception:
+        return None
+
+
+async def _upsert_user_streak(data: dict, user_id: str, session: AsyncSession) -> None:
+    result = await session.execute(select(UserStreakModel).where(UserStreakModel.user_id == user_id))
+    atual = result.scalar_one_or_none()
+
+    current = int(data.get("current_streak") or 0)
+    longest = int(data.get("longest_streak") or 0)
+    last = _parse_optional_date(data.get("last_workout_date"))
+
+    if atual is None:
+        session.add(
+            UserStreakModel(
+                id=data.get("id") or f"st_{uuid.uuid4().hex[:12]}",
+                user_id=user_id,
+                current_streak=current,
+                longest_streak=max(current, longest),
+                last_workout_date=last,
+                updated_at=utc_now_naive(),
+            )
+        )
+        return
+
+    atual.current_streak = current
+    # O recorde é histórico: nunca diminui, nem quando um aparelho manda um
+    # valor menor por estar desatualizado.
+    atual.longest_streak = max(longest, current, atual.longest_streak)
+    if last and (atual.last_workout_date is None or last > atual.last_workout_date):
+        atual.last_workout_date = last
+    atual.updated_at = utc_now_naive()
+    session.add(atual)
+
+
+async def _upsert_workout_template(data: dict, op_id: str, user_id: str, session: AsyncSession) -> str:
+    """Grava um modelo de treino e substitui seus exercícios.
+
+    O app já enviava operações de `workout_template` e a API as descartava com
+    `status: "error"` por só tratar `workout_session`. Como o cliente olhava
+    apenas o HTTP 200, ele reportava "N modelos sincronizados" para modelos que
+    nunca saíram do aparelho.
+    """
+    template_id = data.get("id") or op_id
+    result = await session.execute(
+        select(WorkoutTemplateModel).where(
+            WorkoutTemplateModel.id == template_id,
+            WorkoutTemplateModel.user_id == user_id,
+        )
+    )
+    template = result.scalar_one_or_none()
+
+    if template is None:
+        template = WorkoutTemplateModel(
+            id=template_id,
+            user_id=user_id,
+            name=data.get("name") or "Treino",
+            description=data.get("description"),
+        )
+    else:
+        template.name = data.get("name") or template.name
+        template.description = data.get("description")
+        template.updated_at = utc_now_naive()
+    session.add(template)
+    await session.flush()
+
+    await session.execute(
+        delete(WorkoutTemplateExerciseModel).where(WorkoutTemplateExerciseModel.template_id == template.id)
+    )
+    for idx, exercicio in enumerate(data.get("exercises") or []):
+        session.add(
+            WorkoutTemplateExerciseModel(
+                id=exercicio.get("id") or f"tplex_{uuid.uuid4().hex[:12]}",
+                template_id=template.id,
+                exercise_id=exercicio["exercise_id"],
+                order_index=exercicio.get("order_index", idx),
+                default_weight=exercicio.get("default_weight_kg") or exercicio.get("default_weight"),
+                default_reps=exercicio.get("default_reps"),
+                default_sets=exercicio.get("default_sets"),
+            )
+        )
+    return template.id
+
+
+async def _process_gamification_op(op, user_id: str, session: AsyncSession) -> SyncedItem | None:
+    """Trata `user_level` e `streak`; devolve None se a operação não for uma delas."""
+    if op.entity == "user_level":
+        await _upsert_user_level(op.data or {}, user_id, session)
+    elif op.entity == "streak":
+        await _upsert_user_streak(op.data or {}, user_id, session)
+    elif op.entity == "workout_template":
+        server_id = await _upsert_workout_template(op.data or {}, op.id, user_id, session)
+        return SyncedItem(local_id=op.id, server_id=server_id, status="ok")
+    else:
+        return None
+    return SyncedItem(local_id=op.id, server_id=op.id, status="ok")
 
 
 async def _process_create_op(op, user_id: str, session: AsyncSession) -> SyncedItem:
@@ -97,12 +256,19 @@ async def _process_create_op(op, user_id: str, session: AsyncSession) -> SyncedI
         )
         return SyncedItem(local_id=op.id, server_id=session_model.id, status="ok")
 
+    gamificacao = await _process_gamification_op(op, user_id, session)
+    if gamificacao is not None:
+        return gamificacao
+
     return SyncedItem(local_id=op.id, server_id=op.id, status="error")
 
 
 async def _process_update_op(op, user_id: str, session: AsyncSession) -> SyncedItem:
     """Process an 'update' sync operation."""
     if op.entity != "workout_session":
+        gamificacao = await _process_gamification_op(op, user_id, session)
+        if gamificacao is not None:
+            return gamificacao
         return SyncedItem(local_id=op.id, server_id=op.id, status="error")
 
     result = await session.execute(
@@ -260,6 +426,42 @@ async def sync_pull(
                 }
             )
 
+    # Os modelos vinham fixos como lista vazia, apesar de o campo existir no
+    # schema e de `CloudRestoreService` no app ler exatamente esta chave —
+    # `restoredTemplates` era sempre 0. Quem reinstalava o app recuperava os
+    # treinos e perdia todos os modelos.
+    templates_query = select(WorkoutTemplateModel).where(WorkoutTemplateModel.user_id == user.id)
+    if last_sync_at:
+        # Corte inválido não pode derrubar o pull: melhor devolver tudo do que
+        # falhar o restore do usuário.
+        with contextlib.suppress(ValueError, TypeError):
+            templates_query = templates_query.where(
+                WorkoutTemplateModel.updated_at > parse_iso_to_naive_utc(last_sync_at)
+            )
+
+    templates_result = await session.execute(templates_query.order_by(WorkoutTemplateModel.updated_at.desc()))
+    templates = templates_result.scalars().all()
+
+    template_ids = [t.id for t in templates]
+    exercises_by_template: dict[str, list[dict]] = {template_id: [] for template_id in template_ids}
+    if template_ids:
+        template_exercises = await session.execute(
+            select(WorkoutTemplateExerciseModel)
+            .where(WorkoutTemplateExerciseModel.template_id.in_(template_ids))
+            .order_by(WorkoutTemplateExerciseModel.order_index)
+        )
+        for exercise in template_exercises.scalars().all():
+            exercises_by_template.setdefault(exercise.template_id, []).append(
+                {
+                    "id": exercise.id,
+                    "exercise_id": exercise.exercise_id,
+                    "order_index": exercise.order_index,
+                    "default_weight_kg": exercise.default_weight,
+                    "default_reps": exercise.default_reps,
+                    "default_sets": exercise.default_sets,
+                }
+            )
+
     return SyncPullResponse(
         workout_sessions=[
             {
@@ -274,7 +476,17 @@ async def sync_pull(
             }
             for s in sessions
         ],
-        workout_templates=[],
+        workout_templates=[
+            {
+                "id": t.id,
+                "name": t.name,
+                "description": t.description,
+                "exercises": exercises_by_template.get(t.id, []),
+                "created_at": t.created_at.isoformat(),
+                "updated_at": t.updated_at.isoformat(),
+            }
+            for t in templates
+        ],
         achievements=[],
         has_more=False,
         server_timestamp=_now_iso(),

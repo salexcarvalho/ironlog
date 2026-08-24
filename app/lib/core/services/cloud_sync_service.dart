@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../features/gamification/domain/entities/gamification.dart';
@@ -20,6 +21,27 @@ class CloudSyncService {
   String? _authToken;
   bool _isSyncEnabled = false;
   DateTime? _lastSyncAt;
+
+  /// Cliente HTTP. As chamadas eram estáticas (`http.post`), o que deixava os
+  /// 315 statements deste arquivo impossíveis de exercitar sem rede — daí a
+  /// cobertura zerada de um serviço que mexe em dado de usuário.
+  http.Client _client = http.Client();
+
+  @visibleForTesting
+  // ignore: use_setters_to_change_properties
+  void setClientForTesting(http.Client client) {
+    _client = client;
+  }
+
+  /// Zera o estado do singleton entre testes.
+  @visibleForTesting
+  void resetForTesting() {
+    _baseUrl = null;
+    _authToken = null;
+    _isSyncEnabled = false;
+    _lastSyncAt = null;
+    _client = http.Client();
+  }
 
   /// Initialize sync service with API base URL and auth token.
   Future<void> initialize({
@@ -87,7 +109,18 @@ class CloudSyncService {
         'local_timestamp': DateTime.now().toIso8601String(),
       });
 
-      final response = await http.post(
+      // O nível vinha como parâmetro obrigatório de `push` e nunca era
+      // enviado: XP e nível não saíam do aparelho. Quem reinstalava o app ou
+      // trocava de celular perdia a progressão inteira.
+      operations.add({
+        'type': 'update',
+        'entity': 'user_level',
+        'id': level.id,
+        'data': _levelToMap(level),
+        'local_timestamp': DateTime.now().toIso8601String(),
+      });
+
+      final response = await _client.post(
         Uri.parse('$_baseUrl/sync/push'),
         headers: {
           'Content-Type': 'application/json',
@@ -132,7 +165,7 @@ class CloudSyncService {
         },
       );
 
-      final response = await http.get(
+      final response = await _client.get(
         uri,
         headers: {
           'Authorization': 'Bearer $_authToken',
@@ -165,6 +198,12 @@ class CloudSyncService {
     required Streak streak,
     required UserLevel level,
   }) async {
+    // O corte tem de ser lido ANTES do push: `push` carimba `_lastSyncAt` com
+    // o instante atual em caso de sucesso, e usar esse valor no `pull` seguinte
+    // pediria ao servidor as mudanças "desde agora" — o aparelho enviaria os
+    // treinos e nunca receberia os dos outros aparelhos da mesma conta.
+    final cursorAnterior = _lastSyncAt;
+
     // Push first
     final pushResult = await push(
       sessions: sessions,
@@ -178,7 +217,7 @@ class CloudSyncService {
     }
 
     // Then pull
-    final pullResult = await pull(lastSyncAt: _lastSyncAt);
+    final pullResult = await pull(lastSyncAt: cursorAnterior);
 
     if (pullResult.isLeft()) {
       return Left(pullResult.fold((l) => l, (r) => const DatabaseFailure('Pull returned unexpected data')));
@@ -199,7 +238,7 @@ class CloudSyncService {
     }
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/sync/resolve'),
         headers: {
           'Content-Type': 'application/json',

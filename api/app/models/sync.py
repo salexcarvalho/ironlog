@@ -11,7 +11,9 @@ class SyncOperation(BaseModel):
     """A single sync operation from the client."""
 
     type: Literal["create", "update", "delete"]
-    entity: Literal["workout_session", "workout_template", "streak", "achievement", "exercise"]
+    # `user_level` entrou junto com a gravação de XP: sem ele no Literal, o
+    # push do app era recusado com 422 antes de chegar no handler.
+    entity: Literal["workout_session", "workout_template", "streak", "user_level", "achievement", "exercise"]
     id: str  # Local UUID
     data: dict
     local_timestamp: str

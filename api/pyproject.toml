@@ -98,3 +98,19 @@ python_version = "3.12"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
+
+[tool.coverage.run]
+# SQLAlchemy async atravessa greenlet a cada `await session.execute(...)`, e sem
+# declarar isso o coverage perde o rastro logo depois do primeiro await de cada
+# endpoint. O efeito é subnotificação grosseira: a mesma suíte media 61% e passa
+# a medir 84%. Sem isso, o gate de 70% de SPECS.md 12.3 é impossível de bater
+# por mais testes que se escreva.
+concurrency = ["greenlet", "thread"]
+source = ["app"]
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]

@@ -109,10 +109,23 @@ async def upload_avatar(
     allowed_types = {"image/jpeg", "image/png", "image/webp"}
 
     if avatar.content_type not in allowed_types:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.",
-        )
+        # Fallback pela extensão, como `branding._validate_file` já fazia:
+        # navegador e cliente HTTP mandam `application/octet-stream` com
+        # frequência, e recusar um PNG legítimo por causa do cabeçalho mostrava
+        # "tipo de arquivo inválido" para um arquivo que é válido. As duas
+        # rotas de upload de imagem tratavam o mesmo caso de formas opostas.
+        ext = Path(avatar.filename or "").suffix.lower()
+        tipo_por_extensao = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+        }
+        if tipo_por_extensao.get(ext) not in allowed_types:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.",
+            )
 
     file_bytes = await avatar.read()
     if len(file_bytes) > max_size:

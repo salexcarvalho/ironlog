@@ -21,6 +21,7 @@ from sqlalchemy import select
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.tenant import TenantContext, require_branding_read, require_branding_write
+from app.core.uploads import read_validated_image
 from app.models.whitelabel import GymBrandingModel
 from app.services.storage import storage as _storage
 
@@ -121,38 +122,18 @@ _HEX_COLOR_REGEX = r"^#[0-9A-Fa-f]{6}$"
 
 
 async def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> bytes:
-    """Valida e lê um arquivo enviado.
+    """Valida e lê um arquivo de marca.
 
-    `UploadFile.read()` do Starlette é assíncrono: sem o `await` devolvia uma
-    corrotina, e o `len(data)` da checagem de tamanho estourava com
-    `TypeError: object of type 'coroutine' has no len()`. Como esta função é o
-    primeiro passo de todos os oito uploads de marca, nenhum deles funcionava —
-    todos respondiam 500.
+    Delega para `app.core.uploads.read_validated_image`, que concentra a regra
+    das cinco rotas de upload do projeto. Esta função sobrevive como fachada
+    porque os oito endpoints de marca a chamam com limites próprios.
+
+    Histórico: `UploadFile.read()` do Starlette é assíncrono, e sem o `await` a
+    checagem de tamanho estourava com `TypeError: object of type 'coroutine'
+    has no len()`. Como esta é a primeira etapa dos oito uploads, nenhum
+    funcionava — todos respondiam 500.
     """
-    if file.content_type not in allowed_types:
-        ext = Path(file.filename or "").suffix.lower() if file.filename else ""
-        # Fallback: check extension for cases where content_type is wrong
-        type_from_ext = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".webp": "image/webp",
-            ".svg": "image/svg+xml",
-            ".svgz": "image/svg+xml",
-        }
-        if type_from_ext.get(ext) not in allowed_types:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Tipo de arquivo inválido. Permitidos: {', '.join(sorted(allowed_types))}",
-            )
-
-    data = await file.read()
-    if len(data) > max_size:
-        max_mb = max_size / (1024 * 1024)
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Arquivo muito grande. Máximo: {max_mb:.0f} MB",
-        )
+    data, _ = await read_validated_image(file, allowed_types=allowed_types, max_size=max_size)
     return data
 
 

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.uploads import read_validated_image
 from app.models.social import (
     CommunityTemplateModel,
     SharedWorkoutLikeModel,
@@ -168,14 +169,17 @@ async def share_workout(
 
     image_url = None
     if image:
-        content = await image.read()
+        # Esta rota não validava nada: aceitava qualquer arquivo, de qualquer
+        # tamanho, e o mandava para o storage. É a única das cinco de upload
+        # que recebe conteúdo de usuário final para um feed público.
+        content, tipo_da_imagem = await read_validated_image(image)
         if content:
             from app.services.storage import storage
 
             image_url = storage.upload_file(
                 content,
                 image.filename or "workout.jpg",
-                image.content_type or "image/jpeg",
+                tipo_da_imagem,
             )
 
     if shared is None:

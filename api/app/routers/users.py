@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.uploads import read_validated_image
 from app.models.profile import UpdateProfileRequest, UserProfileResponse, UserStatsResponse
 from app.models.user import UserModel
 from app.models.user_level import UserLevelModel
@@ -105,40 +106,14 @@ async def upload_avatar(
 
     from app.services.storage import storage as _storage
 
-    max_size = 5 * 1024 * 1024  # 5 MB
-    allowed_types = {"image/jpeg", "image/png", "image/webp"}
-
-    if avatar.content_type not in allowed_types:
-        # Fallback pela extensão, como `branding._validate_file` já fazia:
-        # navegador e cliente HTTP mandam `application/octet-stream` com
-        # frequência, e recusar um PNG legítimo por causa do cabeçalho mostrava
-        # "tipo de arquivo inválido" para um arquivo que é válido. As duas
-        # rotas de upload de imagem tratavam o mesmo caso de formas opostas.
-        ext = Path(avatar.filename or "").suffix.lower()
-        tipo_por_extensao = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".webp": "image/webp",
-        }
-        if tipo_por_extensao.get(ext) not in allowed_types:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.",
-            )
-
-    file_bytes = await avatar.read()
-    if len(file_bytes) > max_size:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Arquivo muito grande. Máximo: 5 MB.",
-        )
+    # Validação comum das rotas de upload do projeto.
+    file_bytes, tipo_do_avatar = await read_validated_image(avatar)
 
     suffix = Path(avatar.filename or "avatar").suffix or ".png"
     object_name = f"avatars/{user.id}{suffix}"
 
     try:
-        avatar_url = _storage.upload_to(object_name, file_bytes, avatar.content_type or "image/png")
+        avatar_url = _storage.upload_to(object_name, file_bytes, tipo_do_avatar)
     except S3Error as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

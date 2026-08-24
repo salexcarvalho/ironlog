@@ -53,6 +53,7 @@ from app.core.tenant import (
     require_templates_read,
     require_templates_write,
 )
+from app.core.uploads import IMAGE_TYPES, read_validated_image
 from app.models.consultation import ConsultationMessageModel, ConsultationModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.gym import GymMembershipModel, GymModel, PermissionModel
@@ -1881,20 +1882,18 @@ async def upload_exercise_image(
 
     from app.services.storage import storage as _storage
 
-    max_size = 5 * 1024 * 1024  # 5 MB
-    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
-    if image.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Tipo de arquivo inválido.")
-
-    image_bytes = await image.read()
-    if len(image_bytes) > max_size:
-        raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
+    # SVG entra aqui porque o autor é a academia, sob `exercises:write` — é
+    # conteúdo curado, não upload de usuário final.
+    image_bytes, tipo_da_imagem = await read_validated_image(
+        image,
+        allowed_types=IMAGE_TYPES | {"image/svg+xml"},
+    )
 
     suffix = Path(image.filename or "exercise").suffix or ".png"
     object_name = f"exercises/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{suffix}"
 
     try:
-        image_url = _storage.upload_to(object_name, image_bytes, image.content_type or "image/png")
+        image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
 
@@ -2894,22 +2893,17 @@ async def upload_whitelabel_logo(
     from app.models.whitelabel import GymBrandingModel
     from app.services.storage import storage as _storage
 
-    max_size = 5 * 1024 * 1024  # 5 MB
-    allowed_types = {"image/jpeg", "image/png", "image/webp"}
-
-    if logo.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.")
-
-    file_bytes = await logo.read()
-    if len(file_bytes) > max_size:
-        raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
+    # Validação comum: esta rota não tinha o fallback por extensão que
+    # `branding` já usava, e recusava imagem legítima enviada como
+    # `application/octet-stream`.
+    file_bytes, tipo_do_logo = await read_validated_image(logo)
 
     # Upload ao MinIO com prefixo de logos
     object_name = f"logos/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{Path(logo.filename or 'logo').suffix or '.jpg'}"
     from minio.error import S3Error
 
     try:
-        logo_url = _storage.upload_to(object_name, file_bytes, logo.content_type or "image/jpeg")
+        logo_url = _storage.upload_to(object_name, file_bytes, tipo_do_logo)
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
 

@@ -11,7 +11,6 @@ Handles:
 """
 
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -20,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.core.database import get_session
+from app.core.datetime_utils import utc_now_naive
 from app.core.tenant import TenantContext, require_branding_read, require_branding_write
 from app.models.whitelabel import GymBrandingModel
 from app.services.storage import storage as _storage
@@ -250,7 +250,7 @@ async def update_branding(
     if body.onboarding_message is not None:
         branding.onboarding_message = body.onboarding_message.strip() or None
 
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -292,7 +292,7 @@ async def upload_dashboard_logo(
         branding.dashboard_logo_2x_url = logo_url
     else:
         branding.dashboard_logo_url = logo_url
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -332,7 +332,7 @@ async def upload_app_logo(
         owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
     branding.app_logo_url = logo_url
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -454,7 +454,7 @@ async def upload_app_icons(
         except S3Error as exc:
             raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}") from exc
 
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -497,7 +497,7 @@ async def upload_favicon(
         owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
     branding.favicon_url = favicon_url
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -556,7 +556,7 @@ async def reset_assets(
             setattr(branding, field, None)
         message = "Branding assets reset to defaults"
 
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()

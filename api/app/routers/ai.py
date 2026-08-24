@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from datetime import datetime
 from typing import Any
 
 import httpx
@@ -16,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_session
+from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user, require_premium
 from app.core.logger import logger
 from app.models.exercise import ExerciseModel
@@ -173,8 +173,8 @@ async def _save_plan_as_template(
         category=category,
         intensity=intensity,
         is_public=False,
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
+        created_at=utc_now_naive(),
+        updated_at=utc_now_naive(),
     )
     session.add(template)
     await session.flush()

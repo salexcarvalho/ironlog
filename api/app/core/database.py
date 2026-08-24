@@ -3,7 +3,6 @@
 import json
 import uuid
 from collections.abc import AsyncGenerator
-from datetime import datetime
 
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -12,6 +11,7 @@ from sqlmodel import SQLModel
 
 import app.models  # noqa: F401  # registers all tables on SQLModel.metadata before create_all()
 from app.core.config import settings
+from app.core.datetime_utils import utc_now_naive
 
 # ── Async Engine ──
 
@@ -329,8 +329,8 @@ async def _seed_training_templates() -> None:
                 existing.source = template["source"]
                 existing.approval_status = "approved"
                 existing.approved_by_user_id = author.id
-                existing.approved_at = existing.approved_at or datetime.utcnow()
-                existing.updated_at = datetime.utcnow()
+                existing.approved_at = existing.approved_at or utc_now_naive()
+                existing.updated_at = utc_now_naive()
             else:
                 session.add(
                     CommunityTemplateModel(
@@ -345,7 +345,7 @@ async def _seed_training_templates() -> None:
                         source=template["source"],
                         approval_status="approved",
                         approved_by_user_id=author.id,
-                        approved_at=datetime.utcnow(),
+                        approved_at=utc_now_naive(),
                     )
                 )
             changed = True

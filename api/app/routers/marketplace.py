@@ -1,7 +1,6 @@
 """IronLog API — Marketplace router for professional profiles."""
 
 import uuid
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -9,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
+from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.models.marketplace import ProfessionalProfileModel
 from app.models.user import UserModel
@@ -171,7 +171,7 @@ async def upsert_my_professional_profile(
         existing.session_price_brl = payload.session_price_brl
         existing.contact_url = payload.contact_url.strip() if payload.contact_url else None
         existing.is_active = payload.is_active
-        existing.updated_at = datetime.utcnow()
+        existing.updated_at = utc_now_naive()
 
     await session.commit()
     await session.refresh(existing)

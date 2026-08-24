@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import create_engine, delete, select
 from sqlmodel import Session
 
 from app.core.config import settings
+from app.core.datetime_utils import utc_now_naive
 from app.models.privacy import AuditLogModel, PrivacyRequestModel
 
 
@@ -26,7 +27,7 @@ class PrivacyMaintenanceResult:
 def run_once() -> PrivacyMaintenanceResult:
     """Run retention/anonymization once."""
     engine = create_engine(settings.database_url_sync)
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     requests_cutoff = now - timedelta(days=settings.privacy_request_retention_days)
     audit_cutoff = now - timedelta(days=settings.audit_log_retention_days)

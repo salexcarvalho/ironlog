@@ -18,6 +18,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
+from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.errors import not_found_error, validation_error
 from app.core.logger import logger
@@ -282,7 +283,7 @@ async def get_overview(
     session: AsyncSession = Depends(get_session),
 ):
     """Get enhanced dashboard overview with chart data for the current gym."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     # Monday of current week — using timedelta to avoid negative day values
     # when the week spans across month boundaries (the previous implementation
@@ -511,7 +512,7 @@ async def update_member(
         membership.role = body.role
     if body.is_active is not None:
         membership.is_active = body.is_active
-    membership.updated_at = datetime.utcnow()
+    membership.updated_at = utc_now_naive()
 
     await session.commit()
     await session.refresh(membership)
@@ -557,7 +558,7 @@ async def get_social_preferences(
             gym_id=tenant_ctx.gym_id,
             ranking_opt_in=False,
             share_opt_in=False,
-            updated_at=datetime.utcnow().isoformat(),
+            updated_at=utc_now_naive().isoformat(),
         )
 
     return SocialPreferenceResponse(
@@ -590,7 +591,7 @@ async def update_social_preferences(
             prefs.ranking_opt_in = body.ranking_opt_in
         if body.share_opt_in is not None:
             prefs.share_opt_in = body.share_opt_in
-        prefs.updated_at = datetime.utcnow()
+        prefs.updated_at = utc_now_naive()
     else:
         prefs = SocialPreferenceModel(
             id=f"sp_{uuid.uuid4().hex[:12]}",
@@ -660,7 +661,7 @@ async def get_leaderboard(
 
     V1 formula: score = min(total_volume_kg, CAP) for the period.
     """
-    now = datetime.utcnow()
+    now = utc_now_naive()
     cutoff = _period_start(period, now)
 
     # Check for existing snapshot first
@@ -876,7 +877,7 @@ async def resolve_report(
     report.status = body.action
     report.resolution_notes = body.notes
     report.resolved_by = user.id
-    report.resolved_at = datetime.utcnow()
+    report.resolved_at = utc_now_naive()
 
     await session.commit()
 
@@ -979,7 +980,7 @@ async def _build_privacy_export_payload(
         return {
             "user": {"id": request.user_id, "status": "not_found"},
             "workouts": {"total_sessions": 0, "total_volume_kg": 0.0},
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": utc_now_naive().isoformat(),
         }
 
     workouts_result = await session.execute(
@@ -1013,7 +1014,7 @@ async def _build_privacy_export_payload(
             "created_at": request.created_at.isoformat(),
             "processed_at": request.processed_at.isoformat() if request.processed_at else None,
         },
-        "generated_at": datetime.utcnow().isoformat(),
+        "generated_at": utc_now_naive().isoformat(),
     }
 
 
@@ -1028,7 +1029,7 @@ async def create_privacy_request(
     if body.request_type not in ("access", "correction", "deletion", "portability", "anonymization"):
         raise HTTPException(status_code=400, detail="Invalid request type")
 
-    sla_due = datetime.utcnow() + timedelta(days=SLA_DAYS_STANDARD)
+    sla_due = utc_now_naive() + timedelta(days=SLA_DAYS_STANDARD)
 
     gym_id = http_request.headers.get("X-Gym-Id")
     if gym_id:
@@ -1093,7 +1094,7 @@ async def list_privacy_requests(
     result = await session.execute(query)
     requests = result.scalars().all()
 
-    now = datetime.utcnow()
+    now = utc_now_naive()
     overdue_count = sum(1 for r in requests if r.status not in ("completed", "rejected") and r.sla_due_at < now)
     pending_count = sum(1 for r in requests if r.status == "pending")
 
@@ -1143,8 +1144,8 @@ async def process_privacy_request(
 
     pr.status = body.action
     pr.processed_by = user.id
-    pr.processed_at = datetime.utcnow()
-    pr.updated_at = datetime.utcnow()
+    pr.processed_at = utc_now_naive()
+    pr.updated_at = utc_now_naive()
 
     if body.data_payload:
         pr.data_payload = body.data_payload
@@ -1197,7 +1198,7 @@ async def export_privacy_request(
     else:
         payload = await _build_privacy_export_payload(session, pr)
         pr.data_payload = json.dumps(payload, ensure_ascii=False)
-        pr.updated_at = datetime.utcnow()
+        pr.updated_at = utc_now_naive()
 
     await _write_audit_log(
         session,
@@ -1213,7 +1214,7 @@ async def export_privacy_request(
     return PrivacyExportResponse(
         request_id=pr.id,
         request_type=pr.request_type,
-        generated_at=datetime.utcnow().isoformat(),
+        generated_at=utc_now_naive().isoformat(),
         payload=payload,
     )
 
@@ -1357,7 +1358,7 @@ async def get_consultation_stats(
 ):
     """Get consultation statistics: total, booked, cancelled, no-show rate."""
 
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     # Total slots for gym professionals
     total_result = await session.execute(
@@ -2180,7 +2181,7 @@ async def update_template(
         template.intensity = _normalize_template_intensity(body.intensity)
     if body.illustration_image is not None:
         template.illustration_image = body.illustration_image
-    template.updated_at = datetime.utcnow()
+    template.updated_at = utc_now_naive()
 
     if body.exercises is not None:
         existing_items = await session.execute(
@@ -2245,7 +2246,7 @@ async def upload_template_illustration(
         raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
 
     template.illustration_image = image_url
-    template.updated_at = datetime.utcnow()
+    template.updated_at = utc_now_naive()
     await session.commit()
     return TemplateImageUploadResponse(image_url=image_url)
 
@@ -2308,7 +2309,7 @@ async def publish_template(
         community.payload_json = payload
         community.approval_status = "pending"
         community.source = "gym"
-        community.updated_at = datetime.utcnow()
+        community.updated_at = utc_now_naive()
     else:
         community = CommunityTemplateModel(
             id=f"ct_{uuid.uuid4().hex[:10]}",
@@ -2423,8 +2424,8 @@ async def approve_community_template(
 
     template.approval_status = "approved"
     template.approved_by_user_id = user.id
-    template.approved_at = datetime.utcnow()
-    template.updated_at = datetime.utcnow()
+    template.approved_at = utc_now_naive()
+    template.updated_at = utc_now_naive()
     await session.commit()
     await session.refresh(template)
     return _community_to_response(template)
@@ -2452,8 +2453,8 @@ async def reject_community_template(
 
     template.approval_status = "rejected"
     template.approved_by_user_id = user.id
-    template.approved_at = datetime.utcnow()
-    template.updated_at = datetime.utcnow()
+    template.approved_at = utc_now_naive()
+    template.updated_at = utc_now_naive()
     await session.commit()
     await session.refresh(template)
     return _community_to_response(template)
@@ -2645,7 +2646,7 @@ async def update_achievement(
         row.category = body.category
     if body.is_active is not None:
         row.is_active = body.is_active
-    row.updated_at = datetime.utcnow()
+    row.updated_at = utc_now_naive()
 
     await session.commit()
     await session.refresh(row)
@@ -2696,7 +2697,7 @@ async def update_xp_rules(
         existing = existing_rows.get(rule_key)
         if existing:
             existing.value = rule_value
-            existing.updated_at = datetime.utcnow()
+            existing.updated_at = utc_now_naive()
         else:
             session.add(
                 GymXPRuleModel(
@@ -2852,7 +2853,7 @@ async def update_whitelabel(
             branding.support_url = support_url
         if body.onboarding_message is not None:
             branding.onboarding_message = onboarding_message
-        branding.updated_at = datetime.utcnow()
+        branding.updated_at = utc_now_naive()
     else:
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
@@ -2918,7 +2919,7 @@ async def upload_whitelabel_logo(
 
     if branding:
         branding.logo_url = logo_url
-        branding.updated_at = datetime.utcnow()
+        branding.updated_at = utc_now_naive()
     else:
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
@@ -3271,7 +3272,7 @@ async def update_settings(
         row.unit_system = body.unit_system
         row.language = body.language
         row.notifications_enabled = body.notifications_enabled
-        row.updated_at = datetime.utcnow()
+        row.updated_at = utc_now_naive()
     else:
         row = GymSettingsModel(
             id=f"gset_{uuid.uuid4().hex[:10]}",
@@ -3298,7 +3299,7 @@ async def get_global_metrics(
     session: AsyncSession = Depends(get_session),
 ):
     """Get global metrics for the gym."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     # Active members
     active_result = await session.execute(
@@ -3345,7 +3346,7 @@ async def generate_leaderboard_snapshot(
     session: AsyncSession = Depends(get_session),
 ):
     """Generate and persist leaderboard snapshot for the active gym and period."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
     cutoff = _period_start(period, now)
 
     subquery = (
@@ -3441,7 +3442,7 @@ async def get_ops_insights(
     session: AsyncSession = Depends(get_session),
 ):
     """Operational cockpit metrics for dashboard management."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
 
     # 1) Consultations: funnel + response SLA

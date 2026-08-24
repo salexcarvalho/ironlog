@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 from sqlalchemy import and_, delete, select
 
 from app.core.database import async_session_factory
+from app.core.datetime_utils import utc_now_naive
 from app.models.exercise import ExerciseModel
 from app.models.workout import WorkoutTemplateExerciseModel, WorkoutTemplateModel
 
@@ -215,8 +215,8 @@ async def seed_workout_templates_catalog() -> tuple[int, int, int]:
                     intensity=item["intensity"],
                     is_public=True,
                     use_count=0,
-                    created_at=datetime.utcnow(),
-                    updated_at=datetime.utcnow(),
+                    created_at=utc_now_naive(),
+                    updated_at=utc_now_naive(),
                 )
                 session.add(template)
                 await session.flush()
@@ -224,7 +224,7 @@ async def seed_workout_templates_catalog() -> tuple[int, int, int]:
             else:
                 template.description = item["description"]
                 template.is_public = True
-                template.updated_at = datetime.utcnow()
+                template.updated_at = utc_now_naive()
                 await session.execute(
                     delete(WorkoutTemplateExerciseModel).where(WorkoutTemplateExerciseModel.template_id == template.id)
                 )

@@ -114,12 +114,11 @@ existia justamente para esse caso.
   real e uma linha por chamada, inclusive nas que falham.
 - **`datetime.utcnow()` em 46 pontos.** Depreciado desde o Python 3.12 e agendado
   para remoção; trocado pelo `utc_now_naive()` que o projeto já tinha.
-- **Cobertura do app**: os três gates por camada de SPECS §12.3 passam —
-  Domain 95.3% (gate 90%), Data 90.4% (gate 80%), Presentation 60.4%
-  (gate 55%). O gate **geral** de 70% ainda não: 63.6% (era 50.9%), medido
-  excluindo o código gerado pelo Drift, que sozinho responde por metade das
-  linhas do projeto. O que falta está fora das três camadas — `lib/shared/database`,
-  as telas de `lib/features/marketplace` e o resto de `lib/core/services`.
+- **Cobertura do app: os quatro gates de SPECS §12.3 passam.** Domain 96.6%
+  (gate 90%), Data 91.1% (gate 80%), Presentation 66.6% (gate 55%) e o geral em
+  **70.1%** (gate 70%), contra 50.9% no início da auditoria. O número exclui o
+  código gerado pelo Drift, que sozinho responde por metade das linhas do
+  projeto e distorce qualquer leitura.
 - **Dois serviços eram intestáveis por construção.** `CloudSyncService` usava
   `http.post`/`http.get` estáticos e `BrandAssetsManager` chamava
   `getApplicationSupportDirectory()` direto. Juntos são 543 statements que
@@ -151,7 +150,9 @@ existia justamente para esse caso.
   widgets. `APP_PLAN.md` §5.1 define Presentation → Domain → Data →
   Infrastructure, e `ARCHITECTURE.md` ADR-004 escolheu Clean Architecture por
   "Testable". Não por coincidência, eram os dois arquivos de pior cobertura do
-  app. A camada do marketplace foi criada; a do whitelabel continua aberta.
+  app. As duas camadas foram criadas e as telas passaram a consumi-las: o grep
+  por `http.` em `presentation/` devolve zero no projeto inteiro, e as oito
+  features têm as três camadas.
 - **Varredura de `copyWith` no app**: 8 definições, 93 atribuições
   `x ?? this.x`, zero campo cruzado e zero parâmetro declarado sem uso.
   Resultado negativo, mas era a classe de defeito mudo mais provável.

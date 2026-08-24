@@ -5,7 +5,7 @@ from app.models.consultation import ConsultationMessageModel, ConsultationModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
-from app.models.marketplace import ProfessionalProfileModel
+from app.models.marketplace import ProfessionalProfileModel, ProfessionalReviewModel
 from app.models.password_reset import PasswordResetToken
 from app.models.privacy import AuditLogModel, PrivacyRequestModel
 from app.models.referral import ReferralClaimModel, ReferralCodeModel
@@ -72,4 +72,5 @@ __all__ = [
     "BaseModel",
     "AIUsageModel",
     "UserStreakModel",
+    "ProfessionalReviewModel",
 ]

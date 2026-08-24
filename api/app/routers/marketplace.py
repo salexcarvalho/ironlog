@@ -4,16 +4,22 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
-from app.models.marketplace import ProfessionalProfileModel
+from app.models.consultation import ConsultationModel
+from app.models.marketplace import ProfessionalProfileModel, ProfessionalReviewModel
 from app.models.user import UserModel
 
 router = APIRouter()
+
+
+class UpsertReviewRequest(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
 
 
 class UpsertProfessionalProfileRequest(BaseModel):
@@ -204,3 +210,180 @@ async def get_professional_profile(
 
     profile, user = row
     return {"success": True, "data": _serialize_profile(profile, user)}
+
+
+# ── Avaliações ──
+#
+# `rating_avg` e `rating_count` eram servidos ao app, exibidos como estrelas e
+# usados para ordenar a listagem — e nenhum código os escrevia. Todo
+# profissional aparecia com 0.0 e a ordenação por nota era inerte.
+#
+# `API_PLAN.md` §8.1 prevê `GET /professionals/:id/reviews`.
+
+
+def _serialize_review(review: ProfessionalReviewModel, author: UserModel | None) -> dict:
+    return {
+        "id": review.id,
+        "rating": review.rating,
+        "comment": review.comment,
+        "consultation_id": review.consultation_id,
+        "created_at": review.created_at.isoformat(),
+        "updated_at": review.updated_at.isoformat(),
+        "author": {
+            "id": author.id,
+            "name": author.name,
+            "avatar_url": author.avatar_url,
+        }
+        if author is not None
+        else None,
+    }
+
+
+async def _recalcular_nota(session: AsyncSession, profile: ProfessionalProfileModel) -> None:
+    """Recalcula a média a partir das linhas, em vez de acumular incrementos.
+
+    Acumular tornaria a edição e a remoção de avaliação um problema de
+    consistência; a contagem é pequena e a query é indexada.
+    """
+    resultado = await session.execute(
+        select(func.count(ProfessionalReviewModel.id), func.avg(ProfessionalReviewModel.rating)).where(
+            ProfessionalReviewModel.professional_profile_id == profile.id
+        )
+    )
+    total, media = resultado.one()
+    profile.rating_count = int(total or 0)
+    profile.rating_avg = float(media or 0.0)
+    profile.updated_at = utc_now_naive()
+    session.add(profile)
+
+
+async def _buscar_perfil(session: AsyncSession, professional_id: str) -> ProfessionalProfileModel:
+    perfil = (
+        await session.execute(select(ProfessionalProfileModel).where(ProfessionalProfileModel.id == professional_id))
+    ).scalar_one_or_none()
+    if perfil is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Professional not found")
+    return perfil
+
+
+@router.get("/marketplace/professionals/{professional_id}/reviews")
+async def list_professional_reviews(
+    professional_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=50),
+    session: AsyncSession = Depends(get_session),
+):
+    """Avaliações de um profissional. Público: é o sinal de confiança da vitrine."""
+    perfil = await _buscar_perfil(session, professional_id)
+
+    total = int(
+        (
+            await session.execute(
+                select(func.count(ProfessionalReviewModel.id)).where(
+                    ProfessionalReviewModel.professional_profile_id == perfil.id
+                )
+            )
+        ).scalar()
+        or 0
+    )
+
+    linhas = (
+        await session.execute(
+            select(ProfessionalReviewModel, UserModel)
+            .join(UserModel, ProfessionalReviewModel.client_user_id == UserModel.id, isouter=True)
+            .where(ProfessionalReviewModel.professional_profile_id == perfil.id)
+            .order_by(ProfessionalReviewModel.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).all()
+
+    return {
+        "success": True,
+        "data": {
+            "items": [_serialize_review(review, autor) for review, autor in linhas],
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "rating_avg": round(perfil.rating_avg, 2),
+            "rating_count": perfil.rating_count,
+        },
+    }
+
+
+@router.post("/marketplace/professionals/{professional_id}/reviews")
+async def upsert_professional_review(
+    professional_id: str,
+    payload: UpsertReviewRequest,
+    user: UserModel = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Avalia um profissional. Exige ter tido consultoria com ele.
+
+    Sem esse vínculo qualquer conta avaliaria qualquer profissional, e a nota
+    — que ordena a vitrine — viraria alvo fácil. Avaliar de novo substitui a
+    nota anterior, em vez de somar outra linha.
+    """
+    perfil = await _buscar_perfil(session, professional_id)
+
+    if perfil.user_id == user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot review your own profile")
+
+    consulta = (
+        (
+            await session.execute(
+                select(ConsultationModel)
+                .where(
+                    ConsultationModel.professional_profile_id == perfil.id,
+                    ConsultationModel.client_user_id == user.id,
+                )
+                .order_by(ConsultationModel.created_at.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if consulta is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only clients who had a consultation can review this professional",
+        )
+
+    existente = (
+        await session.execute(
+            select(ProfessionalReviewModel).where(
+                ProfessionalReviewModel.professional_profile_id == perfil.id,
+                ProfessionalReviewModel.client_user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existente is None:
+        existente = ProfessionalReviewModel(
+            id=f"rev_{uuid.uuid4().hex[:12]}",
+            professional_profile_id=perfil.id,
+            client_user_id=user.id,
+            consultation_id=consulta.id,
+            rating=payload.rating,
+            comment=(payload.comment or "").strip() or None,
+        )
+    else:
+        existente.rating = payload.rating
+        existente.comment = (payload.comment or "").strip() or None
+        existente.updated_at = utc_now_naive()
+    session.add(existente)
+    await session.flush()
+
+    await _recalcular_nota(session, perfil)
+    await session.commit()
+    await session.refresh(existente)
+    await session.refresh(perfil)
+
+    return {
+        "success": True,
+        "data": {
+            **_serialize_review(existente, user),
+            "professional_rating_avg": round(perfil.rating_avg, 2),
+            "professional_rating_count": perfil.rating_count,
+        },
+    }

@@ -49,7 +49,7 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **32
+Auditoria executando os três projetos, não lendo documentação. Resultado: **34
 defeitos**, dos quais **17 quebravam produção**.
 
 ### Causa raiz do maior deles
@@ -131,6 +131,17 @@ existia justamente para esse caso.
   padrão do IronLog sem erro nenhum. Um campo renomeado apagaria a marca de
   todos os clientes e o sintoma seria "a cor do app está errada". O teste
   parametrizado sobre os 20 nomes de campo é o contrato.
+- **Duas regras de resolução de conflito perdiam dado.** O merge de sessão
+  descartava a lista de exercícios maior quando o aparelho local era mais novo
+  e mais curto — o oposto do que o comentário prometia. E o merge de sequência
+  ficava com o maior `current_streak`, tornando-a inquebrável: quem perdesse um
+  dia exibiria o valor antigo para sempre. `SyncConflictResolver` **não é
+  chamado de lugar nenhum** — é andaime pronto e não ligado, como
+  `llm_client.py` estava —, então os dois só apareceriam no dia em que alguém
+  o ligasse, já apagando treino de gente real.
+- **Varredura de `copyWith` no app**: 8 definições, 93 atribuições
+  `x ?? this.x`, zero campo cruzado e zero parâmetro declarado sem uso.
+  Resultado negativo, mas era a classe de defeito mudo mais provável.
 - **Não existe rota para adicionar membro a uma academia.** `GymMembershipModel`
   só nasce quando alguém cria a academia, como dono. Listar, editar e remover
   membro existem; criar, não. O `DASHBOARD_PLAN.md` descreve o escopo entregue

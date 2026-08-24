@@ -164,11 +164,17 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
 - **PR 3.2 da mesma spec**: endpoints `/ai/usage/summary` e `/ai/usage/recent`,
   e a página de custo no dashboard. A instrumentação grava os dados; ainda não
   há como lê-los pela API.
-- **Cobertura geral do app abaixo de SPECS §12.3**: 63.6% contra gate de 70%
+- **Cobertura geral do app abaixo de SPECS §12.3**: 66.4% contra gate de 70%
   (excluindo código gerado; era 50.9% no início da auditoria). Os **três gates
-  por camada passam** — Domain 95.3%, Data 90.4%, Presentation 60.4%. O que
-  falta está fora das camadas: `lib/shared/database` (wrapper do Drift), as
-  telas de `lib/features/marketplace` e o resto de `lib/core/services`.
+  por camada passam** — Domain 95.3%, Data 90.6%, Presentation 60.3%. O que
+  falta está fora das camadas: as telas de `lib/features/marketplace` (254
+  linhas) e a estratégia de migração do Drift (177 linhas).
+- **Migração do Drift sem teste**: `onUpgrade` v1→v4 roda no aparelho de todo
+  usuário que atualiza o app e nunca foi exercitada. Testá-la direito exige os
+  snapshots de schema do `drift_dev`, que é mudança de tooling — não foi feita.
+- **`SyncConflictResolver` não está ligado**: `CloudSyncService.push` conta os
+  conflitos do servidor e não os resolve. O contrato do resolvedor está fixado
+  por teste para quem for ligá-lo.
 - **Sem onboarding de membro**: não há rota para adicionar aluno a uma academia.
   O escopo entregue no `DASHBOARD_PLAN.md` é "List/edit", então é lacuna de
   produto e não regressão — mas o modelo B2B2C depende disso.

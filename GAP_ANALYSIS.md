@@ -1,8 +1,11 @@
 # 📊 IRONLOG — GAP ANALYSIS
 
 > Comparação atualizada entre plano e implementação real.
-> **Status:** Phase 1–5 Complete | Hardening API P0–P2 Complete | Dashboard S1-S11 Implemented (go-live pending) | Monorepo Migration Complete (branch `develop` pushada; `main` e branch protection pendentes)
-> **Data:** 2026-04-29 (seção 3.1 revisada em 2026-06-30 via auditoria real de `git log`/`git branch -a`)
+> **Status:** escopo funcional das 5 fases entregue em código e agora verificado
+> por execução. Auditoria de 2026-08-23/24 encontrou 24 defeitos, 9 deles
+> quebrando produção — ver [STATUS.md](STATUS.md#-auditoria-técnica--20260823) e
+> a seção 5 abaixo.
+> **Data:** 2026-08-24
 
 [📊 Ver STATUS.md para progresso detalhado](STATUS.md)
 
@@ -77,7 +80,7 @@ Observação:
 
 Ao tentar aplicar a migration `010_add_branding_assets.py` pendente desde abril, a primeira tentativa de `alembic upgrade head` falhou contra um Postgres de dev vazio (`gym_memberships` referenciando `users`, tabela inexistente). Investigação revelou a causa raiz real: `api/app/core/database.py` nunca importava `app.models`, então `SQLModel.metadata.create_all()` (usado em `ensure_runtime_schema()`/`init_db()`, um bootstrap paralelo ao Alembic) rodava sobre metadata vazio quando chamado isoladamente.
 
-**A cadeia Alembic pura nunca teve esse bug** — `alembic/env.py` já importava `app.models` corretamente. Fix aplicado: `import app.models` adicionado a `api/app/core/database.py`. Validado: `alembic upgrade head` agora roda do zero contra Postgres vazio, cria as 32 tabelas e aplica as 12 migrations corretamente, incluindo `010_add_branding_assets`. `make test` (14 testes) sem regressão.
+**A cadeia Alembic pura nunca teve esse bug** — `alembic/env.py` já importava `app.models` corretamente. Fix aplicado: `import app.models` adicionado a `api/app/core/database.py`. Validado: `alembic upgrade head` agora roda do zero contra Postgres vazio, cria as 32 tabelas e aplica as 12 migrations corretamente, incluindo `010_add_branding_assets`. `make test` sem regressão (eram 14 testes na época; a suíte hoje tem 459).
 
 Ver detalhes completos em **RISK-011** (resolvido) em [`.claude/context/risks.md`](.claude/context/risks.md). **Pendente:** aplicar contra staging/produção quando esses ambientes existirem.
 
@@ -91,6 +94,61 @@ Ver detalhes completos em **RISK-011** (resolvido) em [`.claude/context/risks.md
   - validar em staging o fluxo auth cookie/Bearer + CSRF já implementado;
   - executar E2E em staging (workflow CI Playwright já configurado);
   - finalizar deploy (Docker/compose) e piloto com 3-5 academias.
+
+---
+
+## 5. Auditoria de execução — 2026-08-24
+
+As seções acima comparam plano e implementação lendo o código. Esta compara com
+o que acontece ao **executar**. A diferença foi grande.
+
+### O que os documentos afirmavam e não era verdade
+
+| Afirmação | Realidade verificada |
+|---|---|
+| "Phase 1 COMPLETA 100%" | O app Flutter não compilava: `providers.dart` importava 9 arquivos inexistentes |
+| "`flutter analyze` ✅ Zero erros" | 287 issues, 34 delas erros |
+| "`make test` sem regressão" | 27 de 163 testes da API falhando |
+| "Flutter 3.41.6 disponível no WSL (confirmado)" | Não havia `flutter` no PATH |
+
+A verificação anterior usava `python3 -m py_compile`, que só checa sintaxe, e
+`flutter analyze` nunca chegou a rodar por falta de toolchain.
+
+### Por que a camada de dados sumiu
+
+Não foi perdida na migração do monorepo. O `.gitignore` tinha `data/` sem barra
+inicial, o que faz o git ignorar qualquer pasta com esse nome em qualquer
+profundidade — incluindo `app/lib/features/*/data/`. O `git add` desses arquivos
+falhava em silêncio, sem erro nem aviso.
+
+Corrigido para `/data/` ancorado, e os demais padrões de diretório receberam o
+mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
+
+### Gaps fechados
+
+- **SPECS §4.7 — E2E completo**: 9 testes Playwright cobrindo login, troca de
+  tenant, operação de gestão, auditoria e fluxo LGPD.
+- **SPECS §4.7 — bloqueadores marcados**: markers `tenant`, `rbac`, `lgpd`,
+  `contract` com job dedicado no CI, que roda antes da suíte geral para a causa
+  aparecer isolada no PR.
+- **SPECS §12.3 — cobertura**: 84%, acima do gate de 70%. O número anterior de
+  61% era subnotificação: o `coverage.py` perde o rastro após cada `await` do
+  SQLAlchemy sem `concurrency = ["greenlet", "thread"]`.
+- **CI executável**: os três workflows tinham impedimentos que garantiam falha —
+  driver de banco síncrono numa engine async, E2E sem API no ar, e o app sem
+  camada de dados.
+
+### Gaps que continuam abertos
+
+- `origin/main` ainda atrás de `develop`; branch protection não configurada.
+- Nenhum workflow foi visto passando no GitHub — os impedimentos foram
+  removidos, mas não houve PR de teste.
+- `datetime.utcnow()` em 46 pontos: deprecado e agendado para remoção. O projeto
+  já tem `utc_now_naive()`.
+- `management.py` com 1473 statements num arquivo só.
+- Dashboard sem runner de teste unitário; E2E só em Chromium.
+- `owner_user_id` é UNIQUE em `gym_brandings`, então um mesmo dono não consegue
+  marca em duas academias. Se o produto previr isso, é migration.
 
 ---
 

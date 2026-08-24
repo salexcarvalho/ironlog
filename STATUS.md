@@ -2,7 +2,12 @@
 
 > Documento vivo de acompanhamento de progresso por fase.
 >
-> **Última atualização:** 2026-06-30 (seções de Monorepo e Branding revisadas via auditoria real de `git log`/`git branch -a`; demais seções datam de 2026-04-29)
+> **Última atualização:** 2026-08-24 — auditoria técnica executando os três
+> projetos. As seções de fase abaixo descreviam o que se pretendia entregar;
+> esta revisão registra o que foi verificado rodando testes, lint e build.
+>
+> **Como ler este documento:** "entregue" aqui significa "existe código e passa
+> nos gates". Não significa validado em produção — ver a seção de pendências.
 
 ---
 
@@ -28,11 +33,80 @@ Phase 4: ████████████████████ 100%
 Phase 5: ████████████████████ 100%
 ```
 
-**Total do Projeto:** 100% completo (5 fases completas)
+**Escopo funcional das 5 fases:** entregue em código.
+
+**Ressalva importante:** até 2026-08-23 este documento afirmava "100% completo"
+e "`flutter analyze` ✅ Zero erros". Nenhuma das duas coisas era verdade: o app
+Flutter não compilava — faltava a camada de dados inteira, apagada do
+repositório por um padrão do `.gitignore` — e a suíte da API tinha 27 testes
+falhando de 163. Ver a seção "Auditoria técnica" abaixo.
 
 Trilha ativa:
-- **Branding, White-Label & Gamificação**: implementação completa (API + Dashboard + App). Zero erros de compilação. Pendente: validação E2E e go-live.
+- **Branding, White-Label & Gamificação**: implementado e agora coberto por teste. Três defeitos que derrubavam o editor inteiro foram corrigidos na auditoria de agosto — ver abaixo. Pendente: go-live.
 - **Monorepo**: migração concluída (Abril 21, 2026). Três repositórios independentes unificados. CI/CD, GitFlow e CODEOWNERS configurados. Branch `develop` **já pushada** (commits até 2026-05-15). Pendentes: sincronizar `origin/main` (ainda parado em 2026-04-29), branch protection rules e piloto de CI/CD com PR de teste.
+
+---
+
+## 🔍 Auditoria técnica — 2026-08-23/24
+
+Auditoria executando os três projetos, não lendo documentação. Resultado: **24
+defeitos**, dos quais **9 quebravam produção**.
+
+### Causa raiz do maior deles
+
+O `.gitignore` trazia `data/` **sem barra inicial**, em dois lugares. Sem a
+barra o git ignora qualquer pasta chamada `data` em qualquer profundidade — a
+intenção era o `data/` da raiz (postgres, redis, minio), e o efeito foi engolir
+`app/lib/features/*/data/`, ou seja, a camada de dados inteira da Clean
+Architecture do app.
+
+Quem escreveu esses arquivos rodou `git add` e o git os descartou **em
+silêncio**. Por isso `providers.dart` importava nove arquivos inexistentes e o
+app nunca compilou para ninguém que clonasse o repositório.
+
+### Defeitos que quebravam produção
+
+| # | Onde | Efeito |
+|---|---|---|
+| 1 | Envelope de erro da API | Nenhum `error.code` chegava ao cliente; app e dashboard não conseguiam ramificar por código |
+| 2 | `/sync/*` e `/admin/*` | HTTP 500 em todos os 11 endpoints (slowapi exigia `Response` no retorno) |
+| 3 | `_get_or_create_branding` | 5 dos 7 endpoints de branding em 500 (`await` faltando) |
+| 4 | `owner_user_id` = `""` | Só a primeira academia do sistema conseguia ter branding |
+| 5 | `/social/leaderboard` | Ranking 100% quebrado (FR-093/094) — `KeyError` e `least()` inexistente em SQLite |
+| 6 | `/management/referrals/stats` | 500 por typo de campo (`code_id` em vez de `referral_code_id`) |
+| 7 | Corte semanal do ranking | Vazio toda segunda-feira; sem reset de hora o corte caía no instante da consulta |
+| 8 | `_validate_file` | Os 8 uploads de marca em 500 (`UploadFile.read()` sem `await`) |
+| 9 | Restore de sessão no dashboard | F5 e link direto sempre caíam em `/overview` |
+
+Seis dos nove são a mesma família: `await` esquecido em código assíncrono.
+
+### Outros achados
+
+- **CI nunca poderia passar.** `ci-api` usava `postgresql://` (driver síncrono)
+  numa engine async; `ci-dashboard` rodava E2E sem API no ar; `ci-app` não tinha
+  a camada de dados. Os três foram corrigidos.
+- **Deploy em plataforma gerenciada derrubaria a API.** Heroku, Railway e Render
+  entregam `DATABASE_URL` como `postgres://`. `Settings` agora normaliza.
+- **Cobertura era subnotificada.** O `coverage.py` perde o rastro após cada
+  `await` do SQLAlchemy, que atravessa greenlet. A mesma suíte media 61% e passa
+  a medir 84% com `concurrency = ["greenlet", "thread"]`.
+- **`/ai/workout-plan/generate` não exigia premium** — geração de plano de graça,
+  queimando tokens de LLM pagos. Gated.
+- **Papel de membro aceitava qualquer string.** Um typo em "manager" trancava a
+  pessoa fora do dashboard em silêncio.
+
+### O que a auditoria construiu
+
+| | Antes | Depois |
+|---|---|---|
+| Testes da API | 163 (27 falhando) | 459 |
+| Testes do app | 0 executáveis | 109 |
+| E2E do dashboard | 2 smoke | 9 (fluxo de §4.7) |
+| Cobertura da API | não medível | 84% |
+| Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
+
+Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
+`rbac`, `lgpd`, `contract`, `sync` — com job dedicado no CI.
 
 ---
 
@@ -249,6 +323,7 @@ Validação registrada:
 | 2026-04-11 | v1.7.0-plan | 📋 Branding Architecture + White-Label App + Dashboard Restructure plans criados |
 | 2026-04-12 | v1.7.1-dev | ✅ Branding & White-Label implementado: API (migration + 7 endpoints + storage extended), Dashboard (5-tab BrandingModule + gamification expandida + engagement overview), App (TenantConfig + conditional academy selector + branding extended). Zero erros de compilação (Python, Dart, TypeScript) |
 | 2026-04-21 | v1.8.0 | 🗂️ Monorepo Migration: 3 repositórios independentes unificados em monorepo. CI/CD (3 workflows), GitFlow, CODEOWNERS, WORKFLOW.md, CONTRIBUTING.md, docker-compose raiz com MinIO |
+| 2026-08-24 | v1.9.0 | 🔍 Auditoria técnica: 24 defeitos corrigidos, 9 deles quebrando produção. Camada de dados do app recuperada (apagada por padrão do `.gitignore`). Suíte da API de 163 para 459 testes, app de 0 para 109, dashboard com 9 E2E. Cobertura da API em 84%. Os três workflows de CI passam a ser executáveis. |
 | 2026-04-21 | v1.8.1-dev | 🔧 Migrations adicionais: `description` em exercises, `is_superuser` em users. Novos scripts: `grant_superadmin.py`, `convert_legacy_to_global.py` |
 
 ---
@@ -301,16 +376,24 @@ Status: **Código completo**. Python, Dart e TypeScript compilam sem erros.
 
 | Check | Resultado |
 |---|---|
-| `python3 -m py_compile` (API) | ✅ Zero erros |
-| `flutter analyze` (App) | ✅ Zero erros |
-| `npx tsc --noEmit` (Dashboard) | ✅ Zero erros |
+| `pytest` (API) | ✅ 459 testes, SQLite e PostgreSQL 16 |
+| `ruff check` / `ruff format --check` (API) | ✅ limpos |
+| Cobertura (API) | ✅ 84% — acima do gate de 70% de SPECS §12.3 |
+| `flutter analyze` (App) | ✅ No issues found |
+| `flutter test` (App) | ✅ 109 testes |
+| `tsc --noEmit` / `eslint --max-warnings 0` (Dashboard) | ✅ limpos |
+| `playwright test` (Dashboard) | ✅ 9 testes E2E |
+
+> Estes números são de 2026-08-24 e foram obtidos executando os comandos. A
+> tabela anterior dizia "Zero erros" com base em `py_compile`, que só verifica
+> sintaxe.
 
 ### Pendências para Go-Live
 
 - [x] Instalar Pillow (`pillow>=10.0.0` adicionado a `api/pyproject.toml`, instalado em venv) — concluído 2026-06-30
 - [x] Rodar `alembic upgrade head` — validado em dev local 2026-06-30, com fix prévio em `api/app/core/database.py` (import ausente de `app.models` quebrava bootstrap paralelo; cadeia Alembic em si sempre funcionou). Ver RISK-011 (resolvido) em [`.claude/context/risks.md`](.claude/context/risks.md). **Pendente:** rodar contra o banco de staging/produção real quando esses ambientes existirem.
-- [ ] Validar uploads end-to-end com MinIO ativo
-- [ ] Dashboard E2E staging com API real
+- [x] Uploads cobertos por teste — três defeitos corrigidos no caminho (2026-08-24). **Pendente:** validar contra um MinIO real; os testes usam o mock do `conftest`.
+- [x] Dashboard E2E — 9 testes cobrindo o fluxo de SPECS §4.7 (2026-08-24). **Pendente:** rodar contra staging.
 - [ ] Testar build per-academia (`--dart-define=ACADEMY_SLUG=...`)
 
 ---

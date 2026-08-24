@@ -172,6 +172,30 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
   `user_version = 1` e reabre, deixando o Drift rodar a migração real. Cobre a
   convergência de schema entre instalação nova e atualizada, a preservação do
   histórico e a classificação de modalidade da v3.
+### Varredura completa de endpoints contra `API_PLAN.md`
+
+Comparação automática dos 73 endpoints especificados com os 140 implementados.
+Descontando renomeações (`/ai/detect-plateau` existe como
+`/analytics/plateau-detection`; `/ai/generate-workout-plan` como
+`/ai/workout-plan/generate`) e `§7.3 Challenges`, que a própria spec marca como
+`(Future)`, restam **26 endpoints especificados e não implementados**:
+
+| Seção | Endpoints ausentes | Observação |
+|---|---|---|
+| §5.4 Workouts (Cloud Mirror) | 7 | Templates e sessões só existem via `/sync/*` e `/management/*`. O espelho REST nunca foi feito. |
+| §5.6 Gamification | 1 | `streak` e `level` fechados nesta rodada; falta `achievements`, que exige tabela de conquistas por usuário — não existe no servidor. |
+| §6.1 Premium | 3 | `POST /premium/export` e o par status/download. O único export existente é o de LGPD (`/privacy/requests/{id}/export`), que é outra coisa. |
+| §7.2 Community | 1 | `GET /community/templates/:id`. Listar, criar e clonar existem. |
+| §8.3 + §8.4 Professional | 4 | Treino prescrito por profissional e a lista de alunos. |
+| §8.5 Payments | 3 | `checkout-session`, `webhook`, `invoices`. Nenhum caminho de pagamento no marketplace. |
+| §9 AI | 4 | `suggest-progression`, `weekly-insights`, `analyze-form`, `smart-log-exercise` e `chat`. |
+
+O §9 abre com *"Todos os endpoints de IA abaixo estão disponíveis desde o
+lançamento"*. Dos 7 listados, 2 existem sob outro nome e 4 não existem.
+
+A tabela de fases em `API_PLAN.md` §1.3 declara as cinco fases como
+`✅ Complete`.
+
 - **`API_PLAN.md` §8 — marketplace incompleto**: dos 13 endpoints da spec,
   10 existem. Ficam abertos, por dependerem de decisão de produto:
   `POST /professionals/:id/contract` (a spec prevê `payment_method_id` e valor;

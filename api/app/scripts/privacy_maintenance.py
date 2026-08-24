@@ -10,8 +10,13 @@ import argparse
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import create_engine, delete, select
-from sqlmodel import Session
+from sqlalchemy import create_engine, delete
+
+# `select` vem do SQLModel de propósito: com o `select` do SQLAlchemy, o
+# `Session.exec` do SQLModel devolve `Row` em vez de instância do model, e o
+# laço abaixo estourava com AttributeError na primeira requisição que casasse
+# o filtro. O job só "passava" quando não havia nada para anonimizar.
+from sqlmodel import Session, select
 
 from app.core.config import settings
 from app.core.datetime_utils import utc_now_naive

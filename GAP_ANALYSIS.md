@@ -164,10 +164,11 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
 - **PR 3.2 da mesma spec**: endpoints `/ai/usage/summary` e `/ai/usage/recent`,
   e a página de custo no dashboard. A instrumentação grava os dados; ainda não
   há como lê-los pela API.
-- **Cobertura do app abaixo de SPECS §12.3**: 57.4% contra gate de 70%
-  (excluindo código gerado; era 50.9% antes desta rodada). Domain em 73% contra
-  gate de 90%. O que ainda puxa para baixo: `lib/core/branding` em 7% e as
-  telas de `lib/features/marketplace` em 58%.
+- **Cobertura geral do app abaixo de SPECS §12.3**: 63.6% contra gate de 70%
+  (excluindo código gerado; era 50.9% no início da auditoria). Os **três gates
+  por camada passam** — Domain 95.3%, Data 90.4%, Presentation 60.4%. O que
+  falta está fora das camadas: `lib/shared/database` (wrapper do Drift), as
+  telas de `lib/features/marketplace` e o resto de `lib/core/services`.
 - **Sem onboarding de membro**: não há rota para adicionar aluno a uma academia.
   O escopo entregue no `DASHBOARD_PLAN.md` é "List/edit", então é lacuna de
   produto e não regressão — mas o modelo B2B2C depende disso.

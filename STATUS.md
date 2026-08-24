@@ -114,14 +114,17 @@ existia justamente para esse caso.
   real e uma linha por chamada, inclusive nas que falham.
 - **`datetime.utcnow()` em 46 pontos.** Depreciado desde o Python 3.12 e agendado
   para remoção; trocado pelo `utc_now_naive()` que o projeto já tinha.
-- **Cobertura do app reprova SPECS §12.3.** O gate é 70% geral e mede-se 50.9%
-  (excluindo o código gerado pelo Drift, que sozinho responde por metade das
-  linhas do projeto). Por camada: Data 90% (gate 80%, passa), Domain 73%
-  (gate 90%, **reprova**). O buraco está fora das três camadas —
-  `lib/core/services` estava em 15% e `lib/core/branding` em 7%.
-- **`CloudSyncService` era intestável por construção.** As chamadas eram
-  `http.post`/`http.get` estáticas, sem costura para injetar cliente. 315
-  statements que mexem em dado de usuário, nenhum exercitado.
+- **Cobertura do app**: os três gates por camada de SPECS §12.3 passam —
+  Domain 95.3% (gate 90%), Data 90.4% (gate 80%), Presentation 60.4%
+  (gate 55%). O gate **geral** de 70% ainda não: 63.6% (era 50.9%), medido
+  excluindo o código gerado pelo Drift, que sozinho responde por metade das
+  linhas do projeto. O que falta está fora das três camadas — `lib/shared/database`,
+  as telas de `lib/features/marketplace` e o resto de `lib/core/services`.
+- **Dois serviços eram intestáveis por construção.** `CloudSyncService` usava
+  `http.post`/`http.get` estáticos e `BrandAssetsManager` chamava
+  `getApplicationSupportDirectory()` direto. Juntos são 543 statements que
+  mexem em dado e arquivo do usuário, nenhum exercitado. As costuras de
+  injeção foram abertas nos dois.
 - **`/branding/current` não tinha teste.** É o que o app carrega no boot, e o
   modo de falha dela é silencioso por construção: o `load` do app faz
   `if (statusCode != 200) return;` e cada campo ausente vira `null`, caindo no

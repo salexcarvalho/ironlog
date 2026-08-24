@@ -72,6 +72,15 @@ def _make_storage_mock() -> MagicMock:
     mock = MagicMock()
     mock.upload_file.return_value = "http://localhost:9000/ironlog-media/test.jpg"
     mock.upload_to.return_value = "http://localhost:9000/ironlog-media/test.jpg"
+    # `upload_and_resize` devolve {sufixo: url}; sem configurar, o MagicMock
+    # padrão chega ao response_model do endpoint e falha a validação do Pydantic
+    # por não ser string — erro de mock, não de produção.
+    mock.upload_and_resize.return_value = {
+        "default": "http://localhost:9000/ironlog-media/test.png",
+        "-192": "http://localhost:9000/ironlog-media/test-192.png",
+        "-512": "http://localhost:9000/ironlog-media/test-512.png",
+    }
+    mock.update_manifest.return_value = "http://localhost:9000/ironlog-media/manifest.json"
     mock.delete_file.return_value = None
     mock.delete_prefix.return_value = 0
     return mock

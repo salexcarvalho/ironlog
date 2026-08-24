@@ -120,8 +120,15 @@ class MessageResponse(BaseModel):
 _HEX_COLOR_REGEX = r"^#[0-9A-Fa-f]{6}$"
 
 
-def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> bytes:
-    """Validate and read an uploaded file."""
+async def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> bytes:
+    """Valida e lê um arquivo enviado.
+
+    `UploadFile.read()` do Starlette é assíncrono: sem o `await` devolvia uma
+    corrotina, e o `len(data)` da checagem de tamanho estourava com
+    `TypeError: object of type 'coroutine' has no len()`. Como esta função é o
+    primeiro passo de todos os oito uploads de marca, nenhum deles funcionava —
+    todos respondiam 500.
+    """
     if file.content_type not in allowed_types:
         ext = Path(file.filename or "").suffix.lower() if file.filename else ""
         # Fallback: check extension for cases where content_type is wrong
@@ -139,7 +146,7 @@ def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> 
                 detail=f"Tipo de arquivo inválido. Permitidos: {', '.join(sorted(allowed_types))}",
             )
 
-    data = file.read()
+    data = await file.read()
     if len(data) > max_size:
         max_mb = max_size / (1024 * 1024)
         raise HTTPException(
@@ -265,7 +272,7 @@ async def upload_dashboard_logo(
             detail="variant must be '1x' or '2x'",
         )
 
-    data = _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
+    data = await _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
 
     suffix = Path(logo.filename or "logo").suffix or ".png"
     object_name = f"brands/{tenant_ctx.gym_id}/dashboard/logo{suffix}"
@@ -308,7 +315,7 @@ async def upload_app_logo(
     session=Depends(get_session),
 ):
     """Upload app splash logo. Stored at brands/{gym_id}/app/logo.png."""
-    data = _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
+    data = await _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
 
     suffix = Path(logo.filename or "logo").suffix or ".png"
     object_name = f"brands/{tenant_ctx.gym_id}/app/logo{suffix}"
@@ -362,7 +369,7 @@ async def upload_app_icons(
 
     # icon_1024 — with auto-resize to 192 and 512
     if icon_1024:
-        data = _validate_file(icon_1024, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
+        data = await _validate_file(icon_1024, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
         base_name = f"brands/{tenant_ctx.gym_id}/app/icon-1024.png"
         try:
             result_urls = _storage.upload_and_resize(
@@ -385,7 +392,7 @@ async def upload_app_icons(
 
     # icon_192 (manual override)
     if icon_192:
-        data = _validate_file(icon_192, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
+        data = await _validate_file(icon_192, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
         obj_name = f"brands/{tenant_ctx.gym_id}/app/icon-192.png"
         try:
             branding.app_icon_192_url = _storage.upload_to(obj_name, data, "image/png")
@@ -401,7 +408,7 @@ async def upload_app_icons(
 
     # icon_512 (manual override)
     if icon_512:
-        data = _validate_file(icon_512, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
+        data = await _validate_file(icon_512, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
         obj_name = f"brands/{tenant_ctx.gym_id}/app/icon-512.png"
         try:
             branding.app_icon_512_url = _storage.upload_to(obj_name, data, "image/png")
@@ -417,7 +424,7 @@ async def upload_app_icons(
 
     # adaptive background
     if adaptive_bg:
-        data = _validate_file(adaptive_bg, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
+        data = await _validate_file(adaptive_bg, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
         obj_name = f"brands/{tenant_ctx.gym_id}/app/adaptive-bg.png"
         try:
             branding.app_adaptive_bg_url = _storage.upload_to(obj_name, data, "image/png")
@@ -433,7 +440,7 @@ async def upload_app_icons(
 
     # adaptive foreground
     if adaptive_fg:
-        data = _validate_file(adaptive_fg, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
+        data = await _validate_file(adaptive_fg, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
         obj_name = f"brands/{tenant_ctx.gym_id}/app/adaptive-fg.png"
         try:
             branding.app_adaptive_fg_url = _storage.upload_to(obj_name, data, "image/png")
@@ -469,7 +476,7 @@ async def upload_favicon(
     session=Depends(get_session),
 ):
     """Upload dashboard favicon. Stored at brands/{gym_id}/dashboard/favicon.svg|png."""
-    data = _validate_file(favicon, FAVICON_ALLOWED_TYPES, MAX_FAVICON_SIZE)
+    data = await _validate_file(favicon, FAVICON_ALLOWED_TYPES, MAX_FAVICON_SIZE)
 
     suffix = Path(favicon.filename or "favicon").suffix or ".svg"
     object_name = f"brands/{tenant_ctx.gym_id}/dashboard/favicon{suffix}"

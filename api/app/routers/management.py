@@ -633,6 +633,20 @@ def _leaderboard_score(total_volume_column):
     ).label("score")
 
 
+def _period_start(period: str, now: datetime) -> datetime:
+    """Início do período de ranking: segunda-feira ou dia 1, sempre à meia-noite.
+
+    O reset de hora não é detalhe. Sem ele o corte semanal virava "hoje neste
+    horário, N dias atrás": na segunda-feira `weekday()` é 0 e o corte caía no
+    instante da consulta, deixando o ranking vazio o dia inteiro; nos demais
+    dias, os treinos da manhã de segunda ficavam de fora. O corte mensal já
+    fazia o reset, e a divergência entre os dois passou despercebida porque
+    estavam em funções diferentes.
+    """
+    start = now - timedelta(days=now.weekday()) if period == "weekly" else now.replace(day=1)
+    return start.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 @router.get("/social/leaderboard", response_model=LeaderboardResponse)
 async def get_leaderboard(
     period: str = Query("weekly", pattern="^(weekly|monthly)$"),
@@ -645,10 +659,7 @@ async def get_leaderboard(
     V1 formula: score = min(total_volume_kg, CAP) for the period.
     """
     now = datetime.utcnow()
-    if period == "weekly":
-        cutoff = now - timedelta(days=now.weekday())  # Monday
-    else:
-        cutoff = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    cutoff = _period_start(period, now)
 
     # Check for existing snapshot first
     _ = await session.execute(
@@ -3295,7 +3306,7 @@ async def get_global_metrics(
     active_members = active_result.scalar() or 0
 
     # Workouts this week
-    week_start = now - timedelta(days=now.weekday())
+    week_start = _period_start("weekly", now)
     workouts_result = await session.execute(
         select(func.count(WorkoutSessionModel.id))
         .join(UserModel, WorkoutSessionModel.user_id == UserModel.id)
@@ -3331,10 +3342,7 @@ async def generate_leaderboard_snapshot(
 ):
     """Generate and persist leaderboard snapshot for the active gym and period."""
     now = datetime.utcnow()
-    if period == "weekly":
-        cutoff = now - timedelta(days=now.weekday())
-    else:
-        cutoff = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    cutoff = _period_start(period, now)
 
     subquery = (
         select(

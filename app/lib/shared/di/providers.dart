@@ -18,6 +18,8 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/evolution/domain/services/ai_progression_service.dart';
 import '../../features/gamification/data/repositories/gamification_repository_impl.dart';
 import '../../features/gamification/domain/repositories/gamification_repository.dart';
+import '../../features/marketplace/data/repositories/marketplace_repository_impl.dart';
+import '../../features/marketplace/domain/repositories/marketplace_repository.dart';
 import '../../features/premium/data/repositories/premium_repository_impl.dart';
 import '../../features/premium/data/repositories/premium_repository_revenuecat.dart';
 import '../../features/premium/domain/repositories/premium_repository.dart';
@@ -103,6 +105,18 @@ final premiumRepositoryProvider = Provider<PremiumRepository>((ref) {
 });
 
 // ── Auth Providers ──
+
+/// Marketplace de consultorias (API).
+///
+/// A feature não tinha camada de dados: as telas chamavam `http.get` direto,
+/// pulando domínio e dados. `APP_PLAN.md` §5.1 define
+/// Presentation → Domain → Data → Infrastructure.
+final marketplaceRepositoryProvider = Provider<MarketplaceRepository>((ref) {
+  final session = ref.watch(authSessionProvider);
+  return MarketplaceRepositoryImpl(
+    tokenProvider: () => session?.tokens.accessToken,
+  );
+});
 
 /// Authentication repository (API).
 final authRepositoryProvider = Provider<AuthRepository>((ref) {

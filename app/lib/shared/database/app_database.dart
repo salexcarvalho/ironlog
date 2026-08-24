@@ -478,8 +478,16 @@ class AppDatabase extends _$AppDatabase {
     final query = select(healthDailyMetrics)
       ..where((t) => t.dateDay.equals(day))
       ..orderBy([(t) => OrderingTerm.desc(t.syncedAt)]);
+
+    // Sem usuário, a consulta precisa pedir as linhas SEM usuário — não
+    // "qualquer uma". `HealthSyncScreen._currentUserId()` devolve null quando
+    // não há sessão, e antes disso a tela deslogada recebia os passos de quem
+    // estava logado. Com duas contas no aparelho eram duas linhas no mesmo
+    // dia, e o `getSingleOrNull` abaixo estourava.
     if (userId != null && userId.isNotEmpty) {
       query.where((t) => t.userId.equals(userId));
+    } else {
+      query.where((t) => t.userId.isNull());
     }
     return query.getSingleOrNull();
   }
@@ -491,8 +499,11 @@ class AppDatabase extends _$AppDatabase {
     final query = select(healthDailyMetrics)
       ..orderBy([(t) => OrderingTerm.desc(t.dateDay)])
       ..limit(limit);
+    // Mesma regra da leitura do dia: sem usuário, só as linhas sem usuário.
     if (userId != null && userId.isNotEmpty) {
       query.where((t) => t.userId.equals(userId));
+    } else {
+      query.where((t) => t.userId.isNull());
     }
     return query.get();
   }

@@ -3206,6 +3206,14 @@ async def create_permission(
     session: AsyncSession = Depends(get_session),
 ):
     """Create a new permission."""
+    # A matriz padrão concede `permissions:write` ao papel `manager`, e sem
+    # este gate ele criava a linha que quisesse — inclusive
+    # `manager:members:delete`, que a matriz reserva ao dono, ou linhas para o
+    # próprio papel `owner`. A rota irmã, `PUT /permissions/matrix`, já
+    # exigia dono; as duas escrevem a mesma tabela e discordavam sobre quem
+    # pode.
+    if tenant_ctx.role != "owner":
+        raise HTTPException(status_code=403, detail="Only owner can change the permission matrix")
     if body.role not in VALID_ROLES:
         raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
     p = PermissionModel(
@@ -3227,6 +3235,9 @@ async def delete_permission(
     session: AsyncSession = Depends(get_session),
 ):
     """Delete a permission."""
+    # Remover é o inverso da escalada: rebaixar o dono altera a mesma matriz.
+    if tenant_ctx.role != "owner":
+        raise HTTPException(status_code=403, detail="Only owner can change the permission matrix")
     result = await session.execute(select(PermissionModel).where(PermissionModel.id == permission_id))
     p = result.scalar_one_or_none()
     if not p:

@@ -1,5 +1,6 @@
 """IronLog API — Models package. Exports all SQLModel tables for Alembic."""
 
+from app.models.ai_usage import AIUsageModel
 from app.models.consultation import ConsultationMessageModel, ConsultationModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.gym import GymMembershipModel, GymModel, PermissionModel
@@ -68,4 +69,5 @@ __all__ = [
     "GymAchievementModel",
     "GymXPRuleModel",
     "BaseModel",
+    "AIUsageModel",
 ]

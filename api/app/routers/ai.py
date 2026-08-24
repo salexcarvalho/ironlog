@@ -7,9 +7,8 @@ import time
 import uuid
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,10 +17,12 @@ from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user, require_premium
 from app.core.logger import logger
+from app.models.ai_usage import AIUsageModel
 from app.models.exercise import ExerciseModel
 from app.models.privacy import AuditLogModel
 from app.models.user import UserModel
 from app.models.workout import WorkoutTemplateExerciseModel, WorkoutTemplateModel
+from app.services.llm_client import AIUsageRecord, LlmClient, LlmProviderError
 
 router = APIRouter()
 
@@ -272,58 +273,64 @@ def _build_prompt(data: WorkoutPlanGenerateRequest) -> str:
     )
 
 
-async def _call_openrouter(prompt: str, model: str) -> str:
-    api_key = (settings.openrouter_api_key or "").strip()
-    if not api_key:
-        raise RuntimeError("OPENROUTER_API_KEY is not configured")
-
-    payload = {
-        "model": model,
-        "temperature": 0.4,
-        "messages": [
-            {"role": "system", "content": "Você responde somente JSON válido."},
-            {"role": "user", "content": prompt},
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://ironlog.app",
-        "X-Title": "IronLog",
-    }
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        response = await client.post(settings.openrouter_base_url, json=payload, headers=headers)
-    response.raise_for_status()
-    body = response.json()
-    return body.get("choices", [{}])[0].get("message", {}).get("content", "")
+SYSTEM_PROMPT = {
+    "openai": "You must respond with valid JSON only.",
+    "openrouter": "Você responde somente JSON válido.",
+}
 
 
-async def _call_openai(prompt: str, model: str) -> str:
-    api_key = (settings.openai_api_key or "").strip()
-    if not api_key:
-        raise RuntimeError("OPENAI_API_KEY is not configured")
+async def _call_provider(
+    provider: str,
+    model: str,
+    prompt: str,
+    *,
+    tenant_id: str | None,
+    user_id: str | None,
+    request_id: str,
+    status_label: str,
+) -> tuple[str, AIUsageRecord]:
+    """Chama o provedor pelo `LlmClient`, que devolve conteúdo e uso."""
+    client = LlmClient()
+    return await client.complete(
+        provider=provider,
+        model=model,
+        prompt=prompt,
+        system_prompt=SYSTEM_PROMPT.get(provider, SYSTEM_PROMPT["openrouter"]),
+        tenant_id=tenant_id,
+        user_id=user_id,
+        request_id=request_id,
+        status=status_label,
+    )
 
-    payload = {
-        "model": model,
-        "temperature": 0.4,
-        "messages": [
-            {"role": "system", "content": "You must respond with valid JSON only."},
-            {"role": "user", "content": prompt},
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        response = await client.post(
-            "https://api.openai.com/v1/chat/completions",
-            json=payload,
-            headers=headers,
+
+async def _record_usage(session: AsyncSession, record: AIUsageRecord) -> None:
+    """Grava uma linha em `ai_usage`.
+
+    Falha de contabilidade não pode derrubar a geração de plano — o usuário
+    já pagou pela chamada. Por isso o erro é logado e engolido.
+    """
+    try:
+        session.add(
+            AIUsageModel(
+                id=str(uuid.uuid4()),
+                tenant_id=record.tenant_id,
+                user_id=record.user_id,
+                request_id=record.request_id,
+                provider=record.provider,
+                model=record.model,
+                prompt_tokens=record.prompt_tokens,
+                completion_tokens=record.completion_tokens,
+                total_tokens=record.total_tokens,
+                cost_usd=record.cost_usd,
+                latency_ms=record.latency_ms,
+                status=record.status,
+                error_code=record.error_code,
+            )
         )
-    response.raise_for_status()
-    body = response.json()
-    return body.get("choices", [{}])[0].get("message", {}).get("content", "")
+        await session.commit()
+    except Exception as exc:  # pragma: no cover - defensivo
+        await session.rollback()
+        logger.warning("ai.usage.persist_failed request=%s err=%s", record.request_id, exc)
 
 
 def _parse_plan(raw_content: str, fallback: WorkoutPlanGenerateRequest) -> dict[str, Any]:
@@ -336,6 +343,13 @@ def _parse_plan(raw_content: str, fallback: WorkoutPlanGenerateRequest) -> dict[
             raise ValueError("Invalid AI response payload")
         if "sessions" not in parsed or not isinstance(parsed["sessions"], list):
             raise ValueError("Missing sessions in AI response")
+        if not parsed["sessions"]:
+            raise ValueError("Empty sessions in AI response")
+        # A lista pode existir e mesmo assim trazer sessão fora do formato — é
+        # o erro típico de LLM, que troca `day`/`focus` por `name`. Sem validar
+        # aqui, o desvio só aparecia ao montar `WorkoutPlanGenerateResponse`,
+        # fora do try, e virava 500 no lugar de cair no plano padrão.
+        TypeAdapter(list[SessionItem]).validate_python(parsed["sessions"])
         return parsed
     except Exception:
         return _default_workout_plan(fallback)
@@ -370,27 +384,49 @@ async def generate_workout_plan(
     started = time.perf_counter()
     prompt = _build_prompt(body)
 
+    # A geração não exige X-Gym-Id, então o tenant é o que vier no header —
+    # nulo quando o usuário não está operando por uma academia.
+    tenant_id = (request.headers.get("X-Gym-Id") or "").strip() or None
+    request_id = str(uuid.uuid4())
+
     raw_content = ""
     used_provider = provider
     used_model = model
     fallback_used = False
 
     try:
-        if provider == "openai":
-            raw_content = await _call_openai(prompt, model)
-        else:
-            raw_content = await _call_openrouter(prompt, model)
-    except Exception as primary_error:
+        raw_content, usage = await _call_provider(
+            provider,
+            model,
+            prompt,
+            tenant_id=tenant_id,
+            user_id=user.id,
+            request_id=request_id,
+            status_label="success",
+        )
+        await _record_usage(session, usage)
+    except LlmProviderError as primary_error:
+        # A tentativa que falhou também vira linha: sem isso, um provedor fora
+        # do ar desaparece da contabilidade justamente quando ela importa.
+        await _record_usage(session, primary_error.record)
+
         if fallback_provider and fallback_model:
             fallback_used = True
             used_provider = fallback_provider
             used_model = fallback_model
             try:
-                if fallback_provider == "openai":
-                    raw_content = await _call_openai(prompt, fallback_model)
-                else:
-                    raw_content = await _call_openrouter(prompt, fallback_model)
-            except Exception as fallback_error:
+                raw_content, usage = await _call_provider(
+                    fallback_provider,
+                    fallback_model,
+                    prompt,
+                    tenant_id=tenant_id,
+                    user_id=user.id,
+                    request_id=request_id,
+                    status_label="fallback",
+                )
+                await _record_usage(session, usage)
+            except LlmProviderError as fallback_error:
+                await _record_usage(session, fallback_error.record)
                 logger.warning(
                     "ai.generate.failed user=%s provider=%s model=%s fallback=%s err=%s",
                     user.id,

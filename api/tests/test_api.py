@@ -791,26 +791,40 @@ def test_ai_workout_plan_generate_with_provider_stub(client: TestClient, monkeyp
     # como paga e o endpoint irmão de IA também exige.
     _grant_premium(client, user_id)
 
-    async def _fake_provider_call(prompt: str, model: str) -> str:
-        return json.dumps(
-            {
-                "title": "Plano Teste IA",
-                "rationale": "Plano gerado por stub de teste.",
-                "sessions": [
-                    {
-                        "day": "Segunda",
-                        "focus": "Força",
-                        "exercises": [
-                            {"name": "Agachamento", "sets": 4, "reps": "8-10"},
-                            {"name": "Supino", "sets": 4, "reps": "8-10"},
-                        ],
-                    }
-                ],
-            }
-        )
+    # O stub passou a ser no POST do `LlmClient`: `_call_openrouter` e
+    # `_call_openai` saíram quando a instrumentação de custo entrou, e todo o
+    # tráfego de LLM passa por um único ponto. Assim o teste continua sem
+    # rede e ainda exercita a captura de uso.
+    from app.core.config import settings
+    from app.services.llm_client import LlmClient
 
-    monkeypatch.setattr("app.routers.ai._call_openrouter", _fake_provider_call)
-    monkeypatch.setattr("app.routers.ai._call_openai", _fake_provider_call)
+    monkeypatch.setattr(settings, "openrouter_api_key", "chave-de-teste")
+    monkeypatch.setattr(settings, "openai_api_key", "chave-de-teste")
+
+    conteudo = json.dumps(
+        {
+            "title": "Plano Teste IA",
+            "rationale": "Plano gerado por stub de teste.",
+            "sessions": [
+                {
+                    "day": "Segunda",
+                    "focus": "Força",
+                    "exercises": [
+                        {"name": "Agachamento", "sets": 4, "reps": "8-10"},
+                        {"name": "Supino", "sets": 4, "reps": "8-10"},
+                    ],
+                }
+            ],
+        }
+    )
+
+    async def _fake_post(self, url, payload, headers_):
+        return {
+            "choices": [{"message": {"content": conteudo}}],
+            "usage": {"prompt_tokens": 800, "completion_tokens": 200, "total_tokens": 1000},
+        }
+
+    monkeypatch.setattr(LlmClient, "_post", _fake_post)
 
     provider_response = client.get("/api/v1/ai/providers/config", headers=headers)
     assert provider_response.status_code == 200

@@ -166,9 +166,12 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
   há como lê-los pela API.
 - ~~Cobertura do app abaixo de SPECS §12.3~~ — **fechado**. Os quatro gates
   passam: geral 70.1% (era 50.9%), Domain 96.6%, Data 91.1%, Presentation 66.6%.
-- **Migração do Drift sem teste**: `onUpgrade` v1→v4 roda no aparelho de todo
-  usuário que atualiza o app e nunca foi exercitada. Testá-la direito exige os
-  snapshots de schema do `drift_dev`, que é mudança de tooling — não foi feita.
+- ~~Migração do Drift sem teste~~ — **fechado**. `onUpgrade` v1→v4 é
+  exercitada sem depender dos snapshots do `drift_dev`: o teste cria o banco na
+  v4, rebaixa o schema desfazendo o que cada passo adiciona, marca
+  `user_version = 1` e reabre, deixando o Drift rodar a migração real. Cobre a
+  convergência de schema entre instalação nova e atualizada, a preservação do
+  histórico e a classificação de modalidade da v3.
 - **`API_PLAN.md` §8 — marketplace incompleto**: dos 13 endpoints da spec,
   10 existem. Ficam abertos, por dependerem de decisão de produto:
   `POST /professionals/:id/contract` (a spec prevê `payment_method_id` e valor;

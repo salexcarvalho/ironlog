@@ -143,6 +143,11 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **A migração do banco nunca tinha sido exercitada.** `onUpgrade` v1→v4 roda
+  no aparelho de todo usuário que atualiza o app, e a suíte só passava por
+  `onCreate` — o caminho da instalação nova. O defeito clássico dessa lacuna é
+  a divergência de schema entre quem instala do zero e quem atualiza, que só
+  aparece em produção. Fechado sem depender dos snapshots do `drift_dev`.
 - **Duas features violavam a Clean Architecture do próprio projeto.**
   `marketplace` e `whitelabel` eram as únicas sem `domain/` e `data/`: as telas
   chamavam `http.get` de dentro do `State`, cada uma com sua cópia de

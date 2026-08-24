@@ -180,6 +180,10 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
   `POST /professionals/:id/workouts` (§8.3, treino prescrito por profissional,
   que não existe em lugar nenhum). `API_PLAN.md` linha 69 declara
   "Phase 4 | Marketplace + Professionals | ✅ Complete".
+- **PDF sem fonte Unicode**: o relatório usa a Helvetica embutida do dart_pdf,
+  que cobre Latin-1. Acento do português desenha; travessão e emoji digitados
+  no nome do treino, não. Empacotar uma fonte com cobertura Unicode é adicionar
+  asset ao app — não foi feito.
 - **`SyncConflictResolver` não está ligado**: `CloudSyncService.push` conta os
   conflitos do servidor e não os resolve. O contrato do resolvedor está fixado
   por teste para quem for ligá-lo.

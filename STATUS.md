@@ -49,8 +49,8 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **35
-defeitos**, dos quais **17 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **37
+defeitos**, dos quais **18 quebravam produção**.
 
 ### Causa raiz do maior deles
 
@@ -85,6 +85,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 15 | `/users/me` | Nível 1, 0 de XP e 0 de sequência para todo mundo; `TODO` no lugar da consulta e `user_levels` nunca escrita |
 | 16 | `sync()` do app | O pull usava o corte que o push acabara de carimbar: pedia mudanças "desde agora" e nunca recebia nada |
 | 17 | `owner_user_id` UNIQUE | Dono de duas academias recebia 500 ao configurar a marca da segunda — cenário de rede e franquia |
+| 18 | `getHealthDailyMetric` | Sessão deslogada via os passos de quem estava logado; com duas contas no aparelho, a tela estourava |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -143,6 +144,11 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **Todo PDF exportado saía com um caractere faltando.** O rodapé trazia um
+  bullet U+2022 fixo, e a fonte embutida do dart_pdf (Helvetica) cobre apenas
+  Latin-1. Não era caso de borda: eram 100% das exportações. Acento do
+  português passa; travessão e emoji digitados pelo usuário continuam sem
+  desenhar, e resolver isso exige empacotar fonte com cobertura Unicode.
 - **A migração do banco nunca tinha sido exercitada.** `onUpgrade` v1→v4 roda
   no aparelho de todo usuário que atualiza o app, e a suíte só passava por
   `onCreate` — o caminho da instalação nova. O defeito clássico dessa lacuna é

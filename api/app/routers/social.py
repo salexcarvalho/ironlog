@@ -354,6 +354,45 @@ async def get_social_user_profile(
     }
 
 
+def _pode_ver_template(template: CommunityTemplateModel, user_id: str) -> bool:
+    """Visibilidade de um template da comunidade.
+
+    A comunidade é pública: `API_PLAN.md` §7.2 não tem noção de escopo por
+    academia, e a listagem entrega os templates de qualquer academia a quem
+    passar o `gym_id`. O `gym_id` aqui é etiqueta de origem, não controle de
+    acesso — clonar template de outra academia é comportamento coberto por
+    teste desde antes.
+
+    O que a moderação de fato restringe é o não aprovado. O autor enxerga o
+    próprio mesmo pendente, senão não acompanharia o que publicou.
+    """
+    return template.approval_status == "approved" or template.author_user_id == user_id
+
+
+def _serializar_template_comunidade(template: CommunityTemplateModel, author: UserModel | None) -> dict:
+    return {
+        "id": template.id,
+        "name": template.name,
+        "description": template.description,
+        "workouts_count": template.workouts_count,
+        "total_exercises": template.total_exercises,
+        "illustration_image": template.illustration_image,
+        "uses_count": template.uses_count,
+        "rating": template.rating,
+        "created_at": template.created_at.isoformat(),
+        "author": {
+            "id": author.id,
+            "name": author.name,
+            "avatar_url": author.avatar_url,
+            "is_professional": template.is_professional,
+        }
+        if author is not None
+        else None,
+        "gym_id": template.gym_id,
+        "source": template.source,
+    }
+
+
 @router.get("/community/templates")
 async def list_community_templates(
     sort: str = Query("popular", pattern="^(popular|recent|trending)$"),
@@ -396,31 +435,10 @@ async def list_community_templates(
 
     rows = (await session.execute(query.limit(limit))).all()
 
-    templates = []
-    for template, author in rows:
-        templates.append(
-            {
-                "id": template.id,
-                "name": template.name,
-                "description": template.description,
-                "workouts_count": template.workouts_count,
-                "total_exercises": template.total_exercises,
-                "illustration_image": template.illustration_image,
-                "uses_count": template.uses_count,
-                "rating": template.rating,
-                "created_at": template.created_at.isoformat(),
-                "author": {
-                    "id": author.id,
-                    "name": author.name,
-                    "avatar_url": author.avatar_url,
-                    "is_professional": template.is_professional,
-                },
-                "gym_id": template.gym_id,
-                "source": template.source,
-            }
-        )
-
-    return {"success": True, "data": templates}
+    return {
+        "success": True,
+        "data": [_serializar_template_comunidade(template, author) for template, author in rows],
+    }
 
 
 @router.post("/community/templates")
@@ -451,6 +469,48 @@ async def publish_community_template(
         "data": {
             "id": template.id,
             "name": template.name,
+            "approval_status": template.approval_status,
+        },
+    }
+
+
+@router.get("/community/templates/{template_id}")
+async def get_community_template(
+    template_id: str,
+    user: UserModel = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Detalhe de um template da comunidade, com os exercícios.
+
+    `API_PLAN.md` §7.2 especifica esta rota e ela não existia — dava para
+    listar, publicar e clonar, mas não para ver o conteúdo antes de clonar.
+    """
+    linha = (
+        await session.execute(
+            select(CommunityTemplateModel, UserModel)
+            .join(UserModel, CommunityTemplateModel.author_user_id == UserModel.id, isouter=True)
+            .where(CommunityTemplateModel.id == template_id)
+        )
+    ).first()
+    if linha is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+
+    template, author = linha
+    # 404 e não 403: responder 403 confirmaria que o id existe, o que já é
+    # informação sobre o acervo de outra academia.
+    if not _pode_ver_template(template, user.id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+
+    payload = _safe_json_load(template.payload_json)
+    exercicios = payload.get("exercises") if isinstance(payload.get("exercises"), list) else []
+
+    return {
+        "success": True,
+        "data": {
+            **_serializar_template_comunidade(template, author),
+            "category": payload.get("category"),
+            "intensity": payload.get("intensity"),
+            "exercises": exercicios,
             "approval_status": template.approval_status,
         },
     }

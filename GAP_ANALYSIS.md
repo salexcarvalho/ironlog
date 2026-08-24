@@ -148,6 +148,13 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
   Cobertura do módulo: 0% → 95%.
 - **`datetime.utcnow()`**: os 46 pontos foram trocados por `utc_now_naive()`,
   que já existia e produz o mesmo valor. Zera 1305 `DeprecationWarning`.
+- **`API_PLAN.md` §5.3 — escopo do sync**: a especificação lista `streak` na
+  request de exemplo e a resposta de exemplo a devolve com `status: "ok"`. A
+  API tratava apenas `workout_session` e recusava todo o resto por item — e o
+  app olha só o HTTP 200, então reportava sucesso para dado que nunca saiu do
+  aparelho. Agora `user_level`, `streak` e `workout_template` são gravados, o
+  `/sync/pull` devolve os modelos (o campo existia no schema e vinha fixo em
+  lista vazia) e `/users/me` lê os valores reais em vez de constantes.
 
 ### Gaps que continuam abertos
 
@@ -157,7 +164,11 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
 - **PR 3.2 da mesma spec**: endpoints `/ai/usage/summary` e `/ai/usage/recent`,
   e a página de custo no dashboard. A instrumentação grava os dados; ainda não
   há como lê-los pela API.
+- **Cobertura do app abaixo de SPECS §12.3**: 50.9% contra gate de 70%
+  (excluindo código gerado). Domain em 73% contra gate de 90%.
 - `management.py` com 1473 statements num arquivo só.
+- **Restore não traz conquistas**: `/sync/pull` devolve `achievements: []`
+  fixo, do mesmo jeito que devolvia os modelos antes desta rodada.
 - Dashboard sem runner de teste unitário; E2E só em Chromium.
 - `owner_user_id` é UNIQUE em `gym_brandings`, então um mesmo dono não consegue
   marca em duas academias. Se o produto previr isso, é migration.

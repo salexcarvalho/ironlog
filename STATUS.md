@@ -49,8 +49,8 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **25
-defeitos**, dos quais **10 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **31
+defeitos**, dos quais **16 quebravam produção**.
 
 ### Causa raiz do maior deles
 
@@ -78,8 +78,15 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 8 | `_validate_file` | Os 8 uploads de marca em 500 (`UploadFile.read()` sem `await`) |
 | 9 | Restore de sessão no dashboard | F5 e link direto sempre caíam em `/overview` |
 | 10 | `_parse_plan` | Resposta de LLM com sessão fora do formato virava 500 em vez de cair no plano padrão |
+| 11 | `push()` do app | `required UserLevel level` recebido e nunca enviado: XP e nível não saíam do aparelho |
+| 12 | `/sync/push` | `streak` recusada — a request de exemplo de API_PLAN §5.3 a traz, e não havia tabela onde gravar |
+| 13 | `/sync/push` | `workout_template` recusado; o app reportava sucesso porque só olha o HTTP 200 |
+| 14 | `/sync/pull` | `workout_templates: []` fixo — `CloudRestoreService` lê essa chave e recuperava sempre 0 modelos |
+| 15 | `/users/me` | Nível 1, 0 de XP e 0 de sequência para todo mundo; `TODO` no lugar da consulta e `user_levels` nunca escrita |
+| 16 | `sync()` do app | O pull usava o corte que o push acabara de carimbar: pedia mudanças "desde agora" e nunca recebia nada |
 
-Seis dos dez são a mesma família: `await` esquecido em código assíncrono.
+Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
+Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
 
 O décimo apareceu por acidente: um payload sintético de teste, escrito com
 `name` no lugar de `day`/`focus`, reproduziu o deslize típico de LLM. O guard
@@ -106,6 +113,14 @@ existia justamente para esse caso.
   real e uma linha por chamada, inclusive nas que falham.
 - **`datetime.utcnow()` em 46 pontos.** Depreciado desde o Python 3.12 e agendado
   para remoção; trocado pelo `utc_now_naive()` que o projeto já tinha.
+- **Cobertura do app reprova SPECS §12.3.** O gate é 70% geral e mede-se 50.9%
+  (excluindo o código gerado pelo Drift, que sozinho responde por metade das
+  linhas do projeto). Por camada: Data 90% (gate 80%, passa), Domain 73%
+  (gate 90%, **reprova**). O buraco está fora das três camadas —
+  `lib/core/services` estava em 15% e `lib/core/branding` em 7%.
+- **`CloudSyncService` era intestável por construção.** As chamadas eram
+  `http.post`/`http.get` estáticas, sem costura para injetar cliente. 315
+  statements que mexem em dado de usuário, nenhum exercitado.
 - **Papel de membro aceitava qualquer string.** Um typo em "manager" trancava a
   pessoa fora do dashboard em silêncio.
 

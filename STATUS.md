@@ -49,8 +49,8 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **31
-defeitos**, dos quais **16 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **32
+defeitos**, dos quais **17 quebravam produção**.
 
 ### Causa raiz do maior deles
 
@@ -84,6 +84,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 14 | `/sync/pull` | `workout_templates: []` fixo — `CloudRestoreService` lê essa chave e recuperava sempre 0 modelos |
 | 15 | `/users/me` | Nível 1, 0 de XP e 0 de sequência para todo mundo; `TODO` no lugar da consulta e `user_levels` nunca escrita |
 | 16 | `sync()` do app | O pull usava o corte que o push acabara de carimbar: pedia mudanças "desde agora" e nunca recebia nada |
+| 17 | `owner_user_id` UNIQUE | Dono de duas academias recebia 500 ao configurar a marca da segunda — cenário de rede e franquia |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -121,6 +122,17 @@ existia justamente para esse caso.
 - **`CloudSyncService` era intestável por construção.** As chamadas eram
   `http.post`/`http.get` estáticas, sem costura para injetar cliente. 315
   statements que mexem em dado de usuário, nenhum exercitado.
+- **`/branding/current` não tinha teste.** É o que o app carrega no boot, e o
+  modo de falha dela é silencioso por construção: o `load` do app faz
+  `if (statusCode != 200) return;` e cada campo ausente vira `null`, caindo no
+  padrão do IronLog sem erro nenhum. Um campo renomeado apagaria a marca de
+  todos os clientes e o sintoma seria "a cor do app está errada". O teste
+  parametrizado sobre os 20 nomes de campo é o contrato.
+- **Não existe rota para adicionar membro a uma academia.** `GymMembershipModel`
+  só nasce quando alguém cria a academia, como dono. Listar, editar e remover
+  membro existem; criar, não. O `DASHBOARD_PLAN.md` descreve o escopo entregue
+  como "List/edit", então é lacuna de produto e não regressão — mas o modelo
+  B2B2C depende de onboarding de aluno.
 - **Papel de membro aceitava qualquer string.** Um typo em "manager" trancava a
   pessoa fora do dashboard em silêncio.
 

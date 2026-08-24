@@ -49,8 +49,16 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **38
+Auditoria executando os três projetos, não lendo documentação. Resultado: **39
 defeitos**, dos quais **18 quebravam produção**.
+
+Estado atual das três superfícies, medido:
+
+| Superfície | Testes | Início da auditoria | Verificações |
+|---|---|---|---|
+| API | 608 | 163, com 27 falhando | `ruff check .` limpo, cobertura 87% |
+| App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
+| Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
 ### Causa raiz do maior deles
 
@@ -187,10 +195,10 @@ existia justamente para esse caso.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 497 |
+| Testes da API | 163 (27 falhando) | 608 |
 | Testes do app | 0 executáveis | 109 |
 | E2E do dashboard | 2 smoke | 9 (fluxo de §4.7) |
-| Cobertura da API | não medível | 86% |
+| Cobertura da API | não medível | 87% |
 | Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
 
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
@@ -464,9 +472,9 @@ Status: **Código completo**. Python, Dart e TypeScript compilam sem erros.
 
 | Check | Resultado |
 |---|---|
-| `pytest` (API) | ✅ 497 testes, SQLite e PostgreSQL 16 |
+| `pytest` (API) | ✅ 608 testes, SQLite e PostgreSQL 16 |
 | `ruff check` / `ruff format --check` (API) | ✅ limpos |
-| Cobertura (API) | ✅ 86% — acima do gate de 70% de SPECS §12.3 |
+| Cobertura (API) | ✅ 87% — acima do gate de 70% de SPECS §12.3 |
 | `flutter analyze` (App) | ✅ No issues found |
 | `flutter test` (App) | ✅ 109 testes |
 | `tsc --noEmit` / `eslint --max-warnings 0` (Dashboard) | ✅ limpos |

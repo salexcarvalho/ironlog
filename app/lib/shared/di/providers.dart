@@ -23,10 +23,10 @@ import '../../features/marketplace/domain/repositories/marketplace_repository.da
 import '../../features/premium/data/repositories/premium_repository_impl.dart';
 import '../../features/premium/data/repositories/premium_repository_revenuecat.dart';
 import '../../features/premium/domain/repositories/premium_repository.dart';
-// ── Feature Repositories ──
-
 import '../../features/profile/data/repositories/user_profile_repository_impl.dart';
 import '../../features/profile/domain/repositories/user_profile_repository.dart';
+import '../../features/whitelabel/data/repositories/whitelabel_repository_impl.dart';
+import '../../features/whitelabel/domain/repositories/whitelabel_repository.dart';
 import '../../features/workouts/data/repositories/exercise_repository_impl.dart';
 import '../../features/workouts/data/repositories/workout_session_repository_impl.dart';
 import '../../features/workouts/data/repositories/workout_template_repository_impl.dart';
@@ -114,6 +114,14 @@ final premiumRepositoryProvider = Provider<PremiumRepository>((ref) {
 final marketplaceRepositoryProvider = Provider<MarketplaceRepository>((ref) {
   final session = ref.watch(authSessionProvider);
   return MarketplaceRepositoryImpl(
+    tokenProvider: () => session?.tokens.accessToken,
+  );
+});
+
+/// Configuração white-label da academia (API).
+final whitelabelRepositoryProvider = Provider<WhitelabelRepository>((ref) {
+  final session = ref.watch(authSessionProvider);
+  return WhitelabelRepositoryImpl(
     tokenProvider: () => session?.tokens.accessToken,
   );
 });

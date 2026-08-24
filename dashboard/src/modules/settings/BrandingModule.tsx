@@ -2,7 +2,7 @@
  * BrandingModule — Visual da Academia (White-label)
  * Permite ao gestor configurar cores, logo e textos da academia.
  */
-import { useRef, useState, useEffect } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../infra/api'
 import { useTenantStore } from '../../shared/hooks/useTenantStore'
@@ -56,20 +56,29 @@ function ColorField({
   onChange: (v: string) => void
 }) {
   const valid = isValidHex(value)
+  // Dois controles sob um rótulo: ele aponta para o campo de texto, que é o
+  // primário, e o seletor de cor ganha nome próprio. `useId` garante unicidade
+  // quando o componente aparece mais de uma vez na mesma tela.
+  const fieldId = useId()
   return (
     <div>
-      <label className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
+      <label
+        htmlFor={fieldId}
+        className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block"
+      >
         {label}
       </label>
       <div className="flex items-center gap-3">
         <input
           type="color"
+          aria-label={`${label} — seletor de cor`}
           value={valid ? value : '#000000'}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
           className="w-10 h-10 rounded-lg border border-zinc-700 cursor-pointer bg-zinc-900 p-0.5"
           style={{ colorScheme: 'dark' }}
         />
         <input
+          id={fieldId}
           type="text"
           value={value}
           maxLength={7}
@@ -326,10 +335,11 @@ export function BrandingModule() {
             <p className="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Identidade</p>
 
             <div>
-              <label className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
+              <label htmlFor="nome-do-app-exibido-no-mobile" className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
                 Nome do App (exibido no mobile)
               </label>
               <input
+          id="nome-do-app-exibido-no-mobile"
                 type="text"
                 value={draft.app_name}
                 onChange={(e) => setDraft((d) => ({ ...d, app_name: e.target.value }))}
@@ -340,10 +350,11 @@ export function BrandingModule() {
             </div>
 
             <div>
-              <label className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
+              <label htmlFor="mensagem-de-onboarding" className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
                 Mensagem de Onboarding
               </label>
               <textarea
+          id="mensagem-de-onboarding"
                 rows={3}
                 value={draft.onboarding_message}
                 onChange={(e) => setDraft((d) => ({ ...d, onboarding_message: e.target.value }))}
@@ -354,10 +365,11 @@ export function BrandingModule() {
             </div>
 
             <div>
-              <label className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
+              <label htmlFor="url-de-suporte" className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mb-1.5 block">
                 URL de Suporte
               </label>
               <input
+          id="url-de-suporte"
                 type="url"
                 value={draft.support_url}
                 onChange={(e) => setDraft((d) => ({ ...d, support_url: e.target.value }))}

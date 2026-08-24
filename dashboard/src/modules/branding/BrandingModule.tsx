@@ -131,8 +131,9 @@ function IdentityTab({
   return (
     <div className="space-y-4">
       <div>
-        <label className="block text-xs text-zinc-500 mb-1">Nome do App</label>
+        <label htmlFor="nome-do-app" className="block text-xs text-zinc-500 mb-1">Nome do App</label>
         <input
+          id="nome-do-app"
           type="text"
           value={form.app_name}
           onChange={(e) => setForm((p) => ({ ...p, app_name: e.target.value }))}
@@ -141,8 +142,9 @@ function IdentityTab({
         />
       </div>
       <div>
-        <label className="block text-xs text-zinc-500 mb-1">Nome da Academia</label>
+        <label htmlFor="nome-da-academia" className="block text-xs text-zinc-500 mb-1">Nome da Academia</label>
         <input
+          id="nome-da-academia"
           type="text"
           value={form.gym_name}
           onChange={(e) => setForm((p) => ({ ...p, gym_name: e.target.value }))}
@@ -152,9 +154,10 @@ function IdentityTab({
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs text-zinc-500 mb-1">Cor Primária</label>
+          <label htmlFor="cor-primaria" className="block text-xs text-zinc-500 mb-1">Cor Primária</label>
           <div className="flex items-center gap-2">
             <input
+          id="cor-primaria"
               type="color"
               value={form.primary_color_hex}
               onChange={(e) => setForm((p) => ({ ...p, primary_color_hex: e.target.value.toUpperCase() }))}
@@ -169,9 +172,10 @@ function IdentityTab({
           </div>
         </div>
         <div>
-          <label className="block text-xs text-zinc-500 mb-1">Cor Secundária</label>
+          <label htmlFor="cor-secundaria" className="block text-xs text-zinc-500 mb-1">Cor Secundária</label>
           <div className="flex items-center gap-2">
             <input
+          id="cor-secundaria"
               type="color"
               value={form.secondary_color_hex}
               onChange={(e) => setForm((p) => ({ ...p, secondary_color_hex: e.target.value.toUpperCase() }))}
@@ -187,8 +191,9 @@ function IdentityTab({
         </div>
       </div>
       <div>
-        <label className="block text-xs text-zinc-500 mb-1">URL de Suporte</label>
+        <label htmlFor="url-de-suporte" className="block text-xs text-zinc-500 mb-1">URL de Suporte</label>
         <input
+          id="url-de-suporte"
           type="text"
           value={form.support_url}
           onChange={(e) => setForm((p) => ({ ...p, support_url: e.target.value }))}
@@ -197,8 +202,9 @@ function IdentityTab({
         />
       </div>
       <div>
-        <label className="block text-xs text-zinc-500 mb-1">Mensagem de Onboarding</label>
+        <label htmlFor="mensagem-de-onboarding" className="block text-xs text-zinc-500 mb-1">Mensagem de Onboarding</label>
         <textarea
+          id="mensagem-de-onboarding"
           value={form.onboarding_message}
           onChange={(e) => setForm((p) => ({ ...p, onboarding_message: e.target.value }))}
           rows={3}
@@ -234,8 +240,8 @@ function DashboardLogoTab({
     <div className="space-y-6">
       {/* Dashboard Logo 1x */}
       <div>
-        <label className="block text-sm font-medium text-white mb-2">Logo do Dashboard (1x)</label>
-        <div className="flex items-center gap-4">
+        <span id="grupo-logo-do-dashboard-1x" className="block text-sm font-medium text-white mb-2">Logo do Dashboard (1x)</span>
+        <div role="group" aria-labelledby="grupo-logo-do-dashboard-1x" className="flex items-center gap-4">
           <ImagePreview src={form.dashboard_logo_url || null} size={96} label="Atual" />
           <div className="flex items-center gap-2">
             <AssetUploadButton
@@ -258,8 +264,8 @@ function DashboardLogoTab({
 
       {/* Dashboard Logo 2x */}
       <div>
-        <label className="block text-sm font-medium text-white mb-2">Logo do Dashboard (2x / Retina)</label>
-        <div className="flex items-center gap-4">
+        <span id="grupo-logo-do-dashboard-2x-retina" className="block text-sm font-medium text-white mb-2">Logo do Dashboard (2x / Retina)</span>
+        <div role="group" aria-labelledby="grupo-logo-do-dashboard-2x-retina" className="flex items-center gap-4">
           <ImagePreview src={form.dashboard_logo_2x_url || null} size={96} label="Atual" />
           <div className="flex items-center gap-2">
             <AssetUploadButton
@@ -282,8 +288,8 @@ function DashboardLogoTab({
 
       {/* Favicon */}
       <div>
-        <label className="block text-sm font-medium text-white mb-2">Favicon</label>
-        <div className="flex items-center gap-4">
+        <span id="grupo-favicon" className="block text-sm font-medium text-white mb-2">Favicon</span>
+        <div role="group" aria-labelledby="grupo-favicon" className="flex items-center gap-4">
           <ImagePreview src={form.favicon_url || null} size={32} label="Atual" />
           <div className="flex items-center gap-2">
             <AssetUploadButton
@@ -326,8 +332,8 @@ function AppIconsTab({
     <div className="space-y-6">
       {/* App Splash Logo */}
       <div>
-        <label className="block text-sm font-medium text-white mb-2">Logo do App (Splash / About)</label>
-        <div className="flex items-center gap-4">
+        <span id="grupo-logo-do-app-splash-about" className="block text-sm font-medium text-white mb-2">Logo do App (Splash / About)</span>
+        <div role="group" aria-labelledby="grupo-logo-do-app-splash-about" className="flex items-center gap-4">
           <ImagePreview src={form.app_logo_url || null} size={80} label="Atual" />
           <div className="flex items-center gap-2">
             <AssetUploadButton
@@ -350,8 +356,8 @@ function AppIconsTab({
 
       {/* App Icon 1024 with auto-resize note */}
       <div>
-        <label className="block text-sm font-medium text-white mb-2">App Icon 1024×1024 (Play Store / App Store)</label>
-        <div className="flex items-center gap-4">
+        <span id="grupo-app-icon-10241024-play-store-app-sto" className="block text-sm font-medium text-white mb-2">App Icon 1024×1024 (Play Store / App Store)</span>
+        <div role="group" aria-labelledby="grupo-app-icon-10241024-play-store-app-sto" className="flex items-center gap-4">
           <ImagePreview src={form.app_icon_1024_url || null} size={80} label="Atual" />
           <div className="flex items-center gap-2">
             <AssetUploadButton
@@ -400,8 +406,10 @@ function AppIconsTab({
 
       {/* Adaptive icons */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs text-zinc-500 mb-1">Adaptive Icon Background</label>
+        <div role="group" aria-labelledby="grupo-adaptive-bg">
+          <span id="grupo-adaptive-bg" className="block text-xs text-zinc-500 mb-1">
+            Adaptive Icon Background
+          </span>
           <ImagePreview src={form.app_adaptive_bg_url || null} size={64} />
           <button
             type="button"
@@ -411,8 +419,10 @@ function AppIconsTab({
             Reset BG
           </button>
         </div>
-        <div>
-          <label className="block text-xs text-zinc-500 mb-1">Adaptive Icon Foreground</label>
+        <div role="group" aria-labelledby="grupo-adaptive-fg">
+          <span id="grupo-adaptive-fg" className="block text-xs text-zinc-500 mb-1">
+            Adaptive Icon Foreground
+          </span>
           <ImagePreview src={form.app_adaptive_fg_url || null} size={64} />
           <button
             type="button"

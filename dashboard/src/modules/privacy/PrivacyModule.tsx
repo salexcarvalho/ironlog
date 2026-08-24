@@ -133,8 +133,9 @@ export function PrivacyModule() {
           <h3 className="font-semibold mb-4">Nova Requisição LGPD</h3>
           <div className="flex gap-4 items-end">
             <div className="flex-1">
-              <label className="block text-xs text-zinc-500 mb-1">Tipo</label>
+              <label htmlFor="tipo" className="block text-xs text-zinc-500 mb-1">Tipo</label>
               <select
+          id="tipo"
                 value={newType}
                 onChange={(e) => setNewType(e.target.value)}
                 className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white"
@@ -145,8 +146,9 @@ export function PrivacyModule() {
               </select>
             </div>
             <div className="flex-[2]">
-              <label className="block text-xs text-zinc-500 mb-1">Detalhes (opcional)</label>
+              <label htmlFor="detalhes-opcional" className="block text-xs text-zinc-500 mb-1">Detalhes (opcional)</label>
               <input
+          id="detalhes-opcional"
                 type="text"
                 value={newDetails}
                 onChange={(e) => setNewDetails(e.target.value)}

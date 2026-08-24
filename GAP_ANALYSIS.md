@@ -172,6 +172,14 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
 - **Migração do Drift sem teste**: `onUpgrade` v1→v4 roda no aparelho de todo
   usuário que atualiza o app e nunca foi exercitada. Testá-la direito exige os
   snapshots de schema do `drift_dev`, que é mudança de tooling — não foi feita.
+- **`API_PLAN.md` §8 — marketplace incompleto**: dos 13 endpoints da spec,
+  10 existem. Ficam abertos, por dependerem de decisão de produto:
+  `POST /professionals/:id/contract` (a spec prevê `payment_method_id` e valor;
+  não há caminho de pagamento no marketplace — `POST /consultations` cria a
+  consultoria com `status: confirmed` sem cobrar nada) e
+  `POST /professionals/:id/workouts` (§8.3, treino prescrito por profissional,
+  que não existe em lugar nenhum). `API_PLAN.md` linha 69 declara
+  "Phase 4 | Marketplace + Professionals | ✅ Complete".
 - **`SyncConflictResolver` não está ligado**: `CloudSyncService.push` conta os
   conflitos do servidor e não os resolve. O contrato do resolvedor está fixado
   por teste para quem for ligá-lo.

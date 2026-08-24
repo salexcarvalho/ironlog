@@ -49,7 +49,7 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **34
+Auditoria executando os três projetos, não lendo documentação. Resultado: **35
 defeitos**, dos quais **17 quebravam produção**.
 
 ### Causa raiz do maior deles
@@ -139,6 +139,11 @@ existia justamente para esse caso.
   chamado de lugar nenhum** — é andaime pronto e não ligado, como
   `llm_client.py` estava —, então os dois só apareceriam no dia em que alguém
   o ligasse, já apagando treino de gente real.
+- **A nota dos profissionais nunca saía de 0.0.** `rating_avg` e
+  `rating_count` eram serializados para o app, exibidos como estrelas e usados
+  no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
+  ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
+  `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
 - **Varredura de `copyWith` no app**: 8 definições, 93 atribuições
   `x ?? this.x`, zero campo cruzado e zero parâmetro declarado sem uso.
   Resultado negativo, mas era a classe de defeito mudo mais provável.

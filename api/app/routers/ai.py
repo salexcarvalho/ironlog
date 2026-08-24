@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_session
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_premium
 from app.core.logger import logger
 from app.models.exercise import ExerciseModel
 from app.models.privacy import AuditLogModel
@@ -356,7 +356,12 @@ async def get_ai_provider_config(_: UserModel = Depends(get_current_user)):
 async def generate_workout_plan(
     body: WorkoutPlanGenerateRequest,
     request: Request,
-    user: UserModel = Depends(get_current_user),
+    # Geração de plano é recurso pago: o app já a trata assim
+    # (`PremiumFeatureCodes.aiWorkoutPlan`) e o endpoint irmão de IA,
+    # `/analytics/plateau-detection`, também exige premium. Sem o guard aqui,
+    # quem chamasse a API direto gerava plano de graça — e cada chamada consome
+    # tokens de LLM pagos, então a exposição era de custo, não só de receita.
+    user: UserModel = Depends(require_premium),
     session: AsyncSession = Depends(get_session),
 ):
     provider, model, fallback_provider, fallback_model = _provider_config()

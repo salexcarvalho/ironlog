@@ -786,7 +786,10 @@ def test_consultations_flow_create_list_chat_video(client: TestClient):
 
 def test_ai_workout_plan_generate_with_provider_stub(client: TestClient, monkeypatch):
     """AI endpoint should return a structured plan without external network dependency."""
-    headers, _ = _create_authenticated_user(client, "ai-user")
+    headers, user_id = _create_authenticated_user(client, "ai-user")
+    # A geração de plano passou a exigir assinatura ativa: o app já a tratava
+    # como paga e o endpoint irmão de IA também exige.
+    _grant_premium(client, user_id)
 
     async def _fake_provider_call(prompt: str, model: str) -> str:
         return json.dumps(

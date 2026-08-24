@@ -375,22 +375,13 @@ def test_config_de_providers_de_ia(client: TestClient):
     assert response.status_code == 200, response.text
 
 
-def test_plano_de_treino_por_ia_nao_e_gated_hoje(client: TestClient):
-    """Documenta que o endpoint NÃO exige premium — e que isso destoa do resto.
+def test_plano_de_treino_por_ia_exige_premium(client: TestClient):
+    """Geração de plano é recurso pago.
 
-    O app trata a geração de plano como paga (`PremiumFeatureCodes.aiWorkoutPlan`,
-    negado por `PremiumRepositoryRevenueCat` sem assinatura ativa), e o endpoint
-    irmão de IA — `/analytics/plateau-detection` — usa `require_premium`. Já
-    este usa só `get_current_user`: `ai.py` não tem nenhuma ocorrência de
-    `require_premium`.
-
-    Quem chamar a API direto, sem passar pelo app, gera plano de graça. Como
-    cada chamada consome tokens de LLM pagos, a exposição é de custo, não só de
-    receita.
-
-    O teste fixa o comportamento atual em vez de afirmar o desejado: mudar isso
-    é decisão de monetização. Se a resposta for "sim, é premium", trocar por
-    402/PREMIUM_REQUIRED e adicionar `require_premium` no endpoint.
+    O app já tratava assim (`PremiumFeatureCodes.aiWorkoutPlan`) e o endpoint
+    irmão `/analytics/plateau-detection` também exige premium, mas este usava
+    só `get_current_user`: quem chamasse a API direto gerava plano de graça,
+    queimando tokens de LLM pagos.
     """
     headers, _ = _register(client, "AiFree")
     response = client.post(
@@ -399,6 +390,36 @@ def test_plano_de_treino_por_ia_nao_e_gated_hoje(client: TestClient):
         json={"objective": "hipertrofia", "days_per_week": 4, "level": "intermediate"},
     )
 
-    # Sem chave de LLM configurada a geração falha, mas passa do gate — é isso
-    # que prova que não há gate.
-    assert response.status_code != 402, "se passou a exigir premium, atualize este teste e a nota acima"
+    assert response.status_code == 402, response.text
+    assert _error(response)["code"] == "PREMIUM_REQUIRED"
+
+
+def test_plano_de_treino_por_ia_passa_do_gate_com_assinatura(client: TestClient):
+    """Com premium ativo o guard libera — a falha seguinte é de configuração.
+
+    Sem chave de LLM no ambiente a geração não conclui, e é justamente por
+    chegar lá que se prova que o gate deixou passar.
+    """
+    from datetime import timedelta
+
+    headers, user_id = _register(client, "AiPremium")
+    expires_at_ms = int((datetime.now(UTC) + timedelta(days=30)).timestamp() * 1000)
+    webhook = client.post(
+        "/api/v1/premium/webhook/revenuecat",
+        json={
+            "event": {
+                "type": "INITIAL_PURCHASE",
+                "app_user_id": user_id,
+                "product_id": "ironlog_premium_monthly",
+                "expiration_at_ms": expires_at_ms,
+            }
+        },
+    )
+    assert webhook.status_code == 200, webhook.text
+
+    response = client.post(
+        "/api/v1/ai/workout-plan/generate",
+        headers=headers,
+        json={"objective": "hipertrofia", "days_per_week": 4, "level": "intermediate"},
+    )
+    assert response.status_code != 402, "assinante não pode ser barrado pelo gate"

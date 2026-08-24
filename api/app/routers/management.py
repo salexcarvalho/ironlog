@@ -19,9 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.dependencies import get_current_user
-from app.core.errors import not_found_error
+from app.core.errors import not_found_error, validation_error
 from app.core.logger import logger
-from app.core.seed_permissions import DEFAULT_PERMISSIONS
+from app.core.seed_permissions import DEFAULT_PERMISSIONS, VALID_ROLES
 from app.core.tenant import (
     TenantContext,
     get_tenant_context,
@@ -506,6 +506,8 @@ async def update_member(
         raise not_found_error("Membership")
 
     if body.role is not None:
+        if body.role not in VALID_ROLES:
+            raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
         membership.role = body.role
     if body.is_active is not None:
         membership.is_active = body.is_active
@@ -3203,6 +3205,8 @@ async def create_permission(
     session: AsyncSession = Depends(get_session),
 ):
     """Create a new permission."""
+    if body.role not in VALID_ROLES:
+        raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
     p = PermissionModel(
         id=f"perm_{uuid.uuid4().hex[:8]}",
         role=body.role,

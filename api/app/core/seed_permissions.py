@@ -170,3 +170,9 @@ ROLE_HIERARCHY = {
     "professional": 2,
     "staff": 1,
 }
+
+
+# Papéis reconhecidos pelo RBAC, derivados do próprio seed: gravar um papel fora
+# desta lista não dá erro no banco, mas nenhuma permissão casa com ele — o
+# membro fica silenciosamente sem acesso a nada.
+VALID_ROLES: frozenset[str] = frozenset(role for role, _, _ in DEFAULT_PERMISSIONS)

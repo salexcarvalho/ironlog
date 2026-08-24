@@ -144,6 +144,14 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **Duas features violavam a Clean Architecture do próprio projeto.**
+  `marketplace` e `whitelabel` eram as únicas sem `domain/` e `data/`: as telas
+  chamavam `http.get` de dentro do `State`, cada uma com sua cópia de
+  `_buildUri` e `_headers`, lendo `Map` cru com as chaves da API espalhadas por
+  widgets. `APP_PLAN.md` §5.1 define Presentation → Domain → Data →
+  Infrastructure, e `ARCHITECTURE.md` ADR-004 escolheu Clean Architecture por
+  "Testable". Não por coincidência, eram os dois arquivos de pior cobertura do
+  app. A camada do marketplace foi criada; a do whitelabel continua aberta.
 - **Varredura de `copyWith` no app**: 8 definições, 93 atribuições
   `x ?? this.x`, zero campo cruzado e zero parâmetro declarado sem uso.
   Resultado negativo, mas era a classe de defeito mudo mais provável.

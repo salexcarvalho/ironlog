@@ -68,6 +68,13 @@ jobs:
         run: |
           cd dashboard && npm run lint -- --max-warnings 0
 
+      # DASHBOARD_PLAN.md linha 468 exige teste unitário nas regras de RBAC.
+      # O runner não existia — nem o script `test` no package.json —, então a
+      # CI passava sem nunca executar um teste unitário sequer.
+      - name: Run unit tests
+        run: |
+          cd dashboard && npm test
+
   test-e2e:
     name: Test E2E (Playwright)
     runs-on: ubuntu-latest

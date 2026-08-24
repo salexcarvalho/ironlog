@@ -1,6 +1,7 @@
 /** Authentication state and actions (Zustand). */
 import { create } from 'zustand'
 import { api } from '../../infra/api'
+import { useTenantStore } from './useTenantStore'
 
 interface AuthUser {
   id: string
@@ -47,7 +48,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       await api.post('/auth/logout')
     } finally {
       set({ user: null, isAuthenticated: false })
-      localStorage.removeItem('currentGymId')
+      // Zera o tenant pelo store, não só pelo storage: ele só lê o
+      // `localStorage` na criação, então remover a chave deixava a academia
+      // anterior ativa em memória até um reload.
+      useTenantStore.getState().clear()
       localStorage.removeItem('userGyms')
     }
   },

@@ -11,7 +11,10 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "typegen": "openapi-typescript ./openapi.json --output ./src/infra/api-schema.d.ts",
-    "typegen:check": "npm run typegen && git diff --exit-code -- ./src/infra/api-schema.d.ts"
+    "typegen:check": "npm run typegen && git diff --exit-code -- ./src/infra/api-schema.d.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -42,11 +45,13 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.26",
     "globals": "^15.15.0",
+    "jsdom": "^30.0.1",
     "openapi-typescript": "^7.4.4",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.6.3",
     "typescript-eslint": "^8.67.0",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "vitest": "^4.1.11"
   }
 }

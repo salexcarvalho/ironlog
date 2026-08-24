@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **39
-defeitos**, dos quais **18 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **40
+defeitos**, dos quais **19 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 608 | 163, com 27 falhando | `ruff check .` limpo, cobertura 87% |
+| API | 622 | 163, com 27 falhando | `ruff check .` limpo, cobertura 88% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -94,6 +94,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 16 | `sync()` do app | O pull usava o corte que o push acabara de carimbar: pedia mudanças "desde agora" e nunca recebia nada |
 | 17 | `owner_user_id` UNIQUE | Dono de duas academias recebia 500 ao configurar a marca da segunda — cenário de rede e franquia |
 | 18 | `getHealthDailyMetric` | Sessão deslogada via os passos de quem estava logado; com duas contas no aparelho, a tela estourava |
+| 19 | `privacy_maintenance` | Job de retenção estourava na primeira requisição a anonimizar — `select` do SQLAlchemy com `exec` do SQLModel devolve `Row`, não model |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -152,6 +153,12 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **O job de retenção da LGPD nunca funcionou.** `DASHBOARD_PLAN.md` linha 236
+  o exige e a 269 o coloca no escopo V1; o arquivo existia com 0% de cobertura e
+  quebrava na primeira requisição que passasse do prazo. Ele **apaga audit log**,
+  que é a evidência que a LGPD obriga a guardar — o pior lugar do projeto para
+  não ter teste. O marker `lgpd`, bloqueador de release por SPECS §4.7, tinha 3
+  testes e passa a ter 17.
 - **O dashboard não tinha teste unitário nem runner.** `DASHBOARD_PLAN.md`
   linha 468 exige "Unit tests > 80% em regras de RBAC, ranking score, LGPD" e
   declara "14/14 core tests passing" na mesma linha. Não havia script `test` no

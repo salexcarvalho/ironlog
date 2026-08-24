@@ -179,8 +179,16 @@ async def get_my_whitelabel_config(
     session: AsyncSession = Depends(get_session),
 ):
     branding = (
-        await session.execute(select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id))
-    ).scalar_one_or_none()
+        (
+            await session.execute(
+                select(GymBrandingModel)
+                .where(GymBrandingModel.owner_user_id == user.id)
+                .order_by(GymBrandingModel.created_at)
+            )
+        )
+        .scalars()
+        .first()
+    )
     return {
         "success": True,
         "data": _serialize_branding(branding) if branding else None,
@@ -216,8 +224,16 @@ async def upsert_my_whitelabel_config(
         )
 
     branding = (
-        await session.execute(select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id))
-    ).scalar_one_or_none()
+        (
+            await session.execute(
+                select(GymBrandingModel)
+                .where(GymBrandingModel.owner_user_id == user.id)
+                .order_by(GymBrandingModel.created_at)
+            )
+        )
+        .scalars()
+        .first()
+    )
 
     if branding is None:
         branding = GymBrandingModel(

@@ -194,9 +194,10 @@ async def _get_or_create_branding(
     branding = result.scalar_one_or_none()
 
     if branding is None:
-        # `owner_user_id` é UNIQUE no modelo. Gravar "" quando o dono não vem
-        # fazia a segunda academia do sistema colidir com a primeira, e todo
-        # branding a partir daí falhava com IntegrityError.
+        # `owner_user_id` deixou de ser UNIQUE (migration 013), mas continua
+        # sendo FK para `users.id` — gravar "" aqui violaria a FK. O
+        # `unknown_*` marca a marca criada sem dono identificado, o que
+        # acontece quando o tenant não traz membership.
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
             owner_user_id=owner_user_id or f"unknown_{uuid.uuid4().hex[:12]}",

@@ -49,8 +49,8 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **24
-defeitos**, dos quais **9 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **25
+defeitos**, dos quais **10 quebravam produção**.
 
 ### Causa raiz do maior deles
 
@@ -77,8 +77,15 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 7 | Corte semanal do ranking | Vazio toda segunda-feira; sem reset de hora o corte caía no instante da consulta |
 | 8 | `_validate_file` | Os 8 uploads de marca em 500 (`UploadFile.read()` sem `await`) |
 | 9 | Restore de sessão no dashboard | F5 e link direto sempre caíam em `/overview` |
+| 10 | `_parse_plan` | Resposta de LLM com sessão fora do formato virava 500 em vez de cair no plano padrão |
 
-Seis dos nove são a mesma família: `await` esquecido em código assíncrono.
+Seis dos dez são a mesma família: `await` esquecido em código assíncrono.
+
+O décimo apareceu por acidente: um payload sintético de teste, escrito com
+`name` no lugar de `day`/`focus`, reproduziu o deslize típico de LLM. O guard
+existente só checava se `sessions` era uma lista, então a forma errada passava e
+só estourava ao montar a resposta — fora do `try`, longe do plano padrão que
+existia justamente para esse caso.
 
 ### Outros achados
 
@@ -89,9 +96,16 @@ Seis dos nove são a mesma família: `await` esquecido em código assíncrono.
   entregam `DATABASE_URL` como `postgres://`. `Settings` agora normaliza.
 - **Cobertura era subnotificada.** O `coverage.py` perde o rastro após cada
   `await` do SQLAlchemy, que atravessa greenlet. A mesma suíte media 61% e passa
-  a medir 84% com `concurrency = ["greenlet", "thread"]`.
+  a medir 86% com `concurrency = ["greenlet", "thread"]`.
 - **`/ai/workout-plan/generate` não exigia premium** — geração de plano de graça,
   queimando tokens de LLM pagos. Gated.
+- **Nenhuma chamada de LLM era contabilizada.** `llm_client.py` estava com 0% de
+  cobertura porque nenhum import o alcançava: a tabela de preços existia e as
+  chamadas reais não passavam por ela. Fechada a PR 3.1 de
+  `docs/platform-v2/03-ai-cost-instrumentation.md` — tabela `ai_usage`, wrapper
+  real e uma linha por chamada, inclusive nas que falham.
+- **`datetime.utcnow()` em 46 pontos.** Depreciado desde o Python 3.12 e agendado
+  para remoção; trocado pelo `utc_now_naive()` que o projeto já tinha.
 - **Papel de membro aceitava qualquer string.** Um typo em "manager" trancava a
   pessoa fora do dashboard em silêncio.
 
@@ -99,10 +113,10 @@ Seis dos nove são a mesma família: `await` esquecido em código assíncrono.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 459 |
+| Testes da API | 163 (27 falhando) | 497 |
 | Testes do app | 0 executáveis | 109 |
 | E2E do dashboard | 2 smoke | 9 (fluxo de §4.7) |
-| Cobertura da API | não medível | 84% |
+| Cobertura da API | não medível | 86% |
 | Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
 
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
@@ -323,7 +337,7 @@ Validação registrada:
 | 2026-04-11 | v1.7.0-plan | 📋 Branding Architecture + White-Label App + Dashboard Restructure plans criados |
 | 2026-04-12 | v1.7.1-dev | ✅ Branding & White-Label implementado: API (migration + 7 endpoints + storage extended), Dashboard (5-tab BrandingModule + gamification expandida + engagement overview), App (TenantConfig + conditional academy selector + branding extended). Zero erros de compilação (Python, Dart, TypeScript) |
 | 2026-04-21 | v1.8.0 | 🗂️ Monorepo Migration: 3 repositórios independentes unificados em monorepo. CI/CD (3 workflows), GitFlow, CODEOWNERS, WORKFLOW.md, CONTRIBUTING.md, docker-compose raiz com MinIO |
-| 2026-08-24 | v1.9.0 | 🔍 Auditoria técnica: 24 defeitos corrigidos, 9 deles quebrando produção. Camada de dados do app recuperada (apagada por padrão do `.gitignore`). Suíte da API de 163 para 459 testes, app de 0 para 109, dashboard com 9 E2E. Cobertura da API em 84%. Os três workflows de CI passam a ser executáveis. |
+| 2026-08-24 | v1.9.0 | 🔍 Auditoria técnica: 25 defeitos corrigidos, 10 deles quebrando produção. Camada de dados do app recuperada (apagada por padrão do `.gitignore`). Suíte da API de 163 para 497 testes, app de 0 para 109, dashboard com 9 E2E. Cobertura da API em 86%. Instrumentação de custo de LLM (PR 3.1 de `docs/platform-v2/03`). Os três workflows de CI passam a ser executáveis. |
 | 2026-04-21 | v1.8.1-dev | 🔧 Migrations adicionais: `description` em exercises, `is_superuser` em users. Novos scripts: `grant_superadmin.py`, `convert_legacy_to_global.py` |
 
 ---
@@ -376,9 +390,9 @@ Status: **Código completo**. Python, Dart e TypeScript compilam sem erros.
 
 | Check | Resultado |
 |---|---|
-| `pytest` (API) | ✅ 459 testes, SQLite e PostgreSQL 16 |
+| `pytest` (API) | ✅ 497 testes, SQLite e PostgreSQL 16 |
 | `ruff check` / `ruff format --check` (API) | ✅ limpos |
-| Cobertura (API) | ✅ 84% — acima do gate de 70% de SPECS §12.3 |
+| Cobertura (API) | ✅ 86% — acima do gate de 70% de SPECS §12.3 |
 | `flutter analyze` (App) | ✅ No issues found |
 | `flutter test` (App) | ✅ 109 testes |
 | `tsc --noEmit` / `eslint --max-warnings 0` (Dashboard) | ✅ limpos |

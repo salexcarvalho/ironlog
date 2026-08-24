@@ -2,7 +2,7 @@
 
 > Comparação atualizada entre plano e implementação real.
 > **Status:** escopo funcional das 5 fases entregue em código e agora verificado
-> por execução. Auditoria de 2026-08-23/24 encontrou 24 defeitos, 9 deles
+> por execução. Auditoria de 2026-08-23/24 encontrou 25 defeitos, 10 deles
 > quebrando produção — ver [STATUS.md](STATUS.md#-auditoria-técnica--20260823) e
 > a seção 5 abaixo.
 > **Data:** 2026-08-24
@@ -80,7 +80,7 @@ Observação:
 
 Ao tentar aplicar a migration `010_add_branding_assets.py` pendente desde abril, a primeira tentativa de `alembic upgrade head` falhou contra um Postgres de dev vazio (`gym_memberships` referenciando `users`, tabela inexistente). Investigação revelou a causa raiz real: `api/app/core/database.py` nunca importava `app.models`, então `SQLModel.metadata.create_all()` (usado em `ensure_runtime_schema()`/`init_db()`, um bootstrap paralelo ao Alembic) rodava sobre metadata vazio quando chamado isoladamente.
 
-**A cadeia Alembic pura nunca teve esse bug** — `alembic/env.py` já importava `app.models` corretamente. Fix aplicado: `import app.models` adicionado a `api/app/core/database.py`. Validado: `alembic upgrade head` agora roda do zero contra Postgres vazio, cria as 32 tabelas e aplica as 12 migrations corretamente, incluindo `010_add_branding_assets`. `make test` sem regressão (eram 14 testes na época; a suíte hoje tem 459).
+**A cadeia Alembic pura nunca teve esse bug** — `alembic/env.py` já importava `app.models` corretamente. Fix aplicado: `import app.models` adicionado a `api/app/core/database.py`. Validado: `alembic upgrade head` agora roda do zero contra Postgres vazio, cria as 32 tabelas e aplica as 12 migrations corretamente, incluindo `010_add_branding_assets`. `make test` sem regressão (eram 14 testes na época; a suíte hoje tem 497).
 
 Ver detalhes completos em **RISK-011** (resolvido) em [`.claude/context/risks.md`](.claude/context/risks.md). **Pendente:** aplicar contra staging/produção quando esses ambientes existirem.
 
@@ -131,20 +131,32 @@ mesmo tratamento preventivo — `cache/` teria engolido um `lib/core/cache/`.
 - **SPECS §4.7 — bloqueadores marcados**: markers `tenant`, `rbac`, `lgpd`,
   `contract` com job dedicado no CI, que roda antes da suíte geral para a causa
   aparecer isolada no PR.
-- **SPECS §12.3 — cobertura**: 84%, acima do gate de 70%. O número anterior de
+- **SPECS §12.3 — cobertura**: 86%, acima do gate de 70%. O número anterior de
   61% era subnotificação: o `coverage.py` perde o rastro após cada `await` do
   SQLAlchemy sem `concurrency = ["greenlet", "thread"]`.
 - **CI executável**: os três workflows tinham impedimentos que garantiam falha —
   driver de banco síncrono numa engine async, E2E sem API no ar, e o app sem
   camada de dados.
+- **`docs/platform-v2/03` — instrumentação de custo de LLM (PR 3.1)**: os 5
+  critérios de aceite estavam abertos. `llm_client.py` era esqueleto — a tabela
+  `MODEL_PRICING` existia e nenhum código a chamava, o que explicava seus 0% de
+  cobertura: nenhum import alcançava o módulo. As chamadas reais de
+  `/ai/workout-plan/generate` gastavam token sem registrar nada, e isso passou a
+  pesar quando a geração virou premium. Entraram a tabela `ai_usage` (model +
+  migration 011), o `LlmClient` real capturando o bloco `usage` do provedor, e
+  uma linha por chamada — inclusive nas que falham e nas do caminho de fallback.
+  Cobertura do módulo: 0% → 95%.
+- **`datetime.utcnow()`**: os 46 pontos foram trocados por `utc_now_naive()`,
+  que já existia e produz o mesmo valor. Zera 1305 `DeprecationWarning`.
 
 ### Gaps que continuam abertos
 
 - `origin/main` ainda atrás de `develop`; branch protection não configurada.
 - Nenhum workflow foi visto passando no GitHub — os impedimentos foram
   removidos, mas não houve PR de teste.
-- `datetime.utcnow()` em 46 pontos: deprecado e agendado para remoção. O projeto
-  já tem `utc_now_naive()`.
+- **PR 3.2 da mesma spec**: endpoints `/ai/usage/summary` e `/ai/usage/recent`,
+  e a página de custo no dashboard. A instrumentação grava os dados; ainda não
+  há como lê-los pela API.
 - `management.py` com 1473 statements num arquivo só.
 - Dashboard sem runner de teste unitário; E2E só em Chromium.
 - `owner_user_id` é UNIQUE em `gym_brandings`, então um mesmo dono não consegue

@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **55
-defeitos**, dos quais **29 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **56
+defeitos**, dos quais **30 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 811 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 816 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -105,6 +105,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 27 | `POST /management/branding/app-icons` | O lote gravava no storage antes de terminar de validar: um arquivo inválido devolvia 400 com os anteriores já tendo substituído os ícones no ar |
 | 28 | `POST /whitelabel/config/me` | Gravava `support_url` com `javascript:` e `logo_url` com `data:text/html` — servidos depois por `GET /whitelabel/config/{slug}`, que é público |
 | 29 | `/management/muscle-groups` | `muscle_groups` não tinha `gym_id`: uma academia via, renomeava e recolorial os grupos de outra, e os do catálogo global, para a plataforma inteira |
+| 30 | `/management/permissions` (3 rotas) | A matriz RBAC é catálogo de plataforma, e as rotas de escrita pediam só ser dono da academia ativa — criar academia é aberto, então qualquer usuário reescrevia o RBAC de todas as academias |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -163,6 +164,16 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **A matriz RBAC é da plataforma, e o portão era do tenant.** `SPECS.md` §4.3
+  define `permissions` sem `gym_id` de propósito — o mapa papel → capacidade é o
+  mesmo em toda academia, e o tenant entra por `gym_memberships.role` (§4.4).
+  Mas as três rotas de escrita exigiam apenas ser dono da academia *ativa*, e
+  criar academia é aberto a qualquer usuário autenticado. Reproduzido: registrar,
+  criar a própria academia, escrever `manager:audit:delete` — e a linha vale
+  para todas as outras. A rota de lote apaga os papéis tocados antes de recriar,
+  então dava para esvaziar `manager` na plataforma inteira. Escrever em catálogo
+  de plataforma pede superusuário de plataforma; a rodada anterior tinha fechado
+  só o nível de dentro da academia.
 - **Isolamento por academia não existia na tabela de grupos musculares.** A
   listagem se descrevia como "global + gym-custom" na própria docstring, e não
   havia coluna que distinguisse: todo grupo era global de fato. Uma academia

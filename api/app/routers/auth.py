@@ -136,6 +136,12 @@ async def _send_reset_email(email: str, token: str):
         logger.info("Password reset requested for %s", email)
 
 
+#: Ambientes onde rodar sem `GOOGLE_OAUTH_CLIENT_IDS` é aceitável, porque não
+#: há usuário real para ter a conta tomada. Qualquer outro nome — staging,
+#: homolog, preview — é tratado como ambiente com gente dentro.
+_LOCAL_ENVS = {"development", "dev", "local", "test", "testing"}
+
+
 async def _verify_google_id_token(id_token: str) -> dict:
     """Verify Google id_token using tokeninfo endpoint."""
     if not id_token:
@@ -144,7 +150,15 @@ async def _verify_google_id_token(id_token: str) -> dict:
             detail="Google id_token is required",
         )
 
-    if not settings.google_oauth_client_ids and not settings.debug:
+    # A checagem de `aud` abaixo só roda se houver client id configurado. Se a
+    # ausência de configuração fosse tolerada fora do desenvolvimento local,
+    # qualquer id_token assinado pelo Google — inclusive um emitido para o app
+    # OAuth de um atacante — passaria: `iss`, assinatura e `email_verified` são
+    # legítimos nele. É por isso que a documentação do Google trata `aud` como
+    # obrigatório. O gate era `settings.debug`, cujo default é `True`: bastava
+    # um staging sem `DEBUG=false` para o login social virar takeover por
+    # e-mail. Agora o gate é o ambiente, e só o de desenvolvimento.
+    if not settings.google_oauth_client_ids and settings.app_env.strip().lower() not in _LOCAL_ENVS:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Google OAuth is not configured on server",

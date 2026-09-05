@@ -57,7 +57,7 @@ Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 887 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 916 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -312,7 +312,8 @@ existia justamente para esse caso.
 Extraí todo endpoint citado em `API_PLAN.md` e `SPECS.md` e comparei com a
 OpenAPI da app rodando. **73 citados, 33 sem rota igual.** Desses 33, quatro
 existem sob outro prefixo — o marketplace absorveu `/professionals*` e o gerador
-de plano virou `/ai/workout-plan/generate` — e dez foram construídos nesta auditoria.
+de plano virou `/ai/workout-plan/generate` — e quinze foram construídos nesta
+auditoria.
 
 **§5.4 Workouts (Cloud Mirror) estava inteira por fazer.** Sete endpoints
 especificados com corpo de requisição, paginação por cursor e filtro de período;
@@ -331,12 +332,22 @@ recusado com **501 explícito**, porque gerar PDF no servidor exige uma
 dependência que o projeto não tem — o PDF de hoje é gerado no app. Aceitar e
 abandonar deixaria o cliente em polling para sempre.
 
-**O que continua não construído — 19 endpoints, por bloco:**
+**§8.3/§8.4 Consultoria ↔ aluno: cinco dos seis endpoints não existiam.** O
+sexto, `GET /professional/dashboard`, já estava em `routers/consultations.py` —
+o profissional via o número de alunos ativos no painel e não tinha rota para
+saber quem são; não prescrevia treino nem lia progresso, e o aluno não recebia
+nem reportava nada. O vínculo não precisou ser inventado: `active_clients` já é
+o conjunto de `client_user_id` distintos de consultas com status normalizando
+para `confirmed`, e a listagem de alunos usa a mesma chamada, para que painel e
+lista não possam divergir. Prescrever para quem não é seu aluno responde **404**,
+não 403 — a existência do usuário não vaza. Construída: 5 rotas, 29 testes,
+migration 017.
+
+**O que continua não construído — 14 endpoints, por bloco:**
 
 | Bloco | Spec | Endpoints | Por que ainda não |
 |---|---|---|---|
 | IA conversacional e análise | §9 | 6 | `/ai/chat`, `/analyze-form`, `/detect-plateau`, `/smart-log-exercise`, `/suggest-progression`, `/weekly-insights`. Só o gerador de plano existe. Cada um é produto, não encanamento |
-| Consultoria ↔ aluno | §8.3, §8.4 | 6 | `/professional/students*`, `/users/me/assigned-workouts*`, `POST /professionals/{id}/workouts`. Depende de definir o vínculo profissional-aluno, que hoje só existe via consulta |
 | Pagamentos | §8.5 | 3 | `/payments/checkout-session`, `/webhook`, `/invoices`. **Decisão sua**: precisa escolher o provedor. `POST /professionals/{id}/contract` depende do mesmo |
 | Desafios | — | 3 | `/challenges*`. Feature inteira, sem modelo no banco |
 | Conquistas do usuário | — | 1 | `GET /gamification/achievements`. **Bloqueado por decisão de produto**: `gym_achievements` é só catálogo, não há tabela de desbloqueio nem campo de critério, e `sync/pull` devolve `achievements: []` fixo. Construir a leitura sem isso daria uma lista sempre travada |
@@ -349,14 +360,15 @@ o PDF exportado não tem fonte Unicode embarcada.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 608 |
+| Testes da API | 163 (27 falhando) | 916 |
 | Testes do app | 0 executáveis | 109 |
 | E2E do dashboard | 2 smoke | 9 (fluxo de §4.7) |
-| Cobertura da API | não medível | 87% |
+| Cobertura da API | não medível | 90% |
 | Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
 
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
-`rbac`, `lgpd`, `contract`, `sync` — com job dedicado no CI.
+`rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI. O gate
+seleciona **687** dos 916 testes.
 
 ---
 

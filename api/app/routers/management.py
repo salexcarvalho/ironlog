@@ -23,7 +23,7 @@ from app.core.consultation_status import (
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user, require_superuser
-from app.core.errors import not_found_error, validation_error
+from app.core.errors import not_found_error, storage_error, validation_error
 from app.core.logger import logger
 from app.core.seed_permissions import DEFAULT_PERMISSIONS, VALID_ROLES
 from app.core.tenant import (
@@ -1920,7 +1920,7 @@ async def upload_exercise_image(
     try:
         image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
+        raise storage_error("imagem", exc) from exc
 
     return ExerciseImageUploadResponse(image_url=image_url)
 
@@ -2265,7 +2265,7 @@ async def upload_template_illustration(
     try:
         image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
+        raise storage_error("imagem", exc) from exc
 
     template.illustration_image = image_url
     template.updated_at = utc_now_naive()
@@ -2907,7 +2907,7 @@ async def upload_whitelabel_logo(
     try:
         logo_url = _storage.upload_to(object_name, file_bytes, tipo_do_logo)
     except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}") from exc
+        raise storage_error("logo", exc) from exc
 
     # Persiste no banco
     result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))

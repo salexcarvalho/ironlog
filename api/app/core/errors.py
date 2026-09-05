@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 
+from app.core.logger import logger
+
 
 class APIError:
     """Standardized error codes matching API_PLAN specification."""
@@ -248,3 +250,26 @@ def normalize_error_detail(detail, status_code: int, request_id: str | None = No
         envelope["error"].setdefault("requestId", request_id)
     envelope["error"].setdefault("timestamp", datetime.now(UTC).isoformat())
     return envelope
+
+
+def storage_error(operacao: str, exc: Exception) -> HTTPException:
+    """Erro de storage: detalhe completo no log, mensagem genérica na resposta.
+
+    Oito rotas de upload faziam `detail=f"Erro ao salvar X: {exc}"`. A mensagem
+    de um `S3Error` do MinIO carrega o nome do bucket, o recurso, o `request_id`,
+    o `host_id` e o código da falha — que distingue credencial inválida de
+    bucket ausente de acesso negado. Isso ia para quem disparasse o upload;
+    no caso do avatar, qualquer usuário autenticado.
+
+    O detalhe continua existindo, no log do servidor, que é onde serve para
+    depurar.
+    """
+    logger.error("Falha de storage em %s: %s", operacao, exc, exc_info=exc)
+    return HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail=create_error_response(
+            code=APIError.INTERNAL_ERROR,
+            message=f"Erro ao salvar {operacao}. Tente novamente.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        ),
+    )

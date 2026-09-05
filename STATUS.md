@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **58
-defeitos**, dos quais **32 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **60
+defeitos**, dos quais **33 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 836 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 845 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -108,6 +108,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 30 | `/management/permissions` (3 rotas) | A matriz RBAC é catálogo de plataforma, e as rotas de escrita pediam só ser dono da academia ativa — criar academia é aberto, então qualquer usuário reescrevia o RBAC de todas as academias |
 | 31 | `POST /mcp` | Endpoint sem autenticação nenhuma, e `ironlog_get_workout_summary` aceitava `user_id` arbitrário: um POST anônimo lia o histórico agregado de treino de qualquer pessoa |
 | 32 | `GET /health/metrics` | Público, e o contador gravava `request.url.path` cru — slug de academia e ids reais em `top_paths`, junto com volume de tráfego e contagem de 401/403/5xx |
+| 33 | `GET /exercises/muscle-groups` | Terceira superfície a ler `muscle_groups` e a única ainda sem filtro: usuário sem vínculo nenhum via os grupos privados de todas as academias |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -166,6 +167,17 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **Uma coluna nova, três leitores, um esquecido.** `muscle_groups` ganhou
+  `gym_id` e três rotas leem a tabela: gestão (corrigida junto), MCP (corrigida
+  na varredura de rotas públicas) e `GET /exercises/muscle-groups`, do app, que
+  continuou devolvendo tudo. A rota irmã no mesmo arquivo já filtrava
+  `is_default` — faltava copiar a decisão. Corrigir um modelo não é corrigir
+  quem o lê.
+- **O erro do storage ia inteiro para o cliente, em oito rotas.** A mensagem de
+  um `S3Error` do MinIO carrega bucket, recurso, `request_id`, `host_id` e o
+  código da falha — que distingue credencial inválida de bucket ausente de
+  acesso negado. Ia para quem disparasse o upload; no avatar, qualquer usuário
+  autenticado. Agora o detalhe vai para o log e a resposta é genérica.
 - **Duas rotas públicas serviam dado de gente.** A varredura desta vez não foi
   por cobertura — foi listar toda rota sem dependência de autenticação. Saíram
   treze; onze são legitimamente públicas. As outras duas: `POST /mcp`, cuja

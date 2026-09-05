@@ -90,3 +90,22 @@ async def require_premium(
         raise premium_required_error("Premium subscription has expired")
 
     return user
+
+
+async def require_superuser(user: UserModel = Depends(get_current_user)) -> UserModel:
+    """Exige superusuário da plataforma, não dono de academia.
+
+    Serve para o que é catálogo de plataforma e não de tenant. O caso que
+    motivou: `permissions` (SPECS.md §4.3) não tem `gym_id` de propósito — o
+    mapa papel → capacidade é o mesmo em toda academia, e a dimensão de tenant
+    vem de `gym_memberships.role` (§4.4). As rotas de escrita, porém, exigiam
+    apenas ser dono da academia ativa, e criar academia é aberto a qualquer
+    usuário autenticado. Ou seja: qualquer um se registrava, criava a própria
+    academia e reescrevia a matriz RBAC de todas as outras.
+    """
+    if not getattr(user, "is_superuser", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a platform superuser can change the permission matrix",
+        )
+    return user

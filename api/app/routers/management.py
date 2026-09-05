@@ -22,7 +22,7 @@ from app.core.consultation_status import (
 )
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_superuser
 from app.core.errors import not_found_error, validation_error
 from app.core.logger import logger
 from app.core.seed_permissions import DEFAULT_PERMISSIONS, VALID_ROLES
@@ -3140,11 +3140,15 @@ async def get_permissions_matrix(
 async def update_permissions_matrix(
     body: PermissionMatrixUpdate,
     tenant_ctx: TenantContext = Depends(require_permissions_write),
+    _superusuario: UserModel = Depends(require_superuser),
     session: AsyncSession = Depends(get_session),
 ):
-    """Batch update permissions matrix for roles/resources/actions."""
-    if tenant_ctx.role != "owner":
-        raise HTTPException(status_code=403, detail="Only owner can update permission matrix")
+    """Batch update the platform-wide permission matrix.
+
+    Esta rota apaga as linhas dos papéis tocados antes de recriar. Sendo a
+    tabela de plataforma, um dono de academia conseguia esvaziar o papel
+    `manager` para **todas** as academias de uma vez.
+    """
 
     requested = body.matrix or {}
     valid_roles = {"owner", "manager", "professional", "staff"}
@@ -3199,17 +3203,10 @@ async def update_permissions_matrix(
 async def create_permission(
     body: PermissionCreate,
     tenant_ctx: TenantContext = Depends(require_permissions_write),
+    _superusuario: UserModel = Depends(require_superuser),
     session: AsyncSession = Depends(get_session),
 ):
-    """Create a new permission."""
-    # A matriz padrão concede `permissions:write` ao papel `manager`, e sem
-    # este gate ele criava a linha que quisesse — inclusive
-    # `manager:members:delete`, que a matriz reserva ao dono, ou linhas para o
-    # próprio papel `owner`. A rota irmã, `PUT /permissions/matrix`, já
-    # exigia dono; as duas escrevem a mesma tabela e discordavam sobre quem
-    # pode.
-    if tenant_ctx.role != "owner":
-        raise HTTPException(status_code=403, detail="Only owner can change the permission matrix")
+    """Create a new permission in the platform-wide catalog."""
     if body.role not in VALID_ROLES:
         raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
     p = PermissionModel(
@@ -3228,12 +3225,10 @@ async def create_permission(
 async def delete_permission(
     permission_id: str,
     tenant_ctx: TenantContext = Depends(require_permissions_delete),
+    _superusuario: UserModel = Depends(require_superuser),
     session: AsyncSession = Depends(get_session),
 ):
-    """Delete a permission."""
-    # Remover é o inverso da escalada: rebaixar o dono altera a mesma matriz.
-    if tenant_ctx.role != "owner":
-        raise HTTPException(status_code=403, detail="Only owner can change the permission matrix")
+    """Delete a permission from the platform-wide catalog."""
     result = await session.execute(select(PermissionModel).where(PermissionModel.id == permission_id))
     p = result.scalar_one_or_none()
     if not p:

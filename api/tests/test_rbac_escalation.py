@@ -11,6 +11,23 @@ Com isso, um manager criava a linha que quisesse, para o papel que quisesse,
 inclusive concedendo a si mesmo o que a matriz reserva ao dono. As duas rotas
 escrevem a mesma tabela e discordavam sobre quem pode.
 
+Fechado o gate de dono, sobrou o buraco maior. `SPECS.md` §4.3 define
+`permissions` com `id, role, resource, action` e **sem `gym_id`** — ao contrário
+de toda tabela vizinha na mesma seção. É catálogo de plataforma de propósito: o
+mapa papel → capacidade é o mesmo em toda academia, e a dimensão de tenant vem
+de `gym_memberships.role` (§4.4). `core/tenant.py` confirma: lê a matriz
+filtrando só por `role`.
+
+Só que as rotas de escrita exigiam ser dono da **academia ativa**, e criar
+academia é aberto a qualquer usuário autenticado. Reproduzido: um usuário
+recém-registrado cria a própria academia, escreve `manager:audit:delete` e a
+linha passa a valer para todas as outras academias da plataforma. A rota de
+lote, que apaga os papéis tocados antes de recriar, esvaziava o papel `manager`
+de todo mundo de uma vez.
+
+Escrever num catálogo de plataforma pede superusuário de plataforma, não dono de
+tenant.
+
 `.claude/rules.md` trata isolamento e RBAC como invioláveis, e `SPECS.md` §4.7
 marca `rbac` como bloqueador de release.
 """
@@ -150,29 +167,82 @@ def test_gerente_nao_reescreve_a_matriz_inteira(client: TestClient, academia):
     assert resposta.status_code == 403, resposta.text
 
 
-# ── O dono continua podendo ──
+# ── Nem o dono escreve num catálogo de plataforma ──
 
 
-def test_dono_cria_permissao(client: TestClient, academia):
-    """Contraprova do outro lado: a correção não pode ter travado o dono."""
+def _virar_superusuario(user_id: str) -> None:
+    """Mesmo efeito de `app/scripts/grant_superadmin.py`."""
+    from sqlmodel import Session, create_engine, select
+
+    from app.core.config import settings
+    from app.models.user import UserModel
+
+    engine = create_engine(settings.database_url_sync)
+    with Session(engine) as db:
+        usuario = db.exec(select(UserModel).where(UserModel.id == user_id)).one()
+        usuario.is_superuser = True
+        db.add(usuario)
+        db.commit()
+    engine.dispose()
+
+
+def test_dono_nao_cria_permissao(client: TestClient, academia):
+    """Era o buraco: qualquer um cria academia, vira dono e reescreve a matriz de todos."""
     resposta = _criar_permissao(client, academia["dono"], "staff", f"rec{uuid.uuid4().hex[:6]}", "read")
 
-    assert resposta.status_code in (200, 201), resposta.text
+    assert resposta.status_code == 403, resposta.text
 
 
-def test_dono_reescreve_a_matriz(client: TestClient, academia):
+def test_dono_nao_reescreve_a_matriz(client: TestClient, academia):
+    """A rota de lote apaga os papéis tocados — esvaziava `manager` na plataforma toda."""
     resposta = client.put(
         "/api/v1/management/permissions/matrix",
         headers=academia["dono"],
         json={"staff": {"overview": ["read"]}},
     )
 
-    assert resposta.status_code == 200, resposta.text
+    assert resposta.status_code == 403, resposta.text
 
 
-def test_papel_invalido_continua_recusado_para_o_dono(client: TestClient, academia):
+def test_dono_nao_remove_permissao(client: TestClient, academia):
+    resposta = client.delete(
+        "/api/v1/management/permissions/perm_qualquer",
+        headers=academia["dono"],
+    )
+
+    assert resposta.status_code == 403, resposta.text
+
+
+def test_superusuario_da_plataforma_cria_permissao(client: TestClient):
+    """Contraprova: a matriz continua editável — por quem é da plataforma."""
+    headers, user_id = _registrar(client, "EscSuper")
+    academia_propria = client.post(
+        "/api/v1/management/gyms",
+        headers=headers,
+        params={"name": "Plataforma", "slug": f"plat-{uuid.uuid4().hex[:8]}"},
+    )
+    assert academia_propria.status_code == 200, academia_propria.text
+    _virar_superusuario(user_id)
+
+    contexto = {**headers, "X-Gym-Id": _data(academia_propria)["id"]}
+    resposta = _criar_permissao(client, contexto, "staff", f"rec{uuid.uuid4().hex[:6]}", "read")
+
+    assert resposta.status_code in (200, 201), resposta.text
+
+
+def test_papel_invalido_continua_recusado_para_o_superusuario(client: TestClient):
     """A validação de papel não pode ter sido substituída pelo gate novo."""
-    resposta = _criar_permissao(client, academia["dono"], "superadmin", "members", "delete")
+    headers, user_id = _registrar(client, "EscSuperPapel")
+    academia_propria = client.post(
+        "/api/v1/management/gyms",
+        headers=headers,
+        params={"name": "Plataforma2", "slug": f"plat2-{uuid.uuid4().hex[:8]}"},
+    )
+    assert academia_propria.status_code == 200, academia_propria.text
+    _virar_superusuario(user_id)
+
+    contexto = {**headers, "X-Gym-Id": _data(academia_propria)["id"]}
+    resposta = _criar_permissao(client, contexto, "superadmin", "members", "delete")
 
     assert resposta.status_code == 422, resposta.text
 
@@ -198,3 +268,71 @@ def test_dono_de_outra_academia_nao_mexe_nesta(client: TestClient, academia):
     )
 
     assert resposta.status_code in (400, 403, 404), resposta.text
+
+
+# ── O alcance do buraco: a matriz é da plataforma inteira ──
+
+
+def test_a_matriz_e_lida_so_por_papel_sem_filtro_de_academia(client: TestClient):
+    """Contexto do gate: uma linha escrita aqui vale em toda academia.
+
+    `SPECS.md` §4.3 define `permissions` sem `gym_id`, e `core/tenant.py` lê a
+    tabela filtrando apenas por `role`. Não é descuido — é o desenho. O que
+    estava errado era exigir dono de tenant para escrever nela.
+    """
+    from app.models.gym import PermissionModel
+
+    assert not hasattr(PermissionModel, "gym_id"), (
+        "se `permissions` ganhar `gym_id`, o gate de superusuário precisa ser revisto"
+    )
+
+
+def test_academia_recem_criada_nao_alcanca_a_matriz_das_outras(client: TestClient):
+    """Reprodução do ataque: registrar, criar academia, reescrever a matriz de todos."""
+    dono_legitimo, _ = _registrar(client, "EscVitima")
+    legitima = client.post(
+        "/api/v1/management/gyms",
+        headers=dono_legitimo,
+        params={"name": "Legitima", "slug": f"legit-{uuid.uuid4().hex[:8]}"},
+    )
+    assert legitima.status_code == 200, legitima.text
+    contexto_legitimo = {**dono_legitimo, "X-Gym-Id": _data(legitima)["id"]}
+
+    atacante, _ = _registrar(client, "EscAtacante")
+    propria = client.post(
+        "/api/v1/management/gyms",
+        headers=atacante,
+        params={"name": "DoAtacante", "slug": f"atk-{uuid.uuid4().hex[:8]}"},
+    )
+    assert propria.status_code == 200, propria.text
+    contexto_atacante = {**atacante, "X-Gym-Id": _data(propria)["id"]}
+
+    recurso = f"atk{uuid.uuid4().hex[:6]}"
+    tentativa = _criar_permissao(client, contexto_atacante, "manager", recurso, "delete")
+    assert tentativa.status_code == 403, tentativa.text
+
+    matriz_da_vitima = client.get("/api/v1/management/permissions", headers=contexto_legitimo)
+    assert matriz_da_vitima.status_code == 200, matriz_da_vitima.text
+    assert not any(p["resource"] == recurso for p in _data(matriz_da_vitima)), (
+        "linha escrita pelo atacante apareceu na matriz de outra academia"
+    )
+
+
+def test_lote_do_atacante_nao_esvazia_o_papel_das_outras(client: TestClient):
+    """A rota de lote apaga os papéis tocados antes de recriar."""
+    atacante, _ = _registrar(client, "EscLote")
+    propria = client.post(
+        "/api/v1/management/gyms",
+        headers=atacante,
+        params={"name": "LoteAtk", "slug": f"lote-{uuid.uuid4().hex[:8]}"},
+    )
+    assert propria.status_code == 200, propria.text
+
+    antes = client.get("/api/v1/management/permissions?role_filter=manager", headers=dict(atacante))
+    tentativa = client.put(
+        "/api/v1/management/permissions/matrix",
+        headers={**atacante, "X-Gym-Id": _data(propria)["id"]},
+        json={"manager": {}},
+    )
+    assert tentativa.status_code == 403, tentativa.text
+    assert antes.status_code in (200, 400, 403)

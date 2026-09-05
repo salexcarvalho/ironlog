@@ -54,6 +54,38 @@ def owner(client: TestClient) -> dict[str, str]:
     return {**headers, "X-Gym-Id": _data(gym)["id"]}
 
 
+@pytest.fixture(scope="module")
+def superusuario(client: TestClient) -> dict[str, str]:
+    """Escrever no catálogo de permissões é da plataforma, não do tenant.
+
+    `permissions` não tem `gym_id` (SPECS.md §4.3) e vale em toda academia. As
+    rotas exigiam apenas ser dono da academia ativa, e criar academia é aberto —
+    qualquer um reescrevia a matriz de todos. Agora pede superusuário.
+    """
+    from sqlmodel import Session, create_engine, select
+
+    from app.core.config import settings
+    from app.models.user import UserModel
+
+    headers, user_id = _register(client, "WriteSuper")
+    gym = client.post(
+        "/api/v1/management/gyms",
+        headers=headers,
+        params={"name": "Gym Super", "slug": f"super-{uuid.uuid4().hex[:8]}"},
+    )
+    assert gym.status_code == 200, gym.text
+
+    engine = create_engine(settings.database_url_sync)
+    with Session(engine) as db:
+        usuario = db.exec(select(UserModel).where(UserModel.id == user_id)).one()
+        usuario.is_superuser = True
+        db.add(usuario)
+        db.commit()
+    engine.dispose()
+
+    return {**headers, "X-Gym-Id": _data(gym)["id"]}
+
+
 # ── Grupos musculares e exercícios ──
 
 
@@ -228,23 +260,23 @@ def test_atualizacao_de_whitelabel(client: TestClient, owner):
 # ── Permissões ──
 
 
-def test_ciclo_de_permissao(client: TestClient, owner):
+def test_ciclo_de_permissao(client: TestClient, superusuario):
     created = client.post(
         "/api/v1/management/permissions",
-        headers=owner,
+        headers=superusuario,
         json={"role": "staff", "resource": "metrics", "action": "read"},
     )
     assert created.status_code in (200, 201), created.text
     permission_id = _data(created)["id"]
 
-    removed = client.delete(f"/api/v1/management/permissions/{permission_id}", headers=owner)
+    removed = client.delete(f"/api/v1/management/permissions/{permission_id}", headers=superusuario)
     assert removed.status_code in (200, 204), removed.text
 
 
-def test_atualizacao_da_matriz_de_permissoes(client: TestClient, owner):
+def test_atualizacao_da_matriz_de_permissoes(client: TestClient, superusuario):
     response = client.put(
         "/api/v1/management/permissions/matrix",
-        headers=owner,
+        headers=superusuario,
         json={"matrix": {"staff": {"overview": ["read"], "members": ["read"]}}},
     )
     assert response.status_code == 200, response.text

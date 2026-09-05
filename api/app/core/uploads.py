@@ -1,6 +1,6 @@
 """IronLog API — Validação comum de arquivo enviado.
 
-Havia cinco rotas de upload de imagem no projeto e cinco decisões diferentes
+Havia seis rotas de upload de imagem no projeto e cinco decisões diferentes
 sobre o mesmo problema:
 
 | Rota                              | tipo | fallback por extensão | tamanho |
@@ -10,12 +10,15 @@ sobre o mesmo problema:
 | `management` `/whitelabel/logo`   | sim  | **não**               | sim     |
 | `management` `/uploads/exercise-image` | sim | **não**            | sim     |
 | `social` `/workouts/{id}/share`   | **não** | —                  | **não** |
+| `management` `/workout-templates/{id}/illustration` | sim | **não** | sim |
 
-As duas sem fallback recusavam imagem legítima enviada com
+As três sem fallback recusavam imagem legítima enviada com
 `application/octet-stream`, que é o que navegador e cliente HTTP mandam com
 frequência. A do social aceitava qualquer arquivo, de qualquer tamanho.
 
-Concentrar a regra aqui é o que impede a sexta rota de inventar a sexta versão.
+A sexta rota só apareceu depois, ao ranquear handlers por linha que nenhum
+teste executa: 63% dela nunca rodava. Concentrar a regra aqui é o que impede a
+sétima de inventar a sexta versão.
 """
 
 from pathlib import Path

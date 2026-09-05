@@ -2227,20 +2227,18 @@ async def upload_template_illustration(
     if not template or (template.user_id and template.user_id not in gym_user_ids):
         raise not_found_error("Template")
 
-    max_size = 5 * 1024 * 1024  # 5 MB
-    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
-    if image.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Tipo de arquivo inválido.")
-
-    image_bytes = await image.read()
-    if len(image_bytes) > max_size:
-        raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
+    # Mesma regra do exercise-image: SVG entra porque o autor é a academia,
+    # sob `templates:write`.
+    image_bytes, tipo_da_imagem = await read_validated_image(
+        image,
+        allowed_types=IMAGE_TYPES | {"image/svg+xml"},
+    )
 
     suffix = Path(image.filename or "template").suffix or ".png"
     object_name = f"templates/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{suffix}"
 
     try:
-        image_url = _storage.upload_to(object_name, image_bytes, image.content_type or "image/png")
+        image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
     except S3Error as exc:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}") from exc
 

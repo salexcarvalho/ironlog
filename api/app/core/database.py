@@ -12,6 +12,7 @@ from sqlmodel import SQLModel
 import app.models  # noqa: F401  # registers all tables on SQLModel.metadata before create_all()
 from app.core.config import settings
 from app.core.datetime_utils import utc_now_naive
+from app.core.logger import logger
 
 # ── Async Engine ──
 
@@ -58,6 +59,7 @@ async def ensure_runtime_schema() -> None:
     """Ensure all runtime tables/columns exist for environments without migrations."""
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(_reconciliar_colunas_faltantes)
         await conn.run_sync(_ensure_exercise_columns)
         await conn.run_sync(_ensure_community_template_columns)
         await conn.run_sync(_migrate_consultation_statuses)
@@ -80,6 +82,63 @@ async def seed_core_reference_data() -> None:
 async def seed_global_community_templates() -> None:
     """Seed approved global community templates."""
     await _seed_training_templates()
+
+
+def _reconciliar_colunas_faltantes(connection) -> None:
+    """Adiciona as colunas que o modelo tem e a tabela existente não.
+
+    `create_all` cria tabela que falta e ignora tabela que já existe — inclusive
+    quando o modelo ganhou coluna nova. Quem sustentava isso eram funções
+    escritas à mão, uma por tabela (`_ensure_exercise_columns`,
+    `_ensure_community_template_columns`), então toda coluna nova dependia de
+    alguém lembrar de vir aqui.
+
+    Ninguém lembrou quando `muscle_groups.gym_id` entrou: em qualquer banco
+    criado antes dessa mudança, `GET /management/muscle-groups` respondia 500
+    com `no such column`. A suíte não pegava porque teste cria banco do zero, e
+    banco do zero nunca tem tabela velha. Foi o E2E contra a API real que
+    mostrou.
+
+    Escopo deliberadamente estreito: só adiciona coluna que dá para adicionar
+    sem inventar dado — nula, ou com default no servidor. Coluna obrigatória sem
+    default fica registrada em log e continua faltando, porque preencher as
+    linhas existentes é decisão de migration, não de boot.
+    """
+    inspector = inspect(connection)
+    tabelas_no_banco = set(inspector.get_table_names())
+
+    for tabela in SQLModel.metadata.sorted_tables:
+        if tabela.name not in tabelas_no_banco:
+            continue
+        colunas_no_banco = {c["name"] for c in inspector.get_columns(tabela.name)}
+
+        for coluna in tabela.columns:
+            if coluna.name in colunas_no_banco:
+                continue
+
+            if not coluna.nullable and coluna.server_default is None:
+                logger.error(
+                    "Coluna %s.%s falta no banco e é obrigatória sem default: "
+                    "só uma migration pode preencher as linhas existentes.",
+                    tabela.name,
+                    coluna.name,
+                )
+                continue
+
+            tipo = coluna.type.compile(connection.dialect)
+            ddl = f"ALTER TABLE {tabela.name} ADD COLUMN {coluna.name} {tipo}"
+            if coluna.server_default is not None:
+                ddl += f" DEFAULT {coluna.server_default.arg}"
+            if not coluna.nullable:
+                ddl += " NOT NULL"
+
+            connection.execute(text(ddl))
+            logger.warning(
+                "Coluna %s.%s criada no boot. O lugar dela é uma migration — "
+                "este caminho existe só para ambiente sem alembic.",
+                tabela.name,
+                coluna.name,
+            )
 
 
 def _ensure_exercise_columns(connection) -> None:

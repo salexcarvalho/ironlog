@@ -49,15 +49,15 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **66
-defeitos**, dos quais **36 quebravam produção**, mais quinze endpoints
+Auditoria executando os três projetos, não lendo documentação. Resultado: **71
+defeitos**, dos quais **38 quebravam produção**, mais quinze endpoints
 especificados construídos do zero.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 1201 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 1205 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -111,6 +111,8 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 32 | `GET /health/metrics` | Público, e o contador gravava `request.url.path` cru — slug de academia e ids reais em `top_paths`, junto com volume de tráfego e contagem de 401/403/5xx |
 | 33 | `GET /exercises/muscle-groups` | Terceira superfície a ler `muscle_groups` e a única ainda sem filtro: usuário sem vínculo nenhum via os grupos privados de todas as academias |
 | 34 | `alembic upgrade head` | Quebrava em banco vazio. A revisão base era a 001, que cria `gym_memberships` com FK para `users`, e nenhuma migration criava `users`: 19 das 37 tabelas só existiam porque o boot chama `create_all`. Provisionar banco novo dependia de subir a aplicação antes — e é o comando que a própria documentação manda rodar |
+| 38 | `CloudSyncService.push` (app) | Três leituras erradas da mesma resposta: conflito lido fora do envelope (sempre zero), corte do próximo `pull` carimbado com o relógio do aparelho em vez do `server_timestamp` (celular adiantado ⇒ o aparelho nunca recebe o que os outros enviaram) e operação recusada contada como enviada (o app diz "tudo certo" e o treino fica só no aparelho). Os testes não pegavam porque o mock respondia sem envelope — escritos contra o mock, não contra o contrato |
+| 37 | `POST /sync/push` | Operação `workout_session` com `data` vazio caía nos valores padrão (`name="Workout"`, `started_at=agora`) e devolvia `ok`: sessão de verdade no histórico de quem nunca treinou, contando em estatística e ranking |
 | 36 | `GET /management/muscle-groups` | 500 — `no such column: muscle_groups.gym_id` — em qualquer banco criado antes da 015. `create_all` ignora tabela que já existe, e o que cobria isso eram funções escritas à mão, uma por tabela; a coluna nova ficou de fora. A suíte não pegava e não pegaria: teste cria banco do zero, e banco do zero nunca tem tabela velha. Quem mostrou foi o E2E contra a API real |
 | 35 | `PermissionsModule` (dashboard) | Consequência da correção 30, do lado que ninguém olhou: o PUT da matriz passou a exigir superusuário, mas a tela gateava por `role === 'owner'` e `/management/permissions/me` devolve `*:*` para dono. Todo dono via "Salvar Matriz" habilitado e levava 403 ao clicar — o dashboard não tinha como saber, porque `is_superuser` não aparecia em resposta nenhuma |
 
@@ -124,6 +126,23 @@ só estourava ao montar a resposta — fora do `try`, longe do plano padrão que
 existia justamente para esse caso.
 
 ### Outros achados
+
+- **O app nunca empurra.** `CloudSyncService.push` e `.sync` não são chamados
+  por lugar nenhum: `main.dart` e a tela de login só fazem `initialize`, e
+  `cloud_restore_service` chama `pull`. O aparelho restaura da nuvem o que ele
+  próprio nunca enviou. O `sync_conflict_resolver.dart` já dizia isso em
+  comentário — "ainda não está ligado a nada". Ligar é decisão de produto
+  (quando sincronizar, o que enviar, o que fazer com recusa), então os defeitos
+  do serviço foram corrigidos e o gatilho fica registrado aqui.
+- **Entidade desconhecida derruba o lote inteiro de `/sync/push`** com 422,
+  porque `entity` é um `Literal`. Aparelho com versão nova do app contra
+  servidor antigo não sincroniza nada — nem as operações válidas do mesmo lote.
+  Em app móvel, onde as versões convivem por semanas, é parada total de
+  sincronização para quem atualizou. Há teste fixando o comportamento de hoje,
+  para que mudá-lo seja deliberado.
+- **Flutter não está instalado na máquina desta auditoria**, então `flutter
+  analyze` e `flutter test` não foram executados nas rodadas recentes. As
+  correções no app estão cobertas por teste, mas quem valida é o `ci-app.yml`.
 
 - **`/overview/v2/*` são quatro rotas de andaime**, e dizem isso: respondem
   **501** apontando `docs/platform-v2/01-overview-v2.md` e as duas dependências
@@ -395,7 +414,7 @@ o PDF exportado não tem fonte Unicode embarcada.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 1201 |
+| Testes da API | 163 (27 falhando) | 1205 |
 | Testes do app | 0 executáveis | 109 |
 | E2E do dashboard | 2 smoke | 10 (fluxo de §4.7), verdes contra API real |
 | Cobertura da API | não medível | 90% |
@@ -404,7 +423,7 @@ o PDF exportado não tem fonte Unicode embarcada.
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
 `rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI, mais
 `migration`, que veio depois: o histórico do alembic tem que construir o schema
-sozinho. O gate seleciona **972** dos 1201 testes.
+sozinho. O gate seleciona **976** dos 1205 testes.
 
 ---
 

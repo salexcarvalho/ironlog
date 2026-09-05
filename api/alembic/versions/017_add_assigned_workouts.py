@@ -41,8 +41,8 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["student_user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_assigned_workouts_professional", "assigned_workouts", ["professional_user_id"])
-    op.create_index("ix_assigned_workouts_student", "assigned_workouts", ["student_user_id"])
+    op.create_index("ix_assigned_workouts_professional_user_id", "assigned_workouts", ["professional_user_id"])
+    op.create_index("ix_assigned_workouts_student_user_id", "assigned_workouts", ["student_user_id"])
     op.create_index("ix_assigned_workouts_status", "assigned_workouts", ["status"])
 
     op.create_table(
@@ -60,16 +60,16 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(
-        "ix_assigned_workout_exercises_workout",
+        "ix_assigned_workout_exercises_assigned_workout_id",
         "assigned_workout_exercises",
         ["assigned_workout_id"],
     )
 
 
 def downgrade() -> None:
-    op.drop_index("ix_assigned_workout_exercises_workout", table_name="assigned_workout_exercises")
+    op.drop_index("ix_assigned_workout_exercises_assigned_workout_id", table_name="assigned_workout_exercises")
     op.drop_table("assigned_workout_exercises")
     op.drop_index("ix_assigned_workouts_status", table_name="assigned_workouts")
-    op.drop_index("ix_assigned_workouts_student", table_name="assigned_workouts")
-    op.drop_index("ix_assigned_workouts_professional", table_name="assigned_workouts")
+    op.drop_index("ix_assigned_workouts_student_user_id", table_name="assigned_workouts")
+    op.drop_index("ix_assigned_workouts_professional_user_id", table_name="assigned_workouts")
     op.drop_table("assigned_workouts")

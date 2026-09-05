@@ -5,6 +5,12 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlmodel import SQLModel
 
+# `target_metadata` abaixo é `SQLModel.metadata`, que só conhece as tabelas cujos
+# modelos foram importados. Sem este import o metadata fica vazio e
+# `alembic revision --autogenerate` gera migration em branco sem reclamar de
+# nada — que foi exatamente o que aconteceu: metade do schema nunca entrou em
+# migration nenhuma.
+import app.models  # noqa: F401  (registra as tabelas no metadata)
 from alembic import context
 
 # ── IronLog Imports ──

@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "001_sprint1_multi_tenant"
-down_revision = None
+down_revision: str | None = "000_baseline"
 branch_labels = None
 depends_on = None
 

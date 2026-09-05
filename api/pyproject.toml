@@ -94,6 +94,7 @@ markers = [
     "contract: envelope e codigos de erro da API (API_PLAN.md)",
     "sync: caminho offline-first (push/pull/resolve)",
     "smoke: subida da app e rotas de saude",
+    "migration: historico do alembic constroi o schema sozinho (bloqueador de deploy)",
 ]
 
 [tool.mypy]

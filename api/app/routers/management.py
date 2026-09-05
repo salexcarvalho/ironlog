@@ -1516,19 +1516,52 @@ class MuscleGroupUpdate(BaseModel):
     color_hex: str | None = None
 
 
+def _muscle_group_visivel(tenant_ctx: TenantContext):
+    """Grupo global (do catálogo) ou da própria academia."""
+    return or_(
+        MuscleGroupModel.gym_id.is_(None),
+        MuscleGroupModel.gym_id == tenant_ctx.gym_id,
+    )
+
+
+def _exercicio_visivel(tenant_ctx: TenantContext, gym_user_ids):
+    """Mesma regra que `list_exercises` usa para decidir o que a academia vê.
+
+    Extraída para que a contagem por grupo muscular não vire uma segunda cópia
+    da decisão — antes ela contava exercício de toda a plataforma, e uma
+    academia lia pela contagem quantos exercícios as outras tinham.
+    """
+    return or_(
+        ExerciseModel.is_default.is_(True),
+        ExerciseModel.gym_id == tenant_ctx.gym_id,
+        and_(
+            ExerciseModel.is_default.is_(False),
+            ExerciseModel.gym_id.is_(None),
+            ExerciseModel.user_id.in_(gym_user_ids),
+        ),
+    )
+
+
 @router.get("/management/muscle-groups", response_model=list[MuscleGroupResponse])
 async def list_muscle_groups(
     tenant_ctx: TenantContext = Depends(require_muscle_groups_read),
     session: AsyncSession = Depends(get_session),
 ):
-    """List all muscle groups (global + gym-custom)."""
-
-    result = await session.execute(select(MuscleGroupModel).order_by(MuscleGroupModel.name))
+    """List muscle groups visible to the gym: global catalog + its own."""
+    gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
+    result = await session.execute(
+        select(MuscleGroupModel).where(_muscle_group_visivel(tenant_ctx)).order_by(MuscleGroupModel.name)
+    )
     groups = result.scalars().all()
 
     items = []
     for g in groups:
-        count_result = await session.execute(select(func.count()).where(ExerciseModel.muscle_group_id == g.id))
+        count_result = await session.execute(
+            select(func.count()).where(
+                ExerciseModel.muscle_group_id == g.id,
+                _exercicio_visivel(tenant_ctx, gym_user_ids),
+            )
+        )
         items.append(
             MuscleGroupResponse(
                 id=g.id,
@@ -1552,6 +1585,7 @@ async def create_muscle_group(
         id=f"mg_custom_{uuid.uuid4().hex[:8]}",
         name=body.name,
         color_hex=body.color_hex,
+        gym_id=tenant_ctx.gym_id,
     )
     session.add(mg)
     await session.commit()
@@ -1567,8 +1601,18 @@ async def update_muscle_group(
     tenant_ctx: TenantContext = Depends(require_muscle_groups_write),
     session: AsyncSession = Depends(get_session),
 ):
-    """Update a muscle group."""
-    result = await session.execute(select(MuscleGroupModel).where(MuscleGroupModel.id == muscle_group_id))
+    """Update a muscle group owned by this gym.
+
+    Grupo global do catálogo é somente leitura pela API: renomeá-lo mudava o
+    nome para toda academia da plataforma. Grupo de outra academia responde
+    404, não 403 — a existência dele não é assunto de quem perguntou.
+    """
+    result = await session.execute(
+        select(MuscleGroupModel).where(
+            MuscleGroupModel.id == muscle_group_id,
+            MuscleGroupModel.gym_id == tenant_ctx.gym_id,
+        )
+    )
     mg = result.scalar_one_or_none()
     if not mg:
         raise not_found_error("Muscle group")
@@ -1581,7 +1625,13 @@ async def update_muscle_group(
     await session.commit()
     await session.refresh(mg)
 
-    count_result = await session.execute(select(func.count()).where(ExerciseModel.muscle_group_id == mg.id))
+    gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
+    count_result = await session.execute(
+        select(func.count()).where(
+            ExerciseModel.muscle_group_id == mg.id,
+            _exercicio_visivel(tenant_ctx, gym_user_ids),
+        )
+    )
     return MuscleGroupResponse(
         id=mg.id,
         name=mg.name,
@@ -1610,17 +1660,7 @@ async def list_exercises(
 ):
     """List exercises (global defaults + gym scoped custom/override) with pagination."""
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
-    query = select(ExerciseModel).where(
-        or_(
-            ExerciseModel.is_default.is_(True),
-            ExerciseModel.gym_id == tenant_ctx.gym_id,
-            and_(
-                ExerciseModel.is_default.is_(False),
-                ExerciseModel.gym_id.is_(None),
-                ExerciseModel.user_id.in_(gym_user_ids),
-            ),
-        )
-    )
+    query = select(ExerciseModel).where(_exercicio_visivel(tenant_ctx, gym_user_ids))
 
     if muscle_group_id:
         query = query.where(ExerciseModel.muscle_group_id == muscle_group_id)

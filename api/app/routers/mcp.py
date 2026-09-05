@@ -20,7 +20,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
+from app.core.dependencies import get_current_user
 from app.models.exercise import ExerciseModel, MuscleGroupModel
+from app.models.user import UserModel
 from app.models.workout import WorkoutSessionModel
 
 router = APIRouter()
@@ -127,7 +129,9 @@ async def _handle_list_muscle_groups(
     _args: dict,
     session: AsyncSession,
 ) -> dict:
-    rows = (await session.execute(select(MuscleGroupModel))).scalars().all()
+    # Só o catálogo global. Grupo com `gym_id` pertence a uma academia, e
+    # este endpoint não tem contexto de academia nenhum.
+    rows = (await session.execute(select(MuscleGroupModel).where(MuscleGroupModel.gym_id.is_(None)))).scalars().all()
     return {
         "content": [
             {
@@ -177,7 +181,14 @@ async def _handle_get_exercise(
     session: AsyncSession,
 ) -> dict:
     exercise_id: str = str(args.get("exercise_id", ""))
-    result = await session.execute(select(ExerciseModel).where(ExerciseModel.id == exercise_id))
+    # `is_default` estava só na busca, não aqui: com o id em mãos, dava para ler
+    # o exercício customizado de qualquer academia, nome e descrição.
+    result = await session.execute(
+        select(ExerciseModel).where(
+            ExerciseModel.id == exercise_id,
+            ExerciseModel.is_default.is_(True),
+        )
+    )
     ex = result.scalar_one_or_none()
     if ex is None:
         return {
@@ -206,8 +217,24 @@ async def _handle_get_exercise(
 async def _handle_get_workout_summary(
     args: dict,
     session: AsyncSession,
+    user: UserModel,
 ) -> dict:
-    user_id: str = str(args.get("user_id", ""))
+    """Resumo de treino do usuário autenticado.
+
+    A ferramenta declara `user_id` como argumento e a consulta usava esse valor
+    direto. Com o endpoint aberto, bastava um POST anônimo com o id de qualquer
+    pessoa para ler total de sessões, volume acumulado e duração média dela —
+    dado pessoal de saúde, que o módulo de privacidade do projeto trata como
+    tal. O argumento continua aceito por compatibilidade de protocolo, mas só
+    para o próprio usuário.
+    """
+    solicitado = str(args.get("user_id", "") or "").strip()
+    if solicitado and solicitado != user.id:
+        return {
+            "content": [{"type": "text", "text": "Not allowed to read another user's workout summary."}],
+            "isError": True,
+        }
+    user_id = user.id
 
     result = await session.execute(
         select(
@@ -242,6 +269,10 @@ _TOOL_HANDLERS: dict[str, Any] = {
     "ironlog_get_workout_summary": _handle_get_workout_summary,
 }
 
+#: Ferramentas que leem dado de pessoa, e portanto recebem o usuário
+#: autenticado. As demais só servem o catálogo global.
+_TOOLS_COM_USUARIO = {"ironlog_get_workout_summary"}
+
 
 # ── Request / Response models ──
 
@@ -259,9 +290,15 @@ class MCPRequest(BaseModel):
 @router.post("/mcp")
 async def mcp_endpoint(
     body: MCPRequest,
+    user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
-    """JSON-RPC 2.0 entry point for MCP tool calls."""
+    """JSON-RPC 2.0 entry point for MCP tool calls.
+
+    Exige autenticação. O endpoint era aberto, e uma das ferramentas recebia
+    `user_id` como argumento — qualquer um lia o histórico agregado de treino de
+    qualquer pessoa sem apresentar credencial.
+    """
     req_id = body.id
     method = body.method
     params = body.params or {}
@@ -287,7 +324,10 @@ async def mcp_endpoint(
         if handler is None:
             return _error(req_id, -32601, f"Unknown tool: {tool_name}")
 
-        tool_result = await handler(arguments, session)
+        if tool_name in _TOOLS_COM_USUARIO:
+            tool_result = await handler(arguments, session, user)
+        else:
+            tool_result = await handler(arguments, session)
         return _ok(req_id, tool_result)
 
     return _error(req_id, -32601, f"Method not found: {method}")

@@ -21,7 +21,7 @@ type Estado = {
   currentGymId: string | null
   isLoading?: boolean
   isError?: boolean
-  data?: { role: string; permissions: string[] } | null
+  data?: { role: string; permissions: string[]; is_superuser?: boolean } | null
 }
 
 /** Reprodução exata da regra de `usePermissions.canAccess`. */
@@ -100,5 +100,50 @@ describe('canAccess — fail-open deliberado', () => {
 
   it('sem dados ainda libera', () => {
     expect(canAccess({ currentGymId: 'gym_1', data: null }, 'members', 'write')).toBe(true)
+  })
+})
+
+/**
+ * A matriz RBAC é a exceção ao fail-open acima, e por um motivo concreto: ela é
+ * catálogo de plataforma, não recurso da academia. Quem a altera muda o
+ * comportamento de todas — e criar academia é aberto, então a API passou a
+ * exigir superusuário no `PUT /management/permissions/matrix`.
+ *
+ * O gate da tela olhava só `role === 'owner'`. Resultado: todo dono via o botão
+ * "Salvar Matriz" habilitado e levava 403 ao clicar. Aqui o fail-open seria
+ * pior que inútil — ofereceria uma ação que nunca funciona.
+ */
+function podeEditarMatriz(estado: Estado): boolean {
+  const isSuperuser = estado.data?.is_superuser === true
+  return isSuperuser && canAccess(estado, 'permissions', 'write')
+}
+
+describe('matriz de permissões — só superusuário edita', () => {
+  it('superusuário edita', () => {
+    expect(podeEditarMatriz(comTenant({ role: 'owner', permissions: ['*:*'], is_superuser: true }))).toBe(true)
+  })
+
+  it('dono da academia não edita, mesmo com *:*', () => {
+    expect(podeEditarMatriz(comTenant({ role: 'owner', permissions: ['*:*'] }))).toBe(false)
+  })
+
+  it('permissions:write dentro do tenant não alcança a matriz', () => {
+    expect(podeEditarMatriz(comTenant({ role: 'manager', permissions: ['permissions:write'] }))).toBe(false)
+  })
+
+  it('enquanto carrega fica travado, ao contrário do resto', () => {
+    // Sem o dado ainda, `canAccess` libera — mas clicar daria 403.
+    expect(podeEditarMatriz({ currentGymId: 'gym_1', isLoading: true })).toBe(false)
+  })
+
+  it('em erro fica travado', () => {
+    expect(podeEditarMatriz({ currentGymId: 'gym_1', isError: true })).toBe(false)
+  })
+
+  it('o campo tem que vir true de verdade, não só truthy', () => {
+    for (const valor of ['true', 1, {}] as unknown[]) {
+      const estado = comTenant({ role: 'owner', permissions: ['*:*'], is_superuser: valor as boolean })
+      expect(podeEditarMatriz(estado)).toBe(false)
+    }
   })
 })

@@ -3038,6 +3038,11 @@ class PermissionCreate(BaseModel):
 class PermissionMeResponse(BaseModel):
     role: str
     permissions: list[str]
+    # A matriz RBAC é catálogo de plataforma, não recurso da academia: quem edita
+    # muda o comportamento de todas. O papel de dono dá `*:*` dentro do tenant e
+    # mesmo assim não alcança a matriz. Sem este campo o dashboard mostrava
+    # "Salvar" para todo dono e o PUT respondia 403 sempre.
+    is_superuser: bool = False
 
 
 class PermissionMatrixResponse(BaseModel):
@@ -3071,14 +3076,17 @@ async def list_permissions(
 @router.get("/management/permissions/me", response_model=PermissionMeResponse)
 async def get_my_permissions(
     tenant_ctx: TenantContext = Depends(get_tenant_context),
+    user: UserModel = Depends(get_current_user),
 ):
     """Return effective role and permissions for current tenant context."""
+    superusuario = bool(getattr(user, "is_superuser", False))
     if tenant_ctx.role == "owner":
         # Owner has implicit full access on backend.
-        return PermissionMeResponse(role=tenant_ctx.role, permissions=["*:*"])
+        return PermissionMeResponse(role=tenant_ctx.role, permissions=["*:*"], is_superuser=superusuario)
     return PermissionMeResponse(
         role=tenant_ctx.role,
         permissions=sorted(set(tenant_ctx.permissions)),
+        is_superuser=superusuario,
     )
 
 

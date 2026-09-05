@@ -336,3 +336,48 @@ def test_lote_do_atacante_nao_esvazia_o_papel_das_outras(client: TestClient):
     )
     assert tentativa.status_code == 403, tentativa.text
     assert antes.status_code in (200, 400, 403)
+
+
+# ── A tela precisa saber o que a API decidiu ──
+
+
+def test_permissions_me_diz_que_o_dono_nao_e_superusuario(client: TestClient, academia):
+    """O dashboard não tinha como saber, e oferecia um botão que sempre dava 403.
+
+    `/management/permissions/me` devolve `*:*` para dono — verdade dentro do
+    tenant e mentira sobre a matriz, que é catálogo de plataforma. Sem um campo
+    dizendo isso, `PermissionsModule` habilitava "Salvar Matriz" para todo dono.
+    """
+    resposta = client.get("/api/v1/management/permissions/me", headers=academia["dono"])
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = _data(resposta)
+    assert corpo["permissions"] == ["*:*"]
+    assert corpo["is_superuser"] is False
+
+
+def test_permissions_me_marca_o_superusuario(client: TestClient):
+    headers, user_id = _registrar(client, "EscMe")
+    propria = client.post(
+        "/api/v1/management/gyms",
+        headers=headers,
+        params={"name": "MeSuper", "slug": f"mesuper-{uuid.uuid4().hex[:8]}"},
+    )
+    assert propria.status_code == 200, propria.text
+    _virar_superusuario(user_id)
+
+    contexto = {**headers, "X-Gym-Id": _data(propria)["id"]}
+    resposta = client.get("/api/v1/management/permissions/me", headers=contexto)
+
+    assert resposta.status_code == 200, resposta.text
+    assert _data(resposta)["is_superuser"] is True
+
+
+def test_permissions_me_marca_quem_nao_e_dono(client: TestClient, academia):
+    """Papel sem coringa também precisa do campo — a tela lê o mesmo objeto."""
+    resposta = client.get("/api/v1/management/permissions/me", headers=academia["gerente"])
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = _data(resposta)
+    assert corpo["is_superuser"] is False
+    assert "*:*" not in corpo["permissions"]

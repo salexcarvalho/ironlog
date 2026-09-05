@@ -22,7 +22,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function PermissionsModule() {
   const queryClient = useQueryClient()
-  const { role: myRole, canAccess } = usePermissions()
+  const { isSuperuser, canAccess } = usePermissions()
   const [selectedRole, setSelectedRole] = useState('owner')
   const [draft, setDraft] = useState<Record<string, Record<string, string[]>>>({})
 
@@ -50,7 +50,11 @@ export function PermissionsModule() {
     },
   })
 
-  const canWrite = canAccess('permissions', 'write') && myRole === 'owner'
+  // A matriz é catálogo de plataforma: alterá-la muda o comportamento de todas
+  // as academias, e criar academia é aberto — por isso a API passou a exigir
+  // superusuário no PUT. Enquanto isto olhava só `myRole === 'owner'`, todo dono
+  // via o botão "Salvar Matriz" e recebia 403 ao clicar.
+  const canWrite = isSuperuser && canAccess('permissions', 'write')
   const resources = data?.resources ?? []
   const actions = data?.actions ?? ['read', 'write', 'delete']
   const roleOptions = data?.roles ?? ['owner', 'manager', 'professional', 'staff']
@@ -118,7 +122,8 @@ export function PermissionsModule() {
 
       {!canWrite && (
         <AlertBanner variant="warning">
-          Apenas owner pode alterar a matriz. Você tem acesso de visualização.
+          A matriz de permissões vale para todas as academias da plataforma, então só um superusuário
+          pode alterá-la. Você tem acesso de visualização.
         </AlertBanner>
       )}
 

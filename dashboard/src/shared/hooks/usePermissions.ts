@@ -5,6 +5,10 @@ import { useTenantStore } from './useTenantStore'
 type PermissionResponse = {
   role: string
   permissions: string[]
+  // A matriz RBAC é catálogo de plataforma, não recurso da academia: quem edita
+  // muda o comportamento de todas. Dono tem `*:*` dentro do tenant e mesmo
+  // assim não alcança a matriz — só superusuário.
+  is_superuser?: boolean
 }
 
 export type PermissionRequirement = {
@@ -28,6 +32,7 @@ export function usePermissions() {
   const role = query.data?.role ?? null
   const permissions = query.data?.permissions ?? []
   const wildcard = permissions.includes('*:*')
+  const isSuperuser = query.data?.is_superuser === true
 
   const canAccess = (resource: string, action: string) => {
     if (!currentGymId) return true
@@ -40,6 +45,7 @@ export function usePermissions() {
     ...query,
     role,
     permissions,
+    isSuperuser,
     canAccess,
   }
 }

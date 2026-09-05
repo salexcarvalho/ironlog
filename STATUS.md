@@ -50,13 +50,14 @@ Trilha ativa:
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
 Auditoria executando os três projetos, não lendo documentação. Resultado: **60
-defeitos**, dos quais **33 quebravam produção**.
+defeitos**, dos quais **33 quebravam produção**, mais a §5.4 do
+`API_PLAN.md` implementada do zero.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 845 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 867 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -305,6 +306,37 @@ existia justamente para esse caso.
   B2B2C depende de onboarding de aluno.
 - **Papel de membro aceitava qualquer string.** Um typo em "manager" trancava a
   pessoa fora do dashboard em silêncio.
+
+### Spec × implementação: o diff medido
+
+Extraí todo endpoint citado em `API_PLAN.md` e `SPECS.md` e comparei com a
+OpenAPI da app rodando. **73 citados, 33 sem rota igual.** Desses 33, quatro
+existem sob outro prefixo — o marketplace absorveu `/professionals*` e o gerador
+de plano virou `/ai/workout-plan/generate` — e sete foram construídos nesta
+rodada.
+
+**§5.4 Workouts (Cloud Mirror) estava inteira por fazer.** Sete endpoints
+especificados com corpo de requisição, paginação por cursor e filtro de período;
+nenhum existia. O app é offline-first e grava por `/sync/push`, e `/sync/pull`
+devolve tudo de uma vez — isso serve o app e mais ninguém. Ler uma ficha
+específica, paginar o histórico ou editar um template pela web não tinha rota.
+Os modelos já existiam; era superfície faltando sobre dado que já estava lá.
+Construída: 7 rotas, 22 testes.
+
+**O que continua não construído — 22 endpoints, por bloco:**
+
+| Bloco | Spec | Endpoints | Por que ainda não |
+|---|---|---|---|
+| IA conversacional e análise | §9 | 6 | `/ai/chat`, `/analyze-form`, `/detect-plateau`, `/smart-log-exercise`, `/suggest-progression`, `/weekly-insights`. Só o gerador de plano existe. Cada um é produto, não encanamento |
+| Consultoria ↔ aluno | §8.3, §8.4 | 6 | `/professional/students*`, `/users/me/assigned-workouts*`, `POST /professionals/{id}/workouts`. Depende de definir o vínculo profissional-aluno, que hoje só existe via consulta |
+| Pagamentos | §8.5 | 3 | `/payments/checkout-session`, `/webhook`, `/invoices`. **Decisão sua**: precisa escolher o provedor. `POST /professionals/{id}/contract` depende do mesmo |
+| Exportação premium | §6.1 | 3 | `POST /premium/export` e o par status/download. Exportação assíncrona precisa de fila; o Celery já está no projeto |
+| Desafios | — | 3 | `/challenges*`. Feature inteira, sem modelo no banco |
+| Conquistas do usuário | — | 1 | `GET /gamification/achievements`. O lado de gestão existe (`/management/gamification/achievements`), então modelo e dado estão prontos — é o menor dos 22 |
+
+Fora de endpoint, as duas lacunas de produto já registradas seguem abertas: não
+há rota para **adicionar membro** a uma academia (só listar, editar e remover), e
+o PDF exportado não tem fonte Unicode embarcada.
 
 ### O que a auditoria construiu
 

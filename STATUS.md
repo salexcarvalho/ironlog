@@ -57,7 +57,7 @@ Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 1058 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 1201 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -133,6 +133,12 @@ existia justamente para esse caso.
 - **`/admin/*` responde 503 quando a chave de admin não está configurada**, para
   qualquer um, inclusive anônimo. Fail-closed correto; fica registrado porque a
   varredura de rotas encontra e passa por cima.
+- **CSRF verificado por varredura, não por amostra.** A descrição da OpenAPI
+  promete que método mutável autenticado por cookie exige header CSRF, e nada
+  conferia — a checagem vive dentro de `get_current_user`, então rota de escrita
+  que autentique por outro caminho ficaria de fora calada. Das 77 operações de
+  escrita, só `POST /premium/webhook/revenuecat` passa sem token, e por desenho:
+  é servidor-para-servidor, autenticado por HMAC.
 
 - **`playwright.config.ts` fixava a porta no comando e deixava só a URL
   configurável**, então trocar `PLAYWRIGHT_BASE_URL` subia o Vite em 3000 e
@@ -389,7 +395,7 @@ o PDF exportado não tem fonte Unicode embarcada.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 1058 |
+| Testes da API | 163 (27 falhando) | 1201 |
 | Testes do app | 0 executáveis | 109 |
 | E2E do dashboard | 2 smoke | 10 (fluxo de §4.7), verdes contra API real |
 | Cobertura da API | não medível | 90% |
@@ -398,7 +404,7 @@ o PDF exportado não tem fonte Unicode embarcada.
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
 `rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI, mais
 `migration`, que veio depois: o histórico do alembic tem que construir o schema
-sozinho. O gate seleciona **829** dos 1058 testes.
+sozinho. O gate seleciona **972** dos 1201 testes.
 
 ---
 

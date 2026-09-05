@@ -44,6 +44,18 @@ def _data(response):
     return body["data"] if isinstance(body, dict) and "data" in body else body
 
 
+def _registrar_sem_academia(client: TestClient, prefixo: str) -> tuple[dict[str, str], str]:
+    """Usuário autenticado sem vínculo com academia nenhuma."""
+    email = f"{prefixo.lower()}-{uuid.uuid4().hex[:8]}@example.com"
+    registro = client.post(
+        "/api/v1/auth/register",
+        json={"name": prefixo, "email": email, "password": "securePassword123!"},
+    )
+    assert registro.status_code in (200, 201), registro.text
+    dados = _data(registro)
+    return {"Authorization": f"Bearer {dados['tokens']['access_token']}"}, dados["user"]["id"]
+
+
 def _academia(client: TestClient, nome: str) -> dict[str, str]:
     email = f"{nome.lower()}-{uuid.uuid4().hex[:8]}@example.com"
     registro = client.post(
@@ -184,3 +196,51 @@ def test_contagem_de_exercicios_nao_conta_os_da_outra_academia(client: TestClien
 
     # A academia B nem enxerga o grupo — e portanto nunca a contagem dele.
     assert not any(g["id"] == grupo_a for g in _grupos(client, academia_b))
+
+
+# ── A mesma decisão nas outras superfícies ──
+#
+# `muscle_groups` ganhou `gym_id` e três rotas liam a tabela. Só a de gestão foi
+# corrigida junto; as outras duas continuaram devolvendo tudo:
+#
+# | Rota                                | superfície   | filtrava |
+# |-------------------------------------|--------------|----------|
+# | `GET /management/muscle-groups`     | dashboard    | sim      |
+# | `GET /exercises/muscle-groups`      | app          | **não**  |
+# | `ironlog_list_muscle_groups` (MCP)  | agente       | **não**  |
+#
+# A rota irmã no mesmo arquivo do app, `GET /exercises/`, filtra `is_default` —
+# a superfície é o catálogo global. Esta não filtrava nada.
+
+
+def test_catalogo_do_app_nao_devolve_grupo_de_academia(client: TestClient, academia_a):
+    """Reproduzido: usuário sem vínculo nenhum via o grupo privado da academia."""
+    nome = f"Privado do app {uuid.uuid4().hex[:6]}"
+    _criar_grupo(client, academia_a, nome)
+
+    estranho, _ = _registrar_sem_academia(client, "SemVinculo")
+    resposta = client.get("/api/v1/exercises/muscle-groups", headers=estranho)
+    assert resposta.status_code == 200, resposta.text
+    assert not any(g["name"] == nome for g in _data(resposta)), (
+        "grupo de academia apareceu no catálogo do app para quem não é membro"
+    )
+
+
+def test_catalogo_do_app_continua_servindo_o_global(client: TestClient):
+    """Contraprova: o catálogo de seed é o que essa rota existe para servir."""
+    estranho, _ = _registrar_sem_academia(client, "SemVinculo2")
+    resposta = client.get("/api/v1/exercises/muscle-groups", headers=estranho)
+    assert resposta.status_code == 200, resposta.text
+    assert _data(resposta), "o catálogo global sumiu junto"
+
+
+def test_a_rota_irma_do_app_ja_filtrava(client: TestClient, academia_a):
+    """`GET /exercises/` filtra `is_default` — era a decisão que faltava copiar."""
+    nome = f"Exercicio privado {uuid.uuid4().hex[:6]}"
+    criado = client.post("/api/v1/management/exercises", headers=academia_a, json={"name": nome})
+    assert criado.status_code in (200, 201), criado.text
+
+    estranho, _ = _registrar_sem_academia(client, "SemVinculo3")
+    resposta = client.get("/api/v1/exercises/", headers=estranho)
+    assert resposta.status_code == 200, resposta.text
+    assert not any(e["name"] == nome for e in _data(resposta))

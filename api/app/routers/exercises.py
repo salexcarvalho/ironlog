@@ -89,8 +89,16 @@ async def list_muscle_groups(
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """List all muscle groups."""
-    result = await session.execute(select(MuscleGroupModel))
+    """List the global muscle group catalog.
+
+    Este router é a superfície de catálogo do app: a rota irmã `GET /exercises/`
+    filtra `is_default`, servindo só o catálogo global. Esta não filtrava nada,
+    e desde que `muscle_groups` ganhou `gym_id` isso passou a devolver os grupos
+    de todas as academias para qualquer usuário autenticado — inclusive quem não
+    tem vínculo nenhum com elas. Grupo de academia sai por
+    `GET /management/muscle-groups`, que resolve o tenant.
+    """
+    result = await session.execute(select(MuscleGroupModel).where(MuscleGroupModel.gym_id.is_(None)))
     groups = result.scalars().all()
 
     return {

@@ -8,6 +8,12 @@ services:
     environment:
       - DEBUG=false
       - APP_ENV=production
+      # Sem isto a API subia com o SECRET_KEY default, que está no repositório
+      # — qualquer um forjaria JWT de qualquer papel. Mesmo estilo `:?` já
+      # usado em POSTGRES_PASSWORD: falha no compose, antes de subir.
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set (>= 32 chars)}
+      - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set (no localhost, no '*')}
+      - AUTH_COOKIE_SECURE=true
     deploy:
       replicas: 2
       resources:

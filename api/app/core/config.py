@@ -5,6 +5,17 @@ import json
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+#: Chaves que existem no repositório e portanto não são segredo de ninguém.
+_INSECURE_SECRET_KEYS = {
+    "",
+    "dev-secret-key-change-in-production",
+    "change-me",
+    "changeme",
+    "secret",
+}
+
+_INSECURE_STORAGE_KEYS = {"", "minioadmin", "minioadmin123"}
+
 
 class Settings(BaseSettings):
     """Application settings loaded from environment / .env file."""
@@ -254,12 +265,28 @@ class Settings(BaseSettings):
         """Enforce safer defaults on production-like environments."""
         env = self.app_env.strip().lower()
         if env in {"production", "prod"}:
+            # A chave assina e verifica todo JWT da API. O default está no
+            # repositório público: subir produção sem trocar significa que
+            # qualquer um forja token de qualquer papel em qualquer academia.
+            if self.secret_key in _INSECURE_SECRET_KEYS or len(self.secret_key) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be set to a strong value (>= 32 chars) in production; "
+                    "the development default signs JWTs with a key that is public"
+                )
+            if self.minio_secret_key in _INSECURE_STORAGE_KEYS:
+                raise ValueError("MINIO_SECRET_KEY must be changed in production")
+            if self.debug:
+                raise ValueError("DEBUG must be false in production")
             if self.auth_cookie_enabled and not self.auth_cookie_secure:
                 raise ValueError("AUTH_COOKIE_SECURE must be true in production when cookie auth is enabled")
             for origin in self.cors_origins:
                 normalized = str(origin).strip().lower()
                 if "localhost" in normalized or "127.0.0.1" in normalized:
                     raise ValueError("CORS_ORIGINS cannot include localhost/127.0.0.1 in production")
+                # `allow_credentials=True` em app/main.py: com `*` o navegador
+                # recusa a resposta, e quem não percebe abre o CORS na marra.
+                if normalized == "*":
+                    raise ValueError("CORS_ORIGINS cannot be '*' in production")
             if self.seed_dashboard_enabled:
                 if self.seed_dashboard_admin_password in {"", "ChangeMe123!"}:
                     raise ValueError("SEED_DASHBOARD_ADMIN_PASSWORD must be changed in production")

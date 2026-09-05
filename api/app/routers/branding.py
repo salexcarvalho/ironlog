@@ -118,8 +118,6 @@ class MessageResponse(BaseModel):
 
 # ── Helpers ────────────────────────────────────────────────────
 
-_HEX_COLOR_REGEX = r"^#[0-9A-Fa-f]{6}$"
-
 
 async def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> bytes:
     """Valida e lê um arquivo de marca.

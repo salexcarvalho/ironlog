@@ -6,17 +6,16 @@ Sprint 3: Social preferences, leaderboard, moderation
 """
 
 import json
-import re
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.branding_values import normalize_hex_color, normalize_http_url
 from app.core.consultation_status import (
     normalize_consultation_status,
     raw_consultation_statuses,
@@ -81,7 +80,6 @@ from app.models.workout import (
 )
 
 router = APIRouter()
-HEX_COLOR_REGEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 # ── Pydantic Schemas ──
@@ -2716,27 +2714,6 @@ async def list_gamification_levels(
 # =============================================================================
 
 
-def _normalize_hex_color(value: str | None, *, field_name: str) -> str | None:
-    if value is None:
-        return None
-    normalized = value.strip().upper()
-    if not HEX_COLOR_REGEX.fullmatch(normalized):
-        raise HTTPException(status_code=422, detail=f"Invalid {field_name}. Use #RRGGBB.")
-    return normalized
-
-
-def _normalize_http_url(value: str | None, *, field_name: str) -> str | None:
-    if value is None:
-        return None
-    normalized = value.strip()
-    if not normalized:
-        return None
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise HTTPException(status_code=422, detail=f"Invalid {field_name}. Use http/https URL.")
-    return normalized
-
-
 # ── DEPRECATED: White-label branding endpoints ──────────────
 # These endpoints are superseded by the new branding router
 # (app/routers/branding.py) which provides extended functionality:
@@ -2811,16 +2788,16 @@ async def update_whitelabel(
     result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
 
-    primary_color = _normalize_hex_color(
+    primary_color = normalize_hex_color(
         body.primary_color_hex,
         field_name="primary_color_hex",
     )
-    secondary_color = _normalize_hex_color(
+    secondary_color = normalize_hex_color(
         body.secondary_color_hex,
         field_name="secondary_color_hex",
     )
-    logo_url = _normalize_http_url(body.logo_url, field_name="logo_url")
-    support_url = _normalize_http_url(body.support_url, field_name="support_url")
+    logo_url = normalize_http_url(body.logo_url, field_name="logo_url")
+    support_url = normalize_http_url(body.support_url, field_name="support_url")
     app_name = body.app_name.strip() if body.app_name is not None else None
     onboarding_message = body.onboarding_message.strip() if body.onboarding_message is not None else None
 

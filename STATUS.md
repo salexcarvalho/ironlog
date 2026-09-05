@@ -57,7 +57,7 @@ Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 928 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 1058 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -124,6 +124,15 @@ só estourava ao montar a resposta — fora do `try`, longe do plano padrão que
 existia justamente para esse caso.
 
 ### Outros achados
+
+- **`/overview/v2/*` são quatro rotas de andaime**, e dizem isso: respondem
+  **501** apontando `docs/platform-v2/01-overview-v2.md` e as duas dependências
+  que faltam (tabelas de snapshot e a migration de `saved_filters`). Recusa
+  declarada, não defeito — mas é superfície publicada na OpenAPI que não
+  entrega nada, e o dashboard as expõe em tela.
+- **`/admin/*` responde 503 quando a chave de admin não está configurada**, para
+  qualquer um, inclusive anônimo. Fail-closed correto; fica registrado porque a
+  varredura de rotas encontra e passa por cima.
 
 - **`playwright.config.ts` fixava a porta no comando e deixava só a URL
   configurável**, então trocar `PLAYWRIGHT_BASE_URL` subia o Vite em 3000 e
@@ -380,16 +389,16 @@ o PDF exportado não tem fonte Unicode embarcada.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 928 |
+| Testes da API | 163 (27 falhando) | 1058 |
 | Testes do app | 0 executáveis | 109 |
-| E2E do dashboard | 2 smoke | 9 (fluxo de §4.7), verdes contra API real |
+| E2E do dashboard | 2 smoke | 10 (fluxo de §4.7), verdes contra API real |
 | Cobertura da API | não medível | 90% |
 | Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
 
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
 `rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI, mais
 `migration`, que veio depois: o histórico do alembic tem que construir o schema
-sozinho. O gate seleciona **699** dos 928 testes.
+sozinho. O gate seleciona **829** dos 1058 testes.
 
 ---
 

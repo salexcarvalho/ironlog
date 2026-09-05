@@ -223,6 +223,15 @@ async def _process_create_op(op, user_id: str, session: AsyncSession) -> SyncedI
     """Process a 'create' sync operation."""
     if op.entity == "workout_session":
         data = op.data
+
+        # Operação sem campo nenhum não é treino: é cliente com defeito. Antes,
+        # os `data.get(..., padrão)` abaixo materializavam uma sessão chamada
+        # "Workout", começando agora, com zero exercícios — e devolviam `ok`. O
+        # treino fantasma entrava no histórico do usuário e passava a contar em
+        # estatística e ranking, sem ninguém ter treinado.
+        if not any(data.get(campo) for campo in ("started_at", "name", "exercises", "duration_minutes")):
+            return SyncedItem(local_id=op.id, server_id=op.id, status="error")
+
         requested_id = data.get("id") or op.id
         server_id = requested_id
 

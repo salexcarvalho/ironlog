@@ -453,3 +453,142 @@ def test_exercicio_inexistente_nao_derruba_o_push_inteiro(client: TestClient):
     status = [i["status"] for i in _data(resposta)["synced"]]
     assert status[0] == "ok", "o modelo válido tem de passar"
     assert status[2] == "ok", "o nível não pode ser vítima do modelo ruim"
+
+
+# ── O contrato que o app lê ──
+
+
+def test_push_devolve_synced_com_status_e_carimbo(client: TestClient):
+    """O app precisa destes três campos, e nenhum teste os fixava.
+
+    `CloudSyncService` do app usa a resposta para três decisões: contar o que
+    foi realmente aceito (`synced[].status`), contar conflito (`conflicts`) e
+    marcar o corte do próximo `pull` (`server_timestamp`). Enquanto isso não
+    era verificado, o app lia `conflicts` do topo do envelope — sempre nulo —
+    e carimbava o corte com o relógio do próprio aparelho.
+
+    A resposta chega envelopada em `{success, data, meta}`; `_data` desembrulha
+    exatamente como o app passou a fazer.
+    """
+    headers = _registrar(client, "ContratoPush")
+    resposta = _push(
+        client,
+        headers,
+        [
+            {
+                "type": "update",
+                "entity": "user_level",
+                "id": f"lv_{uuid.uuid4().hex[:8]}",
+                "data": {"level": 2, "xp": 300},
+                "local_timestamp": "2026-08-24T10:00:00Z",
+            }
+        ],
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = _data(resposta)
+
+    assert isinstance(corpo["synced"], list) and corpo["synced"]
+    item = corpo["synced"][0]
+    assert set(item) >= {"local_id", "server_id", "status"}
+    assert item["status"] in ("ok", "conflict", "error")
+
+    assert isinstance(corpo["conflicts"], list)
+    assert corpo["server_timestamp"], "o app usa este carimbo como corte do próximo pull"
+
+
+def test_operacao_recusada_vem_marcada_e_nao_silenciosa(client: TestClient):
+    """O que falha no processamento volta como `error`, com o id de volta.
+
+    É o que permite ao app saber o que ficou para trás. Se viesse 200 sem
+    detalhe, o aparelho marcaria como enviado e o dado nunca subiria — que era
+    exatamente o defeito do lado do app.
+
+    O caso usado aqui já foi pior: `data` vazio devolvia `ok` e materializava
+    uma sessão chamada "Workout", começando na hora do servidor e sem exercício
+    nenhum. O treino fantasma entrava no histórico e contava em estatística e
+    ranking.
+    """
+    headers = _registrar(client, "ContratoRecusa")
+    identificador = f"ws_{uuid.uuid4().hex[:8]}"
+    resposta = _push(
+        client,
+        headers,
+        [
+            {
+                "type": "create",
+                "entity": "workout_session",
+                "id": identificador,
+                "data": {},  # sem os campos obrigatórios da sessão
+                "local_timestamp": "2026-08-24T10:00:00Z",
+            }
+        ],
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    item = _data(resposta)["synced"][0]
+    assert item["status"] == "error"
+    assert item["local_id"] == identificador
+
+
+def test_entidade_desconhecida_derruba_o_lote_inteiro(client: TestClient):
+    """Documenta um risco de compatibilidade, não um acerto.
+
+    `entity` é um `Literal`, então o Pydantic recusa a requisição inteira com
+    422 antes de qualquer operação ser processada. Um aparelho com versão nova
+    do app, enviando uma entidade que o servidor ainda não conhece, não
+    sincroniza **nada** — nem as operações válidas do mesmo lote. Em app móvel,
+    onde as versões convivem por semanas, isso é uma parada total de
+    sincronização para quem atualizou.
+
+    O teste fixa o comportamento de hoje para que a mudança seja deliberada:
+    tratar entidade desconhecida como `status: "error"` por item deixaria o
+    resto do lote passar.
+    """
+    headers = _registrar(client, "ContratoLote")
+    valida = {
+        "type": "update",
+        "entity": "user_level",
+        "id": f"lv_{uuid.uuid4().hex[:8]}",
+        "data": {"level": 5, "xp": 900},
+        "local_timestamp": "2026-08-24T10:00:00Z",
+    }
+    desconhecida = {
+        "type": "create",
+        "entity": "entidade_de_versao_futura",
+        "id": f"xx_{uuid.uuid4().hex[:8]}",
+        "data": {},
+        "local_timestamp": "2026-08-24T10:00:00Z",
+    }
+
+    resposta = _push(client, headers, [valida, desconhecida])
+
+    assert resposta.status_code == 422, resposta.text
+    perfil = client.get("/api/v1/users/me", headers=headers)
+    assert _data(perfil)["stats"]["level"] == 1, "a operação válida do lote também não passou"
+
+
+def test_sessao_vazia_nao_entra_no_historico(client: TestClient):
+    """O treino fantasma contava em estatística e ranking.
+
+    `data: {}` caía nos valores padrão (`name="Workout"`, `started_at=agora`) e
+    virava sessão de verdade no histórico de quem nunca treinou.
+    """
+    headers = _registrar(client, "Fantasma")
+    antes = _stats(client, headers)["total_workouts"]
+
+    _push(
+        client,
+        headers,
+        [
+            {
+                "type": "create",
+                "entity": "workout_session",
+                "id": f"ws_{uuid.uuid4().hex[:8]}",
+                "data": {},
+                "local_timestamp": "2026-08-24T10:00:00Z",
+            }
+        ],
+    )
+
+    assert _stats(client, headers)["total_workouts"] == antes

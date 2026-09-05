@@ -133,13 +133,28 @@ class CloudSyncService {
       );
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        _lastSyncAt = DateTime.now();
+        final corpo = _semEnvelope(jsonDecode(response.body));
+
+        // O servidor devolve `server_timestamp` justamente para ser o corte do
+        // próximo `pull`. Usar o relógio do aparelho fazia a sincronização
+        // depender de o celular estar com a hora certa: adiantado, o `pull`
+        // seguinte pedia mudanças "a partir do futuro" e o aparelho nunca
+        // recebia o que os outros enviaram.
+        _lastSyncAt = _horaDoServidor(corpo) ?? DateTime.now();
+
+        // `synced` traz um item por operação, com `status`. O que falhou vinha
+        // sendo contado como enviado: o app dizia "tudo certo" e o treino
+        // ficava só no aparelho. O item não diz a entidade, então o cruzamento
+        // é pelo `local_id`, que é o próprio id do que foi enviado.
+        final recusados = _idsRecusados(corpo);
+        final sessoesRecusadas = sessions.where((s) => recusados.contains(s.id)).length;
+        final modelosRecusados = templates.where((t) => recusados.contains(t.id)).length;
 
         return Right(SyncResult(
-          syncedSessions: sessions.length,
-          syncedTemplates: templates.length,
-          conflicts: data['conflicts']?.length ?? 0,
+          syncedSessions: sessions.length - sessoesRecusadas,
+          syncedTemplates: templates.length - modelosRecusados,
+          conflicts: _quantidade(corpo['conflicts']),
+          failed: recusados.length,
           lastSyncAt: _lastSyncAt!,
         ));
       } else {
@@ -173,16 +188,9 @@ class CloudSyncService {
       );
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        _lastSyncAt = DateTime.now();
-        if (data is Map<String, dynamic>) {
-          final wrapped = data['data'];
-          if (wrapped is Map<String, dynamic>) {
-            return Right(wrapped);
-          }
-          return Right(data);
-        }
-        return const Right({});
+        final corpo = _semEnvelope(jsonDecode(response.body));
+        _lastSyncAt = _horaDoServidor(corpo) ?? DateTime.now();
+        return Right(corpo);
       } else {
         return Left(DatabaseFailure('Pull failed: ${response.statusCode}'));
       }
@@ -281,6 +289,38 @@ class CloudSyncService {
     return jsonEncode(data);
   }
 
+  /// Toda resposta da API vem em `{success, data, meta}`. O `pull` já
+  /// desembrulhava; o `push` lia do topo e por isso nunca via conflito —
+  /// `data['conflicts']` era sempre nulo, e o `?? 0` transformava isso em
+  /// "nenhum conflito".
+  Map<String, dynamic> _semEnvelope(dynamic corpo) {
+    if (corpo is! Map<String, dynamic>) return const {};
+    final interno = corpo['data'];
+    if (interno is Map<String, dynamic>) return interno;
+    return corpo;
+  }
+
+  DateTime? _horaDoServidor(Map<String, dynamic> corpo) {
+    final bruto = corpo['server_timestamp'];
+    if (bruto is! String) return null;
+    return DateTime.tryParse(bruto);
+  }
+
+  int _quantidade(dynamic lista) => lista is List ? lista.length : 0;
+
+  /// `SyncedItem.status` é `Literal["ok", "conflict", "error"]` no servidor.
+  /// Só `ok` é aceite; `conflict` também não chegou ao banco.
+  Set<String> _idsRecusados(Map<String, dynamic> corpo) {
+    final itens = corpo['synced'];
+    if (itens is! List) return const {};
+    return itens
+        .whereType<Map<String, dynamic>>()
+        .where((item) => item['status'] != 'ok')
+        .map((item) => item['local_id'])
+        .whereType<String>()
+        .toSet();
+  }
+
   Map<String, dynamic> _sessionToMap(WorkoutSession session) {
     return {
       'id': session.id,
@@ -346,9 +386,14 @@ class SyncResult {
     required this.syncedTemplates,
     required this.conflicts,
     required this.lastSyncAt,
+    this.failed = 0,
   });
   final int syncedSessions;
   final int syncedTemplates;
   final int conflicts;
+
+  /// Operações que o servidor recusou. Ficavam invisíveis: o app contava o que
+  /// tinha enviado, não o que tinha sido aceito.
+  final int failed;
   final DateTime lastSyncAt;
 }

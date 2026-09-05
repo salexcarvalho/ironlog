@@ -45,6 +45,29 @@ void main() {
 
   final agora = DateTime.utc(2026, 8, 24, 10);
 
+  /// Resposta no formato real da API: `SyncPushResponse` dentro do envelope
+  /// `{success, data, meta}` que `ResponseEnvelopeMiddleware` aplica.
+  Map<String, dynamic> respostaDePush({
+    List<Map<String, dynamic>>? sincronizados,
+    List<Map<String, dynamic>> conflitos = const <Map<String, dynamic>>[],
+    String carimbo = '2026-08-24T10:00:00Z',
+  }) {
+    return {
+      'success': true,
+      'data': {
+        'success': true,
+        'synced': sincronizados ??
+            const <Map<String, dynamic>>[
+              {'local_id': 'ws_1', 'server_id': 'ws_1', 'status': 'ok'},
+              {'local_id': 'wt_1', 'server_id': 'wt_1', 'status': 'ok'},
+            ],
+        'conflicts': conflitos,
+        'server_timestamp': carimbo,
+      },
+      'meta': {'requestId': 'req_teste'},
+    };
+  }
+
   final sessao = WorkoutSession(
     id: 'ws_1',
     userId: 'u_1',
@@ -112,7 +135,7 @@ void main() {
       servico.setClientForTesting(
         MockClient((request) async {
           requisicoes.add(request);
-          return http.Response(jsonEncode({'conflicts': []}), 200);
+          return http.Response(jsonEncode(respostaDePush()), 200);
         }),
       );
 
@@ -148,13 +171,92 @@ void main() {
     });
 
     test('conflitos do servidor chegam na contagem', () async {
+      // Vinha lendo `conflicts` do topo da resposta, mas a API envelopa tudo em
+      // `{success, data, meta}` -- o `pull` deste mesmo arquivo já
+      // desembrulhava. Resultado: `data['conflicts']` era sempre nulo e o
+      // `?? 0` dizia "nenhum conflito", sempre. O teste antigo não pegava
+      // porque o mock respondia sem envelope: foi escrito contra o mock, não
+      // contra o contrato.
       await habilitarPremium();
       servico.setClientForTesting(
-        MockClient((_) async => http.Response(jsonEncode({'conflicts': [{'id': 'a'}, {'id': 'b'}]}), 200)),
+        MockClient((_) async => http.Response(
+              jsonEncode(respostaDePush(conflitos: <Map<String, dynamic>>[
+                {'id': 'a'},
+                {'id': 'b'}
+              ])),
+              200,
+            )),
       );
 
       final resultado = await empurrar();
       resultado.fold((f) => fail('$f'), (r) => expect(r.conflicts, 2));
+    });
+
+    test('operação recusada pelo servidor não conta como enviada', () async {
+      // O app contava o que tinha mandado, não o que tinha sido aceito: item
+      // com `status: "error"` era contado como sincronizado, o app dizia "tudo
+      // certo" e o treino ficava só no aparelho.
+      await habilitarPremium();
+      servico.setClientForTesting(
+        MockClient((_) async => http.Response(
+              jsonEncode(respostaDePush(sincronizados: <Map<String, dynamic>>[
+                {'local_id': 'ws_1', 'server_id': 'ws_1', 'status': 'error'},
+                {'local_id': 'wt_1', 'server_id': 'wt_1', 'status': 'ok'},
+              ])),
+              200,
+            )),
+      );
+
+      final resultado = await empurrar();
+
+      resultado.fold((f) => fail('$f'), (r) {
+        expect(r.syncedSessions, 0, reason: 'a sessão foi recusada');
+        expect(r.syncedTemplates, 1);
+        expect(r.failed, 1);
+      });
+    });
+
+    test('status conflict também não é aceite', () async {
+      await habilitarPremium();
+      servico.setClientForTesting(
+        MockClient((_) async => http.Response(
+              jsonEncode(respostaDePush(sincronizados: <Map<String, dynamic>>[
+                {'local_id': 'ws_1', 'server_id': 'ws_1', 'status': 'conflict'},
+              ])),
+              200,
+            )),
+      );
+
+      final resultado = await empurrar();
+      resultado.fold((f) => fail('$f'), (r) => expect(r.syncedSessions, 0));
+    });
+
+    test('o corte vem do relógio do servidor, não do aparelho', () async {
+      // `server_timestamp` existe na resposta justamente para isso. Com o
+      // relógio do celular adiantado, o `pull` seguinte pedia mudanças a partir
+      // do futuro e o aparelho nunca recebia o que os outros enviaram.
+      await habilitarPremium();
+      servico.setClientForTesting(
+        MockClient((_) async => http.Response(
+              jsonEncode(respostaDePush(carimbo: '2026-03-15T10:30:00Z')),
+              200,
+            )),
+      );
+
+      await empurrar();
+
+      expect(servico.lastSyncAt?.toUtc(), DateTime.utc(2026, 3, 15, 10, 30));
+    });
+
+    test('sem carimbo do servidor, cai no relógio local', () async {
+      await habilitarPremium();
+      servico.setClientForTesting(
+        MockClient((_) async => http.Response(jsonEncode({'success': true, 'data': {}}), 200)),
+      );
+
+      await empurrar();
+
+      expect(servico.lastSyncAt, isNotNull);
     });
 
     test('erro HTTP vira falha, não exceção', () async {
@@ -206,6 +308,23 @@ void main() {
   // ── Pull ──
 
   group('pull', () {
+    test('o corte do pull também vem do servidor', () async {
+      await habilitarPremium();
+      servico.setClientForTesting(
+        MockClient((_) async => http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {'server_timestamp': '2026-04-01T08:00:00Z'}
+              }),
+              200,
+            )),
+      );
+
+      await servico.pull();
+
+      expect(servico.lastSyncAt?.toUtc(), DateTime.utc(2026, 4, 1, 8));
+    });
+
     test('desembrulha o envelope data da API', () async {
       await habilitarPremium();
       servico.setClientForTesting(

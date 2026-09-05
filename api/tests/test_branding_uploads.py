@@ -279,3 +279,100 @@ def test_upload_exige_tenant(client: TestClient, academia):
     )
     assert response.status_code == 400, response.text
     assert _error(response)["code"] == "MISSING_TENANT"
+
+
+# ── Lote de ícones: validar antes de gravar ──
+
+
+def test_lote_com_arquivo_invalido_no_fim_nao_grava_nada(client: TestClient, academia):
+    """Era o defeito: o 400 chegava depois de o storage já ter sido escrito.
+
+    Os cinco arquivos eram validados e enviados um a um. Um inválido no meio da
+    leva respondia 400 com os anteriores já no storage — e os caminhos são fixos
+    (`brands/{gym}/app/icon-1024.png`), então o ícone que estava no ar era
+    substituído por uma requisição que devolveu erro. O banco nem commitava.
+    """
+    from app.routers import branding as branding_router
+
+    branding_router._storage.reset_mock()
+    resposta = client.post(
+        "/api/v1/management/branding/app-icons",
+        headers=academia["owner"],
+        files={
+            "icon_1024": ("icon.png", _png((1024, 1024)), "image/png"),
+            "adaptive_fg": ("nao-e-imagem.txt", b"apenas texto", "text/plain"),
+        },
+    )
+    assert resposta.status_code == 400, resposta.text
+    assert branding_router._storage.upload_and_resize.call_count == 0, (
+        "o ícone 1024 foi para o storage numa requisição que devolveu 400"
+    )
+    assert branding_router._storage.upload_to.call_count == 0
+
+
+def test_lote_com_arquivo_invalido_no_inicio_tambem_nao_grava(client: TestClient, academia):
+    from app.routers import branding as branding_router
+
+    branding_router._storage.reset_mock()
+    resposta = client.post(
+        "/api/v1/management/branding/app-icons",
+        headers=academia["owner"],
+        files={
+            "icon_1024": ("script.sh", b"#!/bin/sh\n", "application/octet-stream"),
+            "adaptive_fg": ("fg.png", _png((432, 432)), "image/png"),
+        },
+    )
+    assert resposta.status_code == 400, resposta.text
+    assert branding_router._storage.upload_to.call_count == 0
+
+
+def test_lote_com_arquivo_grande_no_fim_nao_grava_nada(client: TestClient, academia):
+    from app.routers import branding as branding_router
+
+    branding_router._storage.reset_mock()
+    resposta = client.post(
+        "/api/v1/management/branding/app-icons",
+        headers=academia["owner"],
+        files={
+            "icon_192": ("icon.png", _png((192, 192)), "image/png"),
+            "icon_512": ("gigante.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * (3 * 1024 * 1024), "image/png"),
+        },
+    )
+    assert resposta.status_code == 413, resposta.text
+    assert branding_router._storage.upload_to.call_count == 0
+
+
+def test_lote_valido_grava_todos_os_arquivos(client: TestClient, academia):
+    """Contraprova do teste acima: com tudo válido, tudo vai para o storage."""
+    from app.routers import branding as branding_router
+
+    branding_router._storage.reset_mock()
+    resposta = client.post(
+        "/api/v1/management/branding/app-icons",
+        headers=academia["owner"],
+        files={
+            "icon_192": ("i192.png", _png((192, 192)), "image/png"),
+            "icon_512": ("i512.png", _png((512, 512)), "image/png"),
+            "adaptive_bg": ("bg.png", _png((432, 432)), "image/png"),
+            "adaptive_fg": ("fg.png", _png((432, 432)), "image/png"),
+        },
+    )
+    assert resposta.status_code == 200, resposta.text
+    assert branding_router._storage.upload_to.call_count == 4
+    assert {item["asset_type"] for item in _data(resposta)["uploads"]} == {
+        "app_icon_192",
+        "app_icon_512",
+        "app_adaptive_bg",
+        "app_adaptive_fg",
+    }
+
+
+def test_lote_sem_nenhum_arquivo_recusa_sem_bumpar_a_versao(client: TestClient, academia):
+    """Requisição vazia bumpava `brand_version`, forçando todo app a rebaixar a marca."""
+    antes = _data(client.get("/api/v1/management/branding", headers=academia["owner"]))["brand_version"]
+
+    resposta = client.post("/api/v1/management/branding/app-icons", headers=academia["owner"])
+    assert resposta.status_code == 400, resposta.text
+
+    depois = _data(client.get("/api/v1/management/branding", headers=academia["owner"]))["brand_version"]
+    assert depois == antes

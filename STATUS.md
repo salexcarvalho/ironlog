@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **48
-defeitos**, dos quais **23 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **51
+defeitos**, dos quais **25 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 684 | 163, com 27 falhando | `ruff check .` limpo, cobertura 89% |
+| API | 742 | 163, com 27 falhando | `ruff check .` limpo, cobertura 89% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -99,6 +99,8 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 21 | `POST /social/workouts/{id}/share` | Feed público aceitava qualquer arquivo, de qualquer tamanho — inclusive SVG, que é executável no navegador |
 | 22 | `app/core/config.py` + `docker-compose.production.yml` | Produção subia assinando JWT com o `SECRET_KEY` default, que está versionado — token forjável de qualquer papel em qualquer academia |
 | 23 | `POST /management/workout-templates/{id}/illustration` | Sexta rota de upload: recusava PNG legítimo enviado como `application/octet-stream` e gravava o `content-type` cru do cliente no storage |
+| 24 | `POST /auth/social-login` | Login com Google aceitava `id_token` emitido para o app OAuth de outro — takeover de conta por e-mail em qualquer ambiente sem `DEBUG=false` |
+| 25 | `GET /consultations?status=` | Filtro comparava a coluna crua contra o status normalizado: linha gravada com apelido (`done`, `canceled`, `requested`) sumia do próprio filtro que a listagem exibia |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -157,6 +159,21 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **O login social não checava para quem o token foi emitido.** A comparação de
+  `aud` em `_verify_google_id_token` só roda quando há `GOOGLE_OAUTH_CLIENT_IDS`
+  configurado, e a ausência de configuração era tolerada sempre que
+  `settings.debug` fosse verdadeiro — que é o default. Um `id_token` emitido
+  para outro app OAuth tem assinatura, `iss` e `email_verified` legítimos: o
+  atacante registra o próprio app no Google, faz a vítima entrar nele e
+  apresenta o token aqui. O handler casa usuário por e-mail. O gate passou a ser
+  o ambiente, não a flag. A função tinha 29% das linhas nunca executadas porque
+  o único teste de login social faz `monkeypatch` nela inteira.
+- **Onze comparações de status de consulta, todas incompletas.** A coluna guarda
+  apelidos históricos (`done`, `canceled`, `requested`…) e a API normaliza *na
+  resposta*, mas comparava a coluna crua *na consulta*. Cada lugar tinha a
+  própria lista de apelidos escrita à mão. A listagem mostrava `completed` e o
+  filtro `status=completed` não achava a linha. Mesma família das rotas de
+  upload: uma decisão, N implementações.
 - **O guard de produção não olhava a chave que assina tudo.**
   `validate_production_safety` barrava senha default do seed, cookie inseguro e
   CORS com localhost — e deixava passar `SECRET_KEY`, cujo default

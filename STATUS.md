@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **51
-defeitos**, dos quais **25 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **53
+defeitos**, dos quais **27 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 742 | 163, com 27 falhando | `ruff check .` limpo, cobertura 89% |
+| API | 771 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -101,6 +101,8 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 23 | `POST /management/workout-templates/{id}/illustration` | Sexta rota de upload: recusava PNG legítimo enviado como `application/octet-stream` e gravava o `content-type` cru do cliente no storage |
 | 24 | `POST /auth/social-login` | Login com Google aceitava `id_token` emitido para o app OAuth de outro — takeover de conta por e-mail em qualquer ambiente sem `DEBUG=false` |
 | 25 | `GET /consultations?status=` | Filtro comparava a coluna crua contra o status normalizado: linha gravada com apelido (`done`, `canceled`, `requested`) sumia do próprio filtro que a listagem exibia |
+| 26 | `POST /premium/webhook/revenuecat` | Sem `REVENUECAT_WEBHOOK_SECRET` configurado, a rota não tinha autenticação nenhuma — um POST anônimo dava premium vitalício a qualquer conta |
+| 27 | `POST /management/branding/app-icons` | O lote gravava no storage antes de terminar de validar: um arquivo inválido devolvia 400 com os anteriores já tendo substituído os ícones no ar |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -159,6 +161,17 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **O webhook de pagamento não tinha autenticação por padrão.** A verificação
+  HMAC vivia dentro de `if settings.revenuecat_webhook_secret:`, cujo default é
+  `None`, e nada no projeto exigia a variável. Sem ela, um `curl` anônimo com
+  `{"event": {"type": "INITIAL_PURCHASE", "app_user_id": "…"}}` ligava premium
+  vitalício para a conta escolhida. Mesmo formato do buraco do login social:
+  controle de segurança opcional que vira no-op quando não configurado.
+- **Um lote que falha não pode ter gravado metade.** O upload de ícones valida e
+  envia arquivo por arquivo; um inválido no meio respondia 400 com os anteriores
+  já no storage. Como os caminhos são fixos, o ícone no ar era substituído por
+  uma requisição que devolveu erro, e o banco — que nunca commitava — ficava
+  apontando para o arquivo novo com a URL antiga.
 - **O login social não checava para quem o token foi emitido.** A comparação de
   `aud` em `_verify_google_id_token` só roda quando há `GOOGLE_OAUTH_CLIENT_IDS`
   configurado, e a ausência de configuração era tolerada sempre que

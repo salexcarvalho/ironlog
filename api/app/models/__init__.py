@@ -2,6 +2,7 @@
 
 from app.models.ai_usage import AIUsageModel
 from app.models.consultation import ConsultationMessageModel, ConsultationModel
+from app.models.data_export import DataExportModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
@@ -71,6 +72,7 @@ __all__ = [
     "GymXPRuleModel",
     "BaseModel",
     "AIUsageModel",
+    "DataExportModel",
     "UserStreakModel",
     "ProfessionalReviewModel",
 ]

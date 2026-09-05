@@ -49,15 +49,15 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **64
-defeitos**, dos quais **35 quebravam produção**, mais quinze endpoints
+Auditoria executando os três projetos, não lendo documentação. Resultado: **66
+defeitos**, dos quais **36 quebravam produção**, mais quinze endpoints
 especificados construídos do zero.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 924 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 928 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -111,6 +111,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 32 | `GET /health/metrics` | Público, e o contador gravava `request.url.path` cru — slug de academia e ids reais em `top_paths`, junto com volume de tráfego e contagem de 401/403/5xx |
 | 33 | `GET /exercises/muscle-groups` | Terceira superfície a ler `muscle_groups` e a única ainda sem filtro: usuário sem vínculo nenhum via os grupos privados de todas as academias |
 | 34 | `alembic upgrade head` | Quebrava em banco vazio. A revisão base era a 001, que cria `gym_memberships` com FK para `users`, e nenhuma migration criava `users`: 19 das 37 tabelas só existiam porque o boot chama `create_all`. Provisionar banco novo dependia de subir a aplicação antes — e é o comando que a própria documentação manda rodar |
+| 36 | `GET /management/muscle-groups` | 500 — `no such column: muscle_groups.gym_id` — em qualquer banco criado antes da 015. `create_all` ignora tabela que já existe, e o que cobria isso eram funções escritas à mão, uma por tabela; a coluna nova ficou de fora. A suíte não pegava e não pegaria: teste cria banco do zero, e banco do zero nunca tem tabela velha. Quem mostrou foi o E2E contra a API real |
 | 35 | `PermissionsModule` (dashboard) | Consequência da correção 30, do lado que ninguém olhou: o PUT da matriz passou a exigir superusuário, mas a tela gateava por `role === 'owner'` e `/management/permissions/me` devolve `*:*` para dono. Todo dono via "Salvar Matriz" habilitado e levava 403 ao clicar — o dashboard não tinha como saber, porque `is_superuser` não aparecia em resposta nenhuma |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
@@ -123,6 +124,15 @@ só estourava ao montar a resposta — fora do `try`, longe do plano padrão que
 existia justamente para esse caso.
 
 ### Outros achados
+
+- **`playwright.config.ts` fixava a porta no comando e deixava só a URL
+  configurável**, então trocar `PLAYWRIGHT_BASE_URL` subia o Vite em 3000 e
+  testava em outro lugar. Com `reuseExistingServer`, qualquer servidor já
+  escutando em 3000 era adotado como se fosse o dashboard — aconteceu aqui, e o
+  E2E rodou contra outro projeto até falhar com `ERR_INVALID_AUTH_CREDENTIALS`.
+- **`src/modules/settings/BrandingModule.tsx`** (411 linhas) não é importado por
+  ninguém: o dashboard usa `modules/branding/BrandingModule`. Tela paralela,
+  morta, pronta para alguém copiar dela sem saber.
 
 - **`alembic/env.py` nunca importava `app.models`.** `target_metadata` ficava
   vazio, então todo `alembic revision --autogenerate` deste repositório gerava
@@ -370,16 +380,16 @@ o PDF exportado não tem fonte Unicode embarcada.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 924 |
+| Testes da API | 163 (27 falhando) | 928 |
 | Testes do app | 0 executáveis | 109 |
-| E2E do dashboard | 2 smoke | 9 (fluxo de §4.7) |
+| E2E do dashboard | 2 smoke | 9 (fluxo de §4.7), verdes contra API real |
 | Cobertura da API | não medível | 90% |
 | Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
 
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
 `rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI, mais
 `migration`, que veio depois: o histórico do alembic tem que construir o schema
-sozinho. O gate seleciona **694** dos 924 testes.
+sozinho. O gate seleciona **699** dos 928 testes.
 
 ---
 

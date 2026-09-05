@@ -218,6 +218,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         sync,
         users,
         whitelabel,
+        workouts,
     )
 
     app.include_router(health.router, prefix=settings.api_prefix, tags=["Health"])
@@ -225,6 +226,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     app.include_router(users.router, prefix=f"{settings.api_prefix}/users", tags=["Users"])
     app.include_router(exercises.router, prefix=f"{settings.api_prefix}/exercises", tags=["Exercises"])
     app.include_router(sync.router, prefix=f"{settings.api_prefix}/sync", tags=["Sync"])
+    app.include_router(workouts.router, prefix=settings.api_prefix, tags=["Workouts"])
     app.include_router(admin.router, prefix=settings.api_prefix, tags=["Admin"])
     app.include_router(premium.router, prefix=settings.api_prefix, tags=["Premium & Analytics"])
     app.include_router(gamification.router, prefix=settings.api_prefix, tags=["Gamification"])

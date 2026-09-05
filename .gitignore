@@ -20,6 +20,7 @@ app/ios/Pods/
 app/ios/Podfile.lock
 app/android/.gradle/
 app/android/local.properties
+app/ios/Flutter/ephemeral/
 app/windows/flutter/ephemeral/
 app/linux/flutter/ephemeral/
 app/macos/Flutter/Flutter-Release.xcconfig
@@ -143,3 +144,7 @@ Thumbs.db
 
 # rtk (Rust Token Killer) - local, nao versionar
 .rtk/
+
+# graphify — grafo local, regenerável (graphify update .)
+graphify-out/
+*.graphify-bak

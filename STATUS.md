@@ -49,15 +49,15 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **60
-defeitos**, dos quais **33 quebravam produção**, mais a §5.4 do
-`API_PLAN.md` implementada do zero.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **63
+defeitos**, dos quais **34 quebravam produção**, mais quinze endpoints
+especificados construídos do zero.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 916 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 921 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -110,6 +110,7 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 31 | `POST /mcp` | Endpoint sem autenticação nenhuma, e `ironlog_get_workout_summary` aceitava `user_id` arbitrário: um POST anônimo lia o histórico agregado de treino de qualquer pessoa |
 | 32 | `GET /health/metrics` | Público, e o contador gravava `request.url.path` cru — slug de academia e ids reais em `top_paths`, junto com volume de tráfego e contagem de 401/403/5xx |
 | 33 | `GET /exercises/muscle-groups` | Terceira superfície a ler `muscle_groups` e a única ainda sem filtro: usuário sem vínculo nenhum via os grupos privados de todas as academias |
+| 34 | `alembic upgrade head` | Quebrava em banco vazio. A revisão base era a 001, que cria `gym_memberships` com FK para `users`, e nenhuma migration criava `users`: 19 das 37 tabelas só existiam porque o boot chama `create_all`. Provisionar banco novo dependia de subir a aplicação antes — e é o comando que a própria documentação manda rodar |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -121,6 +122,14 @@ só estourava ao montar a resposta — fora do `try`, longe do plano padrão que
 existia justamente para esse caso.
 
 ### Outros achados
+
+- **`alembic/env.py` nunca importava `app.models`.** `target_metadata` ficava
+  vazio, então todo `alembic revision --autogenerate` deste repositório gerava
+  migration **em branco** sem reclamar de nada. É a causa de fundo do defeito 34:
+  foi assim que metade do schema ficou fora do histórico sem ninguém notar.
+- **A 002 criou `social_preferencess`**, com dois esses. O modelo sempre foi
+  `social_preferences`, então a tabela errada nasceu vazia e nunca foi lida, e a
+  certa também só vinha do `create_all`.
 
 - **CI nunca poderia passar.** `ci-api` usava `postgresql://` (driver síncrono)
   numa engine async; `ci-dashboard` rodava E2E sem API no ar; `ci-app` não tinha
@@ -360,15 +369,16 @@ o PDF exportado não tem fonte Unicode embarcada.
 
 | | Antes | Depois |
 |---|---|---|
-| Testes da API | 163 (27 falhando) | 916 |
+| Testes da API | 163 (27 falhando) | 921 |
 | Testes do app | 0 executáveis | 109 |
 | E2E do dashboard | 2 smoke | 9 (fluxo de §4.7) |
 | Cobertura da API | não medível | 90% |
 | Camada de dados do app | inexistente | 9 arquivos, 90% de cobertura |
 
 Markers de teste registrados para os bloqueadores de SPECS §4.7 — `tenant`,
-`rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI. O gate
-seleciona **687** dos 916 testes.
+`rbac`, `lgpd`, `contract`, `sync`, `smoke` — com job dedicado no CI, mais
+`migration`, que veio depois: o histórico do alembic tem que construir o schema
+sozinho. O gate seleciona **691** dos 921 testes.
 
 ---
 

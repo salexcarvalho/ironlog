@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **53
-defeitos**, dos quais **27 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **55
+defeitos**, dos quais **29 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 771 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 811 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -103,6 +103,8 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 25 | `GET /consultations?status=` | Filtro comparava a coluna crua contra o status normalizado: linha gravada com apelido (`done`, `canceled`, `requested`) sumia do próprio filtro que a listagem exibia |
 | 26 | `POST /premium/webhook/revenuecat` | Sem `REVENUECAT_WEBHOOK_SECRET` configurado, a rota não tinha autenticação nenhuma — um POST anônimo dava premium vitalício a qualquer conta |
 | 27 | `POST /management/branding/app-icons` | O lote gravava no storage antes de terminar de validar: um arquivo inválido devolvia 400 com os anteriores já tendo substituído os ícones no ar |
+| 28 | `POST /whitelabel/config/me` | Gravava `support_url` com `javascript:` e `logo_url` com `data:text/html` — servidos depois por `GET /whitelabel/config/{slug}`, que é público |
+| 29 | `/management/muscle-groups` | `muscle_groups` não tinha `gym_id`: uma academia via, renomeava e recolorial os grupos de outra, e os do catálogo global, para a plataforma inteira |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -161,6 +163,18 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **Isolamento por academia não existia na tabela de grupos musculares.** A
+  listagem se descrevia como "global + gym-custom" na própria docstring, e não
+  havia coluna que distinguisse: todo grupo era global de fato. Uma academia
+  renomeava o grupo de outra, e renomeava "Peito" para a plataforma inteira. O
+  `exercise_count` contava a plataforma toda, então uma academia lia o volume
+  de exercícios das outras. `SPECS.md` §4.7 chama isso de bloqueador de release.
+- **A mesma tabela, três rotas de escrita, uma sem validar URL.**
+  `PATCH /management/whitelabel` rejeita esquema fora de http/https;
+  `POST /whitelabel/config/me` — que só exige usuário autenticado — fazia
+  `.strip()`. `javascript:` em `support_url` chegava ao endpoint público que o
+  app usa para carregar a marca pelo slug. O app Flutter valida na tela, mas
+  validação de cliente não é validação.
 - **O webhook de pagamento não tinha autenticação por padrão.** A verificação
   HMAC vivia dentro de `if settings.revenuecat_webhook_secret:`, cujo default é
   `None`, e nada no projeto exigia a variável. Sem ela, um `curl` anônimo com

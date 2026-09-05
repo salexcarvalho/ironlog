@@ -5,6 +5,17 @@ import json
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+#: Ambientes onde faltar um segredo de integração é aceitável, porque não há
+#: usuário real para ser lesado. Qualquer outro nome — staging, homolog,
+#: preview, qa — é tratado como ambiente com gente dentro.
+LOCAL_ENVS: frozenset[str] = frozenset({"development", "dev", "local", "test", "testing"})
+
+
+def is_local_env(app_env: str | None) -> bool:
+    """Diz se o ambiente é de desenvolvimento local."""
+    return (app_env or "").strip().lower() in LOCAL_ENVS
+
+
 #: Chaves que existem no repositório e portanto não são segredo de ninguém.
 _INSECURE_SECRET_KEYS = {
     "",

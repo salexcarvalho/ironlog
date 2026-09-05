@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, s
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
+from app.core.config import is_local_env, settings
 from app.core.database import get_session
 from app.core.dependencies import get_current_user, require_premium
 from app.models.exercise import ExerciseModel
@@ -85,7 +85,19 @@ async def revenuecat_webhook(
     - EXPIRATION
     """
     raw_body = await request.body()
-    if settings.revenuecat_webhook_secret:
+
+    # Sem segredo configurado, este endpoint não tinha autenticação nenhuma: um
+    # POST anônimo com `{"event": {"type": "INITIAL_PURCHASE", "app_user_id":
+    # "<id de qualquer um>", "expiration_at_ms": <futuro distante>}}` ligava
+    # premium vitalício para qualquer conta. O default de
+    # `revenuecat_webhook_secret` é `None`, e nada exigia a variável.
+    if not settings.revenuecat_webhook_secret:
+        if not is_local_env(settings.app_env):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="RevenueCat webhook is not configured on server",
+            )
+    else:
         if not x_revenuecat_signature:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -102,7 +114,19 @@ async def revenuecat_webhook(
                 detail="Invalid RevenueCat signature",
             )
 
-    payload = json.loads(raw_body.decode("utf-8") or "{}")
+    try:
+        payload = json.loads(raw_body.decode("utf-8") or "{}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        # Corpo inválido é erro de quem chamou, não 500 nosso.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid RevenueCat payload",
+        ) from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid RevenueCat payload",
+        )
     event = payload.get("event", {})
     event_type = str(event.get("type", "")).upper()
     user_id = event.get("app_user_id") or event.get("user_id")

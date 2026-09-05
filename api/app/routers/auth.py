@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
+from app.core.config import is_local_env, settings
 from app.core.csrf import (
     clear_csrf_cookie_headers,
     csrf_cookie_headers,
@@ -136,12 +136,6 @@ async def _send_reset_email(email: str, token: str):
         logger.info("Password reset requested for %s", email)
 
 
-#: Ambientes onde rodar sem `GOOGLE_OAUTH_CLIENT_IDS` é aceitável, porque não
-#: há usuário real para ter a conta tomada. Qualquer outro nome — staging,
-#: homolog, preview — é tratado como ambiente com gente dentro.
-_LOCAL_ENVS = {"development", "dev", "local", "test", "testing"}
-
-
 async def _verify_google_id_token(id_token: str) -> dict:
     """Verify Google id_token using tokeninfo endpoint."""
     if not id_token:
@@ -158,7 +152,7 @@ async def _verify_google_id_token(id_token: str) -> dict:
     # obrigatório. O gate era `settings.debug`, cujo default é `True`: bastava
     # um staging sem `DEBUG=false` para o login social virar takeover por
     # e-mail. Agora o gate é o ambiente, e só o de desenvolvimento.
-    if not settings.google_oauth_client_ids and settings.app_env.strip().lower() not in _LOCAL_ENVS:
+    if not settings.google_oauth_client_ids and not is_local_env(settings.app_env):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Google OAuth is not configured on server",

@@ -57,7 +57,7 @@ Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 867 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 887 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -312,8 +312,7 @@ existia justamente para esse caso.
 Extraí todo endpoint citado em `API_PLAN.md` e `SPECS.md` e comparei com a
 OpenAPI da app rodando. **73 citados, 33 sem rota igual.** Desses 33, quatro
 existem sob outro prefixo — o marketplace absorveu `/professionals*` e o gerador
-de plano virou `/ai/workout-plan/generate` — e sete foram construídos nesta
-rodada.
+de plano virou `/ai/workout-plan/generate` — e dez foram construídos nesta auditoria.
 
 **§5.4 Workouts (Cloud Mirror) estava inteira por fazer.** Sete endpoints
 especificados com corpo de requisição, paginação por cursor e filtro de período;
@@ -323,16 +322,24 @@ específica, paginar o histórico ou editar um template pela web não tinha rota
 Os modelos já existiam; era superfície faltando sobre dado que já estava lá.
 Construída: 7 rotas, 22 testes.
 
-**O que continua não construído — 22 endpoints, por bloco:**
+**§6.1 Exportação de dados também estava por fazer.** Três endpoints — pedir,
+consultar status, baixar. O fluxo especificado é assíncrono e é esse contrato
+que está implementado, mas a geração acontece na própria requisição: o Celery do
+projeto só tem a task de ping, e um worker que ninguém sobe deixaria todo pedido
+em `processing` eterno. Quando a fila entrar, só o meio muda. CSV pronto; PDF
+recusado com **501 explícito**, porque gerar PDF no servidor exige uma
+dependência que o projeto não tem — o PDF de hoje é gerado no app. Aceitar e
+abandonar deixaria o cliente em polling para sempre.
+
+**O que continua não construído — 19 endpoints, por bloco:**
 
 | Bloco | Spec | Endpoints | Por que ainda não |
 |---|---|---|---|
 | IA conversacional e análise | §9 | 6 | `/ai/chat`, `/analyze-form`, `/detect-plateau`, `/smart-log-exercise`, `/suggest-progression`, `/weekly-insights`. Só o gerador de plano existe. Cada um é produto, não encanamento |
 | Consultoria ↔ aluno | §8.3, §8.4 | 6 | `/professional/students*`, `/users/me/assigned-workouts*`, `POST /professionals/{id}/workouts`. Depende de definir o vínculo profissional-aluno, que hoje só existe via consulta |
 | Pagamentos | §8.5 | 3 | `/payments/checkout-session`, `/webhook`, `/invoices`. **Decisão sua**: precisa escolher o provedor. `POST /professionals/{id}/contract` depende do mesmo |
-| Exportação premium | §6.1 | 3 | `POST /premium/export` e o par status/download. Exportação assíncrona precisa de fila; o Celery já está no projeto |
 | Desafios | — | 3 | `/challenges*`. Feature inteira, sem modelo no banco |
-| Conquistas do usuário | — | 1 | `GET /gamification/achievements`. O lado de gestão existe (`/management/gamification/achievements`), então modelo e dado estão prontos — é o menor dos 22 |
+| Conquistas do usuário | — | 1 | `GET /gamification/achievements`. **Bloqueado por decisão de produto**: `gym_achievements` é só catálogo, não há tabela de desbloqueio nem campo de critério, e `sync/pull` devolve `achievements: []` fixo. Construir a leitura sem isso daria uma lista sempre travada |
 
 Fora de endpoint, as duas lacunas de produto já registradas seguem abertas: não
 há rota para **adicionar membro** a uma academia (só listar, editar e remover), e

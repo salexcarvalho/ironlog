@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **45
-defeitos**, dos quais **21 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **48
+defeitos**, dos quais **23 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 658 | 163, com 27 falhando | `ruff check .` limpo, cobertura 89% |
+| API | 684 | 163, com 27 falhando | `ruff check .` limpo, cobertura 89% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -97,6 +97,8 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 19 | `privacy_maintenance` | Job de retenção estourava na primeira requisição a anonimizar — `select` do SQLAlchemy com `exec` do SQLModel devolve `Row`, não model |
 | 20 | `POST /management/permissions` | Gerente concedia permissão a si mesmo: a rota irmã exigia dono, esta não. Escalada de privilégio |
 | 21 | `POST /social/workouts/{id}/share` | Feed público aceitava qualquer arquivo, de qualquer tamanho — inclusive SVG, que é executável no navegador |
+| 22 | `app/core/config.py` + `docker-compose.production.yml` | Produção subia assinando JWT com o `SECRET_KEY` default, que está versionado — token forjável de qualquer papel em qualquer academia |
+| 23 | `POST /management/workout-templates/{id}/illustration` | Sexta rota de upload: recusava PNG legítimo enviado como `application/octet-stream` e gravava o `content-type` cru do cliente no storage |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -155,10 +157,26 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
-- **Cinco rotas de upload, cinco regras diferentes.** `branding` e o avatar
-  tinham fallback por extensão; as duas de `management` não, e recusavam imagem
+- **O guard de produção não olhava a chave que assina tudo.**
+  `validate_production_safety` barrava senha default do seed, cookie inseguro e
+  CORS com localhost — e deixava passar `SECRET_KEY`, cujo default
+  (`dev-secret-key-change-in-production`) está no repositório e assina todo JWT
+  da API. O `docker-compose.production.yml`, caminho de deploy documentado no
+  topo do próprio arquivo, nunca passava a variável. 67% das linhas do guard
+  nunca eram executadas por teste nenhum.
+- **A sexta rota de upload existia desde antes.** A varredura anterior fechou
+  cinco e o próprio módulo escreveu "o que impede a sexta rota de inventar a
+  sexta versão" — a sexta já estava lá, com 63% das linhas nunca executadas.
+  Foi o ranking de handlers por linha não coberta que a achou, não o grep.
+- **A suíte só passava com `python -m pytest`.** Vinte e sete testes importam
+  `tests.conftest`, que só resolve com `api/` no `sys.path` — e é o
+  interpretador, não o pytest, que injeta o CWD. O CI roda o console script
+  `pytest`: lá os vinte e sete viravam `ModuleNotFoundError`. `pythonpath = ["."]`
+  tornou a suíte independente da forma de invocação.
+- **Seis rotas de upload, cinco regras diferentes.** `branding` e o avatar
+  tinham fallback por extensão; as três de `management` não, e recusavam imagem
   legítima enviada como `application/octet-stream`. A do feed social não
-  validava nada. A regra foi para `app/core/uploads.py` e as cinco passaram a
+  validava nada. A regra foi para `app/core/uploads.py` e as seis passaram a
   usá-la.
 - **O avatar recusava PNG legítimo.** A rota comparava `content_type` com a
   lista de permitidos e não tinha o fallback por extensão que

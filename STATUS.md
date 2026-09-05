@@ -49,14 +49,14 @@ Trilha ativa:
 
 ## 🔍 Auditoria técnica — 2026-08-23/24
 
-Auditoria executando os três projetos, não lendo documentação. Resultado: **56
-defeitos**, dos quais **30 quebravam produção**.
+Auditoria executando os três projetos, não lendo documentação. Resultado: **58
+defeitos**, dos quais **32 quebravam produção**.
 
 Estado atual das três superfícies, medido:
 
 | Superfície | Testes | Início da auditoria | Verificações |
 |---|---|---|---|
-| API | 816 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
+| API | 836 | 163, com 27 falhando | `ruff check .` limpo, cobertura 90% |
 | App | 395 | 109 | `flutter analyze` limpo, cobertura 73.8% |
 | Dashboard | 27 | 0 (sem runner) | `tsc`, `eslint` e `build` limpos |
 
@@ -106,6 +106,8 @@ app nunca compilou para ninguém que clonasse o repositório.
 | 28 | `POST /whitelabel/config/me` | Gravava `support_url` com `javascript:` e `logo_url` com `data:text/html` — servidos depois por `GET /whitelabel/config/{slug}`, que é público |
 | 29 | `/management/muscle-groups` | `muscle_groups` não tinha `gym_id`: uma academia via, renomeava e recolorial os grupos de outra, e os do catálogo global, para a plataforma inteira |
 | 30 | `/management/permissions` (3 rotas) | A matriz RBAC é catálogo de plataforma, e as rotas de escrita pediam só ser dono da academia ativa — criar academia é aberto, então qualquer usuário reescrevia o RBAC de todas as academias |
+| 31 | `POST /mcp` | Endpoint sem autenticação nenhuma, e `ironlog_get_workout_summary` aceitava `user_id` arbitrário: um POST anônimo lia o histórico agregado de treino de qualquer pessoa |
+| 32 | `GET /health/metrics` | Público, e o contador gravava `request.url.path` cru — slug de academia e ids reais em `top_paths`, junto com volume de tráfego e contagem de 401/403/5xx |
 
 Seis dos dezesseis são a mesma família: `await` esquecido em código assíncrono.
 Outros seis (11–16) são a mesma história: **o dado do usuário não fazia a volta**.
@@ -164,6 +166,15 @@ existia justamente para esse caso.
   no `ORDER BY rating_count DESC` da vitrine — e nenhum código os escrevia. A
   ordenação da listagem ordenava por uma coluna constante. Fechado com a tabela
   `professional_reviews` e os dois endpoints de `API_PLAN.md` §8.1.
+- **Duas rotas públicas serviam dado de gente.** A varredura desta vez não foi
+  por cobertura — foi listar toda rota sem dependência de autenticação. Saíram
+  treze; onze são legitimamente públicas. As outras duas: `POST /mcp`, cuja
+  ferramenta `ironlog_get_workout_summary` recebia `user_id` como argumento e
+  devolvia o histórico agregado de quem fosse apontado; e `GET /health/metrics`,
+  que gravava `request.url.path` cru e devolvia identificadores reais em
+  `top_paths`. As linhas dessas rotas *eram* executadas por teste — só que por
+  testes que chamavam anonimamente, o que é exatamente o defeito. Cobertura não
+  encontraria nenhuma das duas.
 - **A matriz RBAC é da plataforma, e o portão era do tenant.** `SPECS.md` §4.3
   define `permissions` sem `gym_id` de propósito — o mapa papel → capacidade é o
   mesmo em toda academia, e o tenant entra por `gym_memberships.role` (§4.4).

@@ -17,6 +17,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.consultation_status import (
+    normalize_consultation_status,
+    raw_consultation_statuses,
+)
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
@@ -1284,22 +1288,6 @@ class ConsultationStatsResponse(BaseModel):
     upcoming_slots: int
 
 
-CANONICAL_CONSULTATION_STATUSES = {"pending", "confirmed", "completed", "cancelled"}
-
-
-def _normalize_consultation_status(status_value: str | None) -> str:
-    status = (status_value or "").strip().lower()
-    if status in {"active", "accepted", "in_progress"}:
-        return "confirmed"
-    if status in {"requested", "new"}:
-        return "pending"
-    if status in {"done", "closed"}:
-        return "completed"
-    if status in {"canceled", "declined"}:
-        return "cancelled"
-    return status if status in CANONICAL_CONSULTATION_STATUSES else "pending"
-
-
 @router.get("/management/consultations/slots")
 async def list_slots(
     status_filter: str | None = Query(None),
@@ -1322,11 +1310,10 @@ async def list_slots(
     )
 
     if status_filter:
-        normalized_filter = _normalize_consultation_status(status_filter)
-        if normalized_filter == "confirmed":
-            query = query.where(ConsultationModel.status.in_(["confirmed", "active"]))
-        else:
-            query = query.where(ConsultationModel.status == normalized_filter)
+        # `confirmed` tinha um ramo próprio porque era o único cujos apelidos
+        # alguém havia escrito à mão. Com o mapa reverso, todo canônico tem.
+        normalized_filter = normalize_consultation_status(status_filter)
+        query = query.where(ConsultationModel.status.in_(raw_consultation_statuses(normalized_filter)))
 
     query = query.order_by(ConsultationModel.scheduled_at.desc().nullslast()).limit(50)
     result = await session.execute(query)
@@ -1344,7 +1331,7 @@ async def list_slots(
                 gym_id=tenant_ctx.gym_id,
                 starts_at=(s.scheduled_at or s.created_at).isoformat(),
                 duration_minutes=60,
-                status=_normalize_consultation_status(s.status),
+                status=normalize_consultation_status(s.status),
                 booked_by=s.client_user_id,
             )
         )
@@ -1383,7 +1370,7 @@ async def get_consultation_stats(
                     GymMembershipModel.is_active.is_(True),
                 )
             ),
-            ConsultationModel.status.in_(["confirmed", "active"]),
+            ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
         )
     )
     booked_slots = booked_result.scalar() or 0
@@ -1397,7 +1384,7 @@ async def get_consultation_stats(
                     GymMembershipModel.is_active.is_(True),
                 )
             ),
-            ConsultationModel.status == "cancelled",
+            ConsultationModel.status.in_(raw_consultation_statuses("cancelled")),
         )
     )
     cancelled_slots = cancelled_result.scalar() or 0
@@ -1411,7 +1398,7 @@ async def get_consultation_stats(
                     GymMembershipModel.is_active.is_(True),
                 )
             ),
-            ConsultationModel.status.in_(["confirmed", "active"]),
+            ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
             ConsultationModel.scheduled_at.is_not(None),
             ConsultationModel.scheduled_at < now,
         )
@@ -1431,7 +1418,7 @@ async def get_consultation_stats(
                             GymMembershipModel.is_active.is_(True),
                         )
                     ),
-                    ConsultationModel.status.in_(["confirmed", "active"]),
+                    ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
                     ConsultationModel.scheduled_at.is_not(None),
                     ConsultationModel.scheduled_at < now,
                 )
@@ -1453,7 +1440,7 @@ async def get_consultation_stats(
             ),
             ConsultationModel.scheduled_at.is_not(None),
             ConsultationModel.scheduled_at > now,
-            ConsultationModel.status.in_(["pending", "confirmed", "active"]),
+            ConsultationModel.status.in_(raw_consultation_statuses("pending", "confirmed")),
         )
     )
     upcoming_slots = upcoming_result.scalar() or 0
@@ -3457,7 +3444,7 @@ async def get_ops_insights(
     consultation_ids: list[str] = []
     professional_by_consultation: dict[str, str] = {}
     for consultation in consultations:
-        normalized_status = _normalize_consultation_status(consultation.status)
+        normalized_status = normalize_consultation_status(consultation.status)
         status_funnel[normalized_status] = status_funnel.get(normalized_status, 0) + 1
         consultation_ids.append(consultation.id)
         professional_by_consultation[consultation.id] = consultation.professional_user_id

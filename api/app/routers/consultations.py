@@ -8,6 +8,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.consultation_status import (
+    normalize_consultation_status,
+    raw_consultation_statuses,
+)
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
@@ -29,21 +33,6 @@ class CreateConsultationRequest(BaseModel):
 class SendConsultationMessageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
     kind: str = Field(default="text", max_length=24)
-
-
-def _normalize_consultation_status(status_value: str | None) -> str:
-    status = (status_value or "").strip().lower()
-    if status in {"active", "accepted", "in_progress"}:
-        return "confirmed"
-    if status in {"requested", "new"}:
-        return "pending"
-    if status in {"done", "closed"}:
-        return "completed"
-    if status in {"canceled", "declined"}:
-        return "cancelled"
-    if status in {"pending", "confirmed", "completed", "cancelled"}:
-        return status
-    return "pending"
 
 
 async def _load_consultation_for_user(
@@ -80,7 +69,7 @@ def _serialize_consultation(
         "client_user_id": consultation.client_user_id,
         "professional_user_id": consultation.professional_user_id,
         "professional_profile_id": consultation.professional_profile_id,
-        "status": _normalize_consultation_status(consultation.status),
+        "status": normalize_consultation_status(consultation.status),
         "plan": consultation.plan,
         "topic": consultation.topic,
         "scheduled_at": consultation.scheduled_at.isoformat() if consultation.scheduled_at else None,
@@ -125,11 +114,11 @@ async def list_consultations(
         (ConsultationModel.client_user_id == user.id) | (ConsultationModel.professional_user_id == user.id)
     )
     if status_filter:
-        normalized_filter = _normalize_consultation_status(status_filter)
-        if normalized_filter == "confirmed":
-            query = query.where(ConsultationModel.status.in_(["confirmed", "active"]))
-        else:
-            query = query.where(ConsultationModel.status == normalized_filter)
+        # A coluna guarda o valor cru. Comparar com o canônico deixava de fora
+        # toda linha gravada com apelido — `done` sumia do filtro `completed`,
+        # ainda que a listagem a mostrasse como `completed`.
+        normalized_filter = normalize_consultation_status(status_filter)
+        query = query.where(ConsultationModel.status.in_(raw_consultation_statuses(normalized_filter)))
 
     query = query.order_by(
         ConsultationModel.last_message_at.desc().nullslast(),
@@ -313,7 +302,7 @@ async def send_consultation_message(
     session: AsyncSession = Depends(get_session),
 ):
     consultation = await _load_consultation_for_user(consultation_id, user.id, session)
-    normalized_status = _normalize_consultation_status(consultation.status)
+    normalized_status = normalize_consultation_status(consultation.status)
     if normalized_status in {"completed", "cancelled"}:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -352,7 +341,7 @@ async def create_consultation_video_call(
     session: AsyncSession = Depends(get_session),
 ):
     consultation = await _load_consultation_for_user(consultation_id, user.id, session)
-    normalized_status = _normalize_consultation_status(consultation.status)
+    normalized_status = normalize_consultation_status(consultation.status)
     if normalized_status in {"completed", "cancelled"}:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -406,7 +395,7 @@ async def get_professional_dashboard(
             await session.execute(
                 select(func.count(ConsultationModel.id)).where(
                     ConsultationModel.professional_user_id == user.id,
-                    ConsultationModel.status.in_(["confirmed", "active"]),
+                    ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
                 )
             )
         ).scalar()
@@ -417,7 +406,7 @@ async def get_professional_dashboard(
             await session.execute(
                 select(func.count(func.distinct(ConsultationModel.client_user_id))).where(
                     ConsultationModel.professional_user_id == user.id,
-                    ConsultationModel.status.in_(["confirmed", "active"]),
+                    ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
                 )
             )
         ).scalar()

@@ -2,11 +2,13 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.core.database import engine
+from app.core.dependencies import require_superuser
 from app.core.observability import api_observability
+from app.models.user import UserModel
 
 router = APIRouter()
 
@@ -44,8 +46,13 @@ async def health_check():
 
 
 @router.get("/health/metrics", response_model=MetricsResponse)
-async def health_metrics():
-    """Operational metrics snapshot for alerts/dashboards."""
+async def health_metrics(_superusuario: UserModel = Depends(require_superuser)):
+    """Operational metrics snapshot for alerts/dashboards.
+
+    Exige superusuário. O endpoint era público e devolve volume de tráfego,
+    latência, contagem de 401/403/5xx e as rotas mais chamadas — reconhecimento
+    pronto para quem estivesse sondando a API.
+    """
     return MetricsResponse(
         timestamp=datetime.now(UTC).isoformat(),
         metrics=api_observability.snapshot(),

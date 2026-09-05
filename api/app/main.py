@@ -48,6 +48,23 @@ async def lifespan(app: FastAPI):
 # ── Application Factory ──
 
 
+def _rotulo_de_rota(request: Request) -> str:
+    """Caminho com os parâmetros no formato de template, não com os valores.
+
+    A métrica gravava `request.url.path` cru, e `/health/metrics` era público:
+    slug de academia, id de usuário, de consulta e de perfil profissional
+    apareciam em `top_paths` para quem pedisse. Além do vazamento, a métrica não
+    servia para nada — cada id virava um balde próprio, então `top_paths` era
+    uma lista de identificadores, não de rotas.
+
+    Requisição que não casou com rota nenhuma vira um rótulo fixo: varredura de
+    scanner não deve nem poluir o contador nem ecoar a URL de volta.
+    """
+    rota = request.scope.get("route")
+    caminho = getattr(rota, "path", None)
+    return caminho if caminho else "<sem rota>"
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application with Swagger UI."""
 
@@ -127,7 +144,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         )
         api_observability.record_request(
             method=request.method,
-            path=request.url.path,
+            path=_rotulo_de_rota(request),
             status_code=response.status_code,
             duration=process_time,
             csrf_failed=bool(getattr(request.state, "csrf_failed", False)),

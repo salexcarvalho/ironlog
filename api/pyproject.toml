@@ -83,6 +83,9 @@ ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Sem isto, "from tests.conftest import ..." so funciona via "python -m pytest"
+# (que injeta o CWD no sys.path). O CI roda "pytest" puro.
+pythonpath = ["."]
 asyncio_mode = "auto"
 markers = [
     "tenant: isolamento por gym_id (bloqueador de release, SPECS.md 4.7)",

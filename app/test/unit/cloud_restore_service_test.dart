@@ -495,4 +495,47 @@ void main() {
       expect((await sessoes()), hasLength(1));
     });
   });
+
+  group('conquistas', () {
+    /// Uma página com `quantos` treinos concluídos, todos com volume.
+    Map<String, dynamic> historico(int quantos) => {
+          'workout_sessions': [
+            for (var i = 0; i < quantos; i++)
+              {
+                ...sessaoRemota(id: 'ws_h$i'),
+                'total_volume_kg': 900.0,
+                'duration_minutes': 50,
+              },
+          ],
+          'workout_templates': [],
+          'has_more': false,
+        };
+
+    Future<Set<String>> conquistas() async =>
+        (await db.select(db.userAchievements).get()).map((r) => r.achievementId).toSet();
+
+    test('restaurar histórico reacende as conquistas que ele já satisfaz', () async {
+      await db.seedAchievements();
+      servidorResponde(historico(3));
+
+      await restore.restoreFromCloud(userId: usuario);
+
+      final desbloqueadas = await conquistas();
+      expect(
+        desbloqueadas,
+        contains('ach_first_step'),
+        reason: 'as conquistas não trafegam no sync; sem recalcular, quem troca de celular as perde',
+      );
+      expect(desbloqueadas, contains('ach_half_ton'), reason: '2700 kg restaurados passam de meia tonelada');
+    });
+
+    test('sem treino restaurado, nada é desbloqueado', () async {
+      await db.seedAchievements();
+      servidorResponde({'workout_sessions': [], 'workout_templates': []});
+
+      await restore.restoreFromCloud(userId: usuario);
+
+      expect(await conquistas(), isEmpty);
+    });
+  });
 }

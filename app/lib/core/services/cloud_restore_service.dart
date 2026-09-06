@@ -1,6 +1,9 @@
 import 'package:dartz/dartz.dart';
 import 'package:drift/drift.dart';
 
+import '../../features/gamification/data/repositories/gamification_repository_impl.dart';
+import '../../features/gamification/domain/repositories/gamification_repository.dart';
+import '../../features/workouts/domain/entities/workout_session.dart';
 import '../../shared/database/app_database.dart' as db;
 import '../errors/failures.dart';
 import 'cloud_sync_service.dart';
@@ -17,8 +20,15 @@ class CloudRestoreResult {
 
 class CloudRestoreService {
 
-  const CloudRestoreService(this._db);
+  // O banco entra por parâmetro comum, não por `this._db`: a lista de
+  // inicializadores precisa dele para montar o repositório padrão, e um campo
+  // de instância não pode ser lido lá.
+  CloudRestoreService(db.AppDatabase banco, {GamificationRepository? gamification})
+      : _db = banco,
+        _gamification = gamification ?? GamificationRepositoryImpl(banco);
+
   final db.AppDatabase _db;
+  final GamificationRepository _gamification;
 
   /// Quantos treinos por requisição. O servidor devolve o histórico inteiro
   /// quando não recebe `limit`; para quem treina há anos isso é uma resposta
@@ -90,6 +100,15 @@ class CloudRestoreService {
           await _upsertLevel(levelRaw, userId);
         }
       });
+
+      // Fora do que decide o resultado: o histórico já foi gravado, e uma
+      // falha ao recalcular conquistas não pode transformar um restore bem
+      // sucedido em erro na tela de quem acabou de entrar.
+      try {
+        await _reconstituirConquistas();
+      } catch (_) {
+        // Silêncio proposital: ver o comentário acima.
+      }
 
       return Right(
         CloudRestoreResult(
@@ -295,5 +314,46 @@ class CloudRestoreService {
     }
     if (value is num) return value != 0;
     return fallback;
+  }
+
+  /// Reacende as conquistas a partir do histórico que acabou de voltar.
+  ///
+  /// As conquistas não trafegam pelo sync, e não por esquecimento: a API só
+  /// aceita `entity: "achievement"` para conquistas cadastradas por uma
+  /// academia em `gym_achievements`, com `gym_id` obrigatório. O catálogo do
+  /// app é outro — fixo, com ids próprios (`ach_first_step`…) — então toda
+  /// conquista enviada volta com `status: "error"`. Testado: volta mesmo.
+  ///
+  /// Reconciliar os dois catálogos é decisão de produto e mexeria no
+  /// isolamento por academia. Enquanto isso não acontece, o que importa para
+  /// quem trocou de celular é resolvido aqui: as condições são derivadas de
+  /// treinos, sequência e volume, e todos os três voltam no restore. Recalcular
+  /// devolve as conquistas sem que elas precisem trafegar.
+  ///
+  /// O que não volta: a **data** original de desbloqueio, que passa a ser a do
+  /// restore, e as famílias que dependem de dado que o app não guarda.
+  Future<void> _reconstituirConquistas() async {
+    final linha = await (_db.select(_db.workoutSessions)
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.startedAt, mode: OrderingMode.desc),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+    if (linha == null) return;
+
+    await _gamification.checkAndUnlockAchievements(
+      WorkoutSession(
+        id: linha.id,
+        userId: linha.userId,
+        templateId: linha.templateId,
+        name: linha.name,
+        startedAt: linha.startedAt,
+        finishedAt: linha.finishedAt,
+        durationMinutes: linha.durationMinutes,
+        totalVolumeKg: linha.totalVolumeKg,
+        notes: linha.notes,
+        isSynced: linha.isSynced,
+      ),
+    );
   }
 }

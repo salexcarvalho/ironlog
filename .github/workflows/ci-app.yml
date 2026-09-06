@@ -78,6 +78,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # O runner ficava sem disco. A evidencia apareceu no post-step do cache:
+      # "zstd: error 70 : Write error : cannot write block : No space left on
+      # device". E o que explica os SIGTERMs no meio do `bundleRelease` — o
+      # build morria sem erro proprio, e passava ou nao conforme o quanto o SDK
+      # tinha baixado naquela execucao.
+      #
+      # A imagem do runner traz .NET, Haskell, CodeQL e imagens Docker que este
+      # build nao usa. O Android SDK e o Flutter ficam onde estao. `df` antes e
+      # depois para a proxima pessoa nao ter que adivinhar.
+      - name: Liberar disco do runner
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"/CodeQL || true
+          docker image prune --all --force || true
+          df -h /
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -91,16 +107,14 @@ jobs:
       - name: Setup Android environment
         uses: android-actions/setup-android@v2
 
-      # Boa parte dos 15 minutos era download de dependencia do Gradle a cada
-      # execucao. `app/android/gradle.properties` desliga daemon, paralelismo e
-      # cache do Gradle — sao contornos para o Kotlin travar no Windows do
-      # ambiente de desenvolvimento, e vao junto no repositorio, entao valem
-      # tambem aqui. O cache de artefato nao depende deles.
+      # So as dependencias resolvidas e o wrapper. `~/.gradle/caches` inteiro
+      # inclui `transforms-*` e o build cache, que sao grandes e foram parte do
+      # que encheu o disco na tentativa de salvar.
       - name: Cache do Gradle
         uses: actions/cache@v4
         with:
           path: |
-            ~/.gradle/caches
+            ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
           restore-keys: |

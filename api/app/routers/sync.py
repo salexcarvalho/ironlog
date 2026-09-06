@@ -21,6 +21,7 @@ from app.core.rate_limiter import sync_rate_limit
 from app.models.management import GymAchievementModel, UserAchievementModel
 from app.models.sync import (
     AchievementSync,
+    SyncConflict,
     SyncedItem,
     SyncPullResponse,
     SyncPushRequest,
@@ -325,7 +326,45 @@ async def _process_create_op(op, user_id: str, session: AsyncSession) -> SyncedI
     return SyncedItem(local_id=op.id, server_id=op.id, status="error")
 
 
-async def _process_update_op(op, user_id: str, session: AsyncSession) -> SyncedItem:
+def _sessao_como_dict(linha: WorkoutSessionModel) -> dict:
+    """O lado do servidor, no mesmo formato que o cliente mandou."""
+    return {
+        "id": linha.id,
+        "name": linha.name,
+        "template_id": linha.template_id,
+        "started_at": linha.started_at.isoformat(),
+        "finished_at": linha.finished_at.isoformat() if linha.finished_at else None,
+        "duration_minutes": linha.duration_minutes,
+        "total_volume_kg": linha.total_volume_kg,
+        "notes": linha.notes,
+    }
+
+
+def _servidor_esta_na_frente(op, atualizado_em: datetime) -> bool:
+    """O servidor tem uma versão mais nova do que a que o aparelho editou?
+
+    `local_timestamp` é obrigatório no contrato desde sempre e não era lido em
+    lugar nenhum. Sem essa comparação, "last-write-wins" virava "quem chega por
+    último vence": o aparelho que passou o dia offline sobrescrevia, ao voltar,
+    a edição que outro celular já tinha gravado.
+
+    Relógio ilegível não vira conflito. O horário vem do aparelho e pode chegar
+    em qualquer formato; recusar a edição por causa dele deixaria esse aparelho
+    sem conseguir sincronizar mais nada.
+    """
+    try:
+        momento_do_aparelho = parse_iso_to_naive_utc(op.local_timestamp)
+    except (ValueError, TypeError):
+        return False
+    return atualizado_em > momento_do_aparelho
+
+
+async def _process_update_op(
+    op,
+    user_id: str,
+    session: AsyncSession,
+    conflitos: list[SyncConflict] | None = None,
+) -> SyncedItem:
     """Process an 'update' sync operation."""
     if op.entity != "workout_session":
         gamificacao = await _process_gamification_op(op, user_id, session)
@@ -342,6 +381,24 @@ async def _process_update_op(op, user_id: str, session: AsyncSession) -> SyncedI
     session_model = result.scalar_one_or_none()
     if session_model is None:
         return SyncedItem(local_id=op.id, server_id=op.id, status="error")
+
+    if _servidor_esta_na_frente(op, session_model.updated_at):
+        # Nada é aplicado: o aparelho está editando uma versão que já foi
+        # substituída. O contrato tem `status: "conflict"` e a lista
+        # `conflicts` justamente para isto — os dois lados vão junto porque é
+        # deles que o cliente precisa para resolver em `/sync/resolve`.
+        if conflitos is not None:
+            conflitos.append(
+                SyncConflict(
+                    entity=op.entity,
+                    id=op.id,
+                    local_data=op.data,
+                    server_data=_sessao_como_dict(session_model),
+                    local_timestamp=op.local_timestamp,
+                    server_timestamp=session_model.updated_at.isoformat(),
+                )
+            )
+        return SyncedItem(local_id=op.id, server_id=session_model.id, status="conflict")
 
     data = op.data
     if "name" in data:
@@ -413,8 +470,8 @@ async def sync_push(
     Client sends all operations performed since last sync.
     Server processes each operation and persists to database.
     """
-    synced = []
-    conflicts = []
+    synced: list[SyncedItem] = []
+    conflicts: list[SyncConflict] = []
 
     for op in data.operations:
         # Savepoint por operação. O `except` abaixo sempre existiu e não
@@ -429,7 +486,7 @@ async def sync_push(
                 if op.type == "create":
                     result = await _process_create_op(op, user.id, session)
                 elif op.type == "update":
-                    result = await _process_update_op(op, user.id, session)
+                    result = await _process_update_op(op, user.id, session, conflicts)
                 elif op.type == "delete":
                     result = await _process_delete_op(op, user.id, session)
                 else:

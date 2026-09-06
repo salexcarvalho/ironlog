@@ -297,18 +297,25 @@ def test_list_user_gyms(client: TestClient):
 
 
 def test_create_gym_assigns_owner(client: TestClient):
-    """Creating a gym should assign the creator as owner."""
+    """Creating a gym should assign the creator as owner.
+
+    O slug era fixo. O CI roda dois `pytest` sobre o mesmo banco — primeiro os
+    bloqueadores, depois a suíte inteira — então na segunda passagem o slug já
+    existia e a criação respondia 409. Local nunca aparecia, porque o banco de
+    desenvolvimento é recriado a cada execução.
+    """
     headers, _ = _create_user(client, "CreateGym")
+    slug = f"test-gym-create-{uuid.uuid4().hex[:8]}"
 
     resp = client.post(
         "/api/v1/management/gyms",
         headers=headers,
-        params={"name": "Test Gym Create", "slug": "test-gym-create"},
+        params={"name": "Test Gym Create", "slug": slug},
     )
     assert resp.status_code == 200
     data = _response_data(resp)
     assert data["name"] == "Test Gym Create"
-    assert data["slug"] == "test-gym-create"
+    assert data["slug"] == slug
     assert data["status"] == "active"
 
 
@@ -316,12 +323,13 @@ def test_duplicate_gym_slug_rejected(client: TestClient):
     """Creating a gym with duplicate slug should return 409."""
     headers, _ = _create_user(client, "DupSlug1")
     headers2, _ = _create_user(client, "DupSlug2")
+    slug = f"unique-gym-slug-{uuid.uuid4().hex[:8]}"
 
     # First creation
     resp1 = client.post(
         "/api/v1/management/gyms",
         headers=headers,
-        params={"name": "Unique Gym", "slug": "unique-gym-slug"},
+        params={"name": "Unique Gym", "slug": slug},
     )
     assert resp1.status_code == 200
 
@@ -329,6 +337,6 @@ def test_duplicate_gym_slug_rejected(client: TestClient):
     resp2 = client.post(
         "/api/v1/management/gyms",
         headers=headers2,
-        params={"name": "Different Name", "slug": "unique-gym-slug"},
+        params={"name": "Different Name", "slug": slug},
     )
     assert resp2.status_code == 409

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
@@ -12,6 +13,16 @@ class SocialPreferenceModel(SQLModel, table=True):
 
     __tablename__ = "social_preferences"
 
+    # `class Config: unique_in_combination` não existe no SQLModel nem no
+    # Pydantic: era ignorado em silêncio, e a unicidade só existia porque a
+    # migration a criava. Banco nascido de `create_all` ficava sem a restrição e
+    # banco nascido de migration ficava com ela — a mesma aplicação com dois
+    # schemas. O nome não é o da migration 002 (`uq_social_prefs_user_gym`)
+    # porque em Postgres o nome de restrição é único no schema inteiro, e
+    # aquele já pertence à `social_preferencess` que a 002 criou com o nome
+    # errado.
+    __table_args__ = (UniqueConstraint("user_id", "gym_id", name="uq_social_preferences_user_gym"),)
+
     id: str = Field(primary_key=True)
     user_id: str = Field(..., foreign_key="users.id", index=True)
     gym_id: str = Field(..., foreign_key="gyms.id", index=True)
@@ -20,14 +31,13 @@ class SocialPreferenceModel(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now_naive)
     updated_at: datetime = Field(default_factory=utc_now_naive)
 
-    class Config:
-        unique_in_combination = ["user_id", "gym_id"]
-
 
 class LeaderboardSnapshotModel(SQLModel, table=True):
     """Snapshot of leaderboard scores per gym per period."""
 
     __tablename__ = "leaderboard_snapshots"
+
+    __table_args__ = (UniqueConstraint("gym_id", "period", "user_id", "snapshot_date", name="uq_lb_snapshot"),)
 
     id: str = Field(primary_key=True)
     gym_id: str = Field(..., foreign_key="gyms.id", index=True)
@@ -40,9 +50,6 @@ class LeaderboardSnapshotModel(SQLModel, table=True):
     session_count: int = Field(default=0)
     snapshot_date: datetime = Field(default_factory=utc_now_naive)
     created_at: datetime = Field(default_factory=utc_now_naive)
-
-    class Config:
-        unique_in_combination = ["gym_id", "period", "user_id", "snapshot_date"]
 
 
 class ContentReportModel(SQLModel, table=True):

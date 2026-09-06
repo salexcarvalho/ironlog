@@ -21,6 +21,9 @@ app/ios/Podfile.lock
 app/android/.gradle/
 app/android/local.properties
 app/ios/Flutter/ephemeral/
+# Gerados pelo `flutter build`: carregam o caminho absoluto de quem gerou.
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
 app/windows/flutter/ephemeral/
 app/linux/flutter/ephemeral/
 app/macos/Flutter/Flutter-Release.xcconfig

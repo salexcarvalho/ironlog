@@ -261,10 +261,16 @@ def test_atualizacao_de_whitelabel(client: TestClient, owner):
 
 
 def test_ciclo_de_permissao(client: TestClient, superusuario):
+    # O recurso era `metrics`, que o seed já cria para `staff`. Passava porque
+    # o modelo não declarava a unicidade e o banco de desenvolvimento nasce de
+    # `create_all`; contra um banco construído por migration, a restrição
+    # existe e a inserção viola. Um nome próprio por execução testa o ciclo sem
+    # depender de qual permissão está semeada.
+    recurso = f"rec_{uuid.uuid4().hex[:8]}"
     created = client.post(
         "/api/v1/management/permissions",
         headers=superusuario,
-        json={"role": "staff", "resource": "metrics", "action": "read"},
+        json={"role": "staff", "resource": recurso, "action": "read"},
     )
     assert created.status_code in (200, 201), created.text
     permission_id = _data(created)["id"]

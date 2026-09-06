@@ -112,11 +112,31 @@ jobs:
         run: |
           cd app && flutter pub get
 
+      # O projeto iOS nao esta no repositorio: de app/ios/ so existem arquivos
+      # gerados (Generated.xcconfig, GeneratedPluginRegistrant, Info.plist).
+      # Runner.xcodeproj, Podfile e AppDelegate nunca foram versionados, entao
+      # `flutter build ios` morre com "Expected ios/Runner.xcodeproj but this
+      # file is missing" -- em qualquer commit, nao por causa de mudanca
+      # nenhuma. O passo se declara pulado em vez de deixar o CI vermelho para
+      # sempre, e volta sozinho quando alguem rodar
+      # `flutter create --platforms=ios .` dentro de app/.
+      - name: Verificar projeto iOS
+        id: projeto_ios
+        run: |
+          if [ -d app/ios/Runner.xcodeproj ]; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::app/ios/Runner.xcodeproj nao existe no repositorio; build iOS pulado."
+          fi
+
       - name: Build iOS app
+        if: steps.projeto_ios.outputs.existe == 'true'
         run: |
           cd app && flutter build ios --release --no-codesign
 
       - name: Upload IPA artifact
+        if: steps.projeto_ios.outputs.existe == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: app-ios.ipa

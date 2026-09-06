@@ -16,7 +16,9 @@ from app.core.database import get_session
 from app.core.datetime_utils import parse_iso_to_naive_utc, utc_now_iso, utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.rate_limiter import sync_rate_limit
+from app.models.management import GymAchievementModel, UserAchievementModel
 from app.models.sync import (
+    AchievementSync,
     SyncedItem,
     SyncPullResponse,
     SyncPushRequest,
@@ -205,12 +207,57 @@ async def _upsert_workout_template(data: dict, op_id: str, user_id: str, session
     return template.id
 
 
+async def _registrar_conquista(data: dict, user_id: str, session: AsyncSession) -> bool:
+    """Grava o desbloqueio. Devolve False se a conquista não existe.
+
+    `entity: "achievement"` já era aceita pelo `Literal`, mas caía no `else` e
+    voltava como `status: "error"`: conquista desbloqueada no aparelho nunca
+    chegava ao servidor. Faltava a tabela, criada na migration 021.
+
+    O `gym_id` vem da própria conquista, não do cliente — quem desbloqueou não
+    escolhe em qual academia isso conta.
+    """
+    achievement_id = (data.get("achievement_id") or "").strip()
+    if not achievement_id:
+        return False
+
+    resultado = await session.execute(select(GymAchievementModel).where(GymAchievementModel.id == achievement_id))
+    conquista = resultado.scalar_one_or_none()
+    if conquista is None:
+        return False
+
+    ja_tem = await session.execute(
+        select(UserAchievementModel).where(
+            UserAchievementModel.user_id == user_id,
+            UserAchievementModel.achievement_id == achievement_id,
+        )
+    )
+    if ja_tem.scalar_one_or_none() is not None:
+        # Desbloquear de novo não é erro: o app reenvia o lote quando a rede cai.
+        return True
+
+    quando = data.get("unlocked_at")
+    session.add(
+        UserAchievementModel(
+            id=f"uach_{uuid.uuid4().hex[:12]}",
+            user_id=user_id,
+            achievement_id=achievement_id,
+            gym_id=conquista.gym_id,
+            unlocked_at=parse_iso_to_naive_utc(quando) if quando else utc_now_naive(),
+        )
+    )
+    return True
+
+
 async def _process_gamification_op(op, user_id: str, session: AsyncSession) -> SyncedItem | None:
-    """Trata `user_level` e `streak`; devolve None se a operação não for uma delas."""
+    """Trata `user_level`, `streak` e `achievement`; None se não for uma delas."""
     if op.entity == "user_level":
         await _upsert_user_level(op.data or {}, user_id, session)
     elif op.entity == "streak":
         await _upsert_user_streak(op.data or {}, user_id, session)
+    elif op.entity == "achievement":
+        if not await _registrar_conquista(op.data or {}, user_id, session):
+            return SyncedItem(local_id=op.id, server_id=op.id, status="error")
     elif op.entity == "workout_template":
         server_id = await _upsert_workout_template(op.data or {}, op.id, user_id, session)
         return SyncedItem(local_id=op.id, server_id=server_id, status="ok")
@@ -493,6 +540,21 @@ async def sync_pull(
         await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user.id))
     ).scalar_one_or_none()
 
+    # `achievements` era uma lista vazia escrita à mão na resposta. O campo
+    # existia no schema desde sempre, o app o lia, e ele nunca trazia nada.
+    desbloqueadas = await session.execute(
+        select(UserAchievementModel)
+        .where(UserAchievementModel.user_id == user.id)
+        .order_by(UserAchievementModel.unlocked_at.desc())
+    )
+    conquistas = [
+        AchievementSync(
+            achievement_id=linha.achievement_id,
+            unlocked_at=linha.unlocked_at.isoformat(),
+        )
+        for linha in desbloqueadas.scalars().all()
+    ]
+
     return SyncPullResponse(
         streak=(
             {
@@ -540,7 +602,7 @@ async def sync_pull(
             }
             for t in templates
         ],
-        achievements=[],
+        achievements=conquistas,
         has_more=False,
         server_timestamp=_now_iso(),
     )

@@ -57,8 +57,6 @@ NAO_CONSTRUIDAS = {
     "POST /api/v1/payments/checkout-session": "bloqueado — provedor de pagamento não escolhido",
     "POST /api/v1/payments/webhook": "bloqueado — provedor de pagamento não escolhido",
     "POST /api/v1/professionals/:id/contract": "bloqueado — depende do fluxo de cobrança",
-    # Conquistas: o catálogo de achievements não está definido em lugar nenhum.
-    "GET /api/v1/gamification/achievements": "bloqueado — catálogo de conquistas não definido",
 }
 
 #: Rota construída em caminho diferente do especificado. Chave é o que o

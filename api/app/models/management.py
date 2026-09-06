@@ -95,3 +95,27 @@ class ChallengeParticipantModel(SQLModel, table=True):
     challenge_id: str = Field(foreign_key="gym_challenges.id", index=True)
     user_id: str = Field(foreign_key="users.id", index=True)
     joined_at: datetime = Field(default_factory=utc_now_naive)
+
+
+class UserAchievementModel(SQLModel, table=True):
+    """Conquista desbloqueada por um usuário.
+
+    Faltava onde gravar. `SyncOperation.entity` já aceitava `"achievement"` e
+    `SyncPullResponse` já tinha o campo `achievements`, mas o push respondia
+    `status: "error"` para essa entidade e o pull devolvia lista vazia fixa:
+    conquista desbloqueada no aparelho não subia, e aparelho novo não recebia
+    nenhuma.
+
+    `gym_id` fica gravado junto porque a conquista é da academia
+    (`gym_achievements`), e a mesma pessoa pode treinar em mais de uma.
+    """
+
+    __tablename__ = "user_achievements"
+
+    __table_args__ = (UniqueConstraint("user_id", "achievement_id", name="uq_user_achievement"),)
+
+    id: str = Field(primary_key=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
+    achievement_id: str = Field(foreign_key="gym_achievements.id", index=True)
+    gym_id: str = Field(foreign_key="gyms.id", index=True)
+    unlocked_at: datetime = Field(default_factory=utc_now_naive)

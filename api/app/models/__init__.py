@@ -12,6 +12,7 @@ from app.models.management import (
     GymChallengeModel,
     GymSettingsModel,
     GymXPRuleModel,
+    UserAchievementModel,
 )
 from app.models.marketplace import ProfessionalProfileModel, ProfessionalReviewModel
 from app.models.password_reset import PasswordResetToken
@@ -78,6 +79,7 @@ __all__ = [
     "ChallengeParticipantModel",
     "GymAchievementModel",
     "GymChallengeModel",
+    "UserAchievementModel",
     "GymXPRuleModel",
     "BaseModel",
     "AIUsageModel",

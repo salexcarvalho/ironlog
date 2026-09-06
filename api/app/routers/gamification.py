@@ -14,12 +14,14 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.tenant import TenantContext, get_tenant_context
+from app.models.management import GymAchievementModel, UserAchievementModel
 from app.models.user import UserModel
 from app.models.user_level import UserLevelModel
 from app.models.user_streak import UserStreakModel
@@ -40,6 +42,16 @@ class LevelResponse(BaseModel):
     level: int
     xp: int
     title: str
+
+
+class AchievementItem(BaseModel):
+    id: str
+    name: str
+    description: str
+    xp_reward: int
+    category: str
+    unlocked: bool
+    unlocked_at: str | None = None
 
 
 @router.get("/gamification/streak", response_model=StreakResponse)
@@ -88,3 +100,54 @@ async def get_level(
         # rótulo que `/users/me` devolve.
         title=(nivel.title if nivel and nivel.title else "Iniciante"),
     )
+
+
+@router.get("/gamification/achievements", response_model=list[AchievementItem])
+async def list_achievements(
+    user: UserModel = Depends(get_current_user),
+    tenant_ctx: TenantContext = Depends(get_tenant_context),
+    session: AsyncSession = Depends(get_session),
+) -> list[AchievementItem]:
+    """Conquistas da academia, marcando as que este usuário já desbloqueou.
+
+    `API_PLAN.md` §5.6 especifica a rota sem dizer de onde sai o catálogo. Sai
+    de `gym_achievements`, que já existia e é o que a tela de gestão do
+    dashboard edita — não há segundo catálogo a manter, e o que a academia
+    cadastra é o que o aluno vê.
+
+    Só as ativas: conquista desligada pela gestão sai da lista de quem ainda não
+    a tem. Quem já desbloqueou continua vendo a sua, porque apagá-la da tela
+    apagaria um fato.
+    """
+    resultado = await session.execute(
+        select(GymAchievementModel).where(GymAchievementModel.gym_id == tenant_ctx.gym_id)
+    )
+    catalogo = list(resultado.scalars().all())
+
+    desbloqueadas = await session.execute(
+        select(UserAchievementModel).where(
+            and_(
+                UserAchievementModel.user_id == user.id,
+                UserAchievementModel.gym_id == tenant_ctx.gym_id,
+            )
+        )
+    )
+    quando = {linha.achievement_id: linha.unlocked_at for linha in desbloqueadas.scalars().all()}
+
+    itens = []
+    for conquista in catalogo:
+        desbloqueio = quando.get(conquista.id)
+        if not conquista.is_active and desbloqueio is None:
+            continue
+        itens.append(
+            AchievementItem(
+                id=conquista.id,
+                name=conquista.name,
+                description=conquista.description,
+                xp_reward=conquista.xp_reward,
+                category=conquista.category,
+                unlocked=desbloqueio is not None,
+                unlocked_at=desbloqueio.isoformat() if desbloqueio else None,
+            )
+        )
+    return itens

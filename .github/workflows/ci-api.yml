@@ -112,9 +112,13 @@ jobs:
       # release (isolamento tenant, permissao em rota de gestao, audit trail
       # LGPD) mais o contrato de erro do API_PLAN. Roda antes da suite geral
       # para que a causa apareca isolada no PR.
+      # `spec` entrou junto: rota que o API_PLAN.md declara e a API nao serve
+      # precisa estar inventariada com motivo, e rota ja construida nao pode
+      # continuar listada como pendente. Divergencia entre documento e codigo
+      # deixa de ser silenciosa.
       - name: Bloqueadores de release (SPECS 4.7)
         run: |
-          cd api && pytest -m "tenant or rbac or lgpd or contract" -q
+          cd api && pytest -m "tenant or rbac or lgpd or contract or spec" -q
         env:
           # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
           # o esquema como rede de segurança, mas o CI não deve depender disso.

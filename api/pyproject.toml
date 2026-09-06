@@ -157,6 +157,7 @@ markers = [
     "sync: caminho offline-first (push/pull/resolve)",
     "smoke: subida da app e rotas de saude",
     "migration: historico do alembic constroi o schema sozinho (bloqueador de deploy)",
+    "spec: rotas declaradas no API_PLAN.md existem ou estao inventariadas",
 ]
 
 [tool.mypy]

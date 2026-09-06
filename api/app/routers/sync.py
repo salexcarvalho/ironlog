@@ -471,7 +471,43 @@ async def sync_pull(
                 }
             )
 
+    # `SyncPullResponse` sempre teve os campos `streak` e `level`, e o pull
+    # nunca os preenchia: saíam nulos. O `/sync/push` grava a progressão desde
+    # a correção da gamificação, e o servidor então guardava o dado sem
+    # devolvê-lo pelo caminho que o app usa para restaurar. Quem reinstalava
+    # recuperava o histórico e voltava com sequência e nível zerados no
+    # aparelho — que era exatamente o problema que a correção do push existia
+    # para resolver.
+    sequencia = (
+        await session.execute(select(UserStreakModel).where(UserStreakModel.user_id == user.id))
+    ).scalar_one_or_none()
+    nivel = (
+        await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user.id))
+    ).scalar_one_or_none()
+
     return SyncPullResponse(
+        streak=(
+            {
+                "id": sequencia.id,
+                "current_streak": sequencia.current_streak,
+                "longest_streak": sequencia.longest_streak,
+                "last_workout_date": (sequencia.last_workout_date.isoformat() if sequencia.last_workout_date else None),
+                "updated_at": sequencia.updated_at.isoformat(),
+            }
+            if sequencia
+            else None
+        ),
+        level=(
+            {
+                "id": nivel.id,
+                "level": nivel.level,
+                "xp": nivel.xp,
+                "title": nivel.title,
+                "updated_at": nivel.updated_at.isoformat(),
+            }
+            if nivel
+            else None
+        ),
         workout_sessions=[
             {
                 "id": s.id,

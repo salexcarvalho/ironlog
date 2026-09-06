@@ -592,3 +592,58 @@ def test_sessao_vazia_nao_entra_no_historico(client: TestClient):
     )
 
     assert _stats(client, headers)["total_workouts"] == antes
+
+
+def test_pull_devolve_a_progressao_que_o_push_gravou(client: TestClient):
+    """Fecha o ciclo: empurra, reinstala, restaura.
+
+    `SyncPullResponse` sempre teve `streak` e `level`, e o pull nunca os
+    preenchia — saíam nulos. O servidor guardava a progressão e não a devolvia
+    pelo caminho que o app usa para restaurar, então quem reinstalava
+    recuperava o histórico e voltava com sequência e nível zerados. Era o mesmo
+    problema que a correção do push existia para resolver, um passo adiante.
+    """
+    headers = _registrar(client, "PullProgressao")
+    _push(
+        client,
+        headers,
+        [
+            {
+                "type": "update",
+                "entity": "user_level",
+                "id": f"lv_{uuid.uuid4().hex[:8]}",
+                "data": {"level": 7, "xp": 4200, "title": "Veterano"},
+                "local_timestamp": "2026-08-24T10:00:00Z",
+            },
+            {
+                "type": "update",
+                "entity": "streak",
+                "id": f"st_{uuid.uuid4().hex[:8]}",
+                "data": {"current_streak": 12, "longest_streak": 30, "last_workout_date": "2026-08-24"},
+                "local_timestamp": "2026-08-24T10:00:00Z",
+            },
+        ],
+    )
+
+    resposta = client.get("/api/v1/sync/pull", headers=headers)
+    assert resposta.status_code == 200, resposta.text
+    corpo = _data(resposta)
+
+    assert corpo["level"] is not None, "o app restaura daqui; nulo zera o nível de quem reinstalou"
+    assert corpo["level"]["level"] == 7
+    assert corpo["level"]["xp"] == 4200
+
+    assert corpo["streak"] is not None
+    assert corpo["streak"]["current_streak"] == 12
+    assert corpo["streak"]["longest_streak"] == 30
+    assert corpo["streak"]["last_workout_date"] == "2026-08-24"
+
+
+def test_pull_de_quem_nunca_treinou_nao_inventa_progressao(client: TestClient):
+    """Nulo aqui é a resposta certa — o app não deve sobrescrever com zeros."""
+    headers = _registrar(client, "PullVazio")
+
+    corpo = _data(client.get("/api/v1/sync/pull", headers=headers))
+
+    assert corpo["level"] is None
+    assert corpo["streak"] is None

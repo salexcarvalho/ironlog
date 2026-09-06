@@ -82,6 +82,100 @@ void main() {
   Future<List<dbx.WorkoutSession>> sessoes() => db.select(db.workoutSessions).get();
   Future<List<dbx.WorkoutTemplate>> modelos() => db.select(db.workoutTemplates).get();
 
+  Future<List<dbx.Streak>> sequencias() => db.select(db.streaks).get();
+  Future<List<dbx.UserLevel>> niveis() => db.select(db.userLevels).get();
+
+  // ── Progressão ──
+
+  group('progressão', () {
+    // A restauração trazia treino e deixava a progressão para trás: o aparelho
+    // voltava com histórico completo e sequência e nível zerados. O servidor
+    // guardava os dois desde a correção do push, e o `pull` não os devolvia --
+    // `SyncPullResponse` tinha os campos e ninguém os preenchia.
+
+    test('grava a sequência vinda do servidor', () async {
+      servidorResponde({
+        'workout_sessions': <Map<String, dynamic>>[],
+        'workout_templates': <Map<String, dynamic>>[],
+        'streak': {
+          'id': 'st_srv',
+          'current_streak': 12,
+          'longest_streak': 30,
+          'last_workout_date': '2026-08-24',
+          'updated_at': '2026-08-24T10:00:00.000Z',
+        },
+      });
+
+      await restore.restoreFromCloud(userId: usuario);
+
+      final gravadas = await sequencias();
+      expect(gravadas, hasLength(1));
+      expect(gravadas.single.currentStreak, 12);
+      expect(gravadas.single.longestStreak, 30);
+      expect(gravadas.single.userId, usuario);
+    });
+
+    test('grava o nível vindo do servidor', () async {
+      servidorResponde({
+        'workout_sessions': <Map<String, dynamic>>[],
+        'workout_templates': <Map<String, dynamic>>[],
+        'level': {
+          'id': 'lv_srv',
+          'level': 7,
+          'xp': 4200,
+          'title': 'Veterano',
+          'updated_at': '2026-08-24T10:00:00.000Z',
+        },
+      });
+
+      await restore.restoreFromCloud(userId: usuario);
+
+      final gravados = await niveis();
+      expect(gravados, hasLength(1));
+      expect(gravados.single.level, 7);
+      expect(gravados.single.xp, 4200);
+      expect(gravados.single.title, 'Veterano');
+    });
+
+    test('restaurar duas vezes não duplica nem esbarra no UNIQUE(user_id)', () async {
+      // As tabelas têm chave primária `id` e `UNIQUE(user_id)`, e o id do
+      // servidor não é necessariamente o que está gravado aqui.
+      servidorResponde({
+        'workout_sessions': <Map<String, dynamic>>[],
+        'workout_templates': <Map<String, dynamic>>[],
+        'level': {'id': 'lv_a', 'level': 3, 'xp': 900, 'updated_at': '2026-08-01T10:00:00.000Z'},
+      });
+      await restore.restoreFromCloud(userId: usuario);
+
+      servidorResponde({
+        'workout_sessions': <Map<String, dynamic>>[],
+        'workout_templates': <Map<String, dynamic>>[],
+        'level': {'id': 'lv_b', 'level': 5, 'xp': 2000, 'updated_at': '2026-08-24T10:00:00.000Z'},
+      });
+      await restore.restoreFromCloud(userId: usuario);
+
+      final gravados = await niveis();
+      expect(gravados, hasLength(1));
+      expect(gravados.single.xp, 2000);
+    });
+
+    test('sem progressão no payload, nada é inventado', () async {
+      // Usuário que nunca treinou: o servidor devolve nulo, e sobrescrever com
+      // zeros seria pior que não gravar.
+      servidorResponde({
+        'workout_sessions': <Map<String, dynamic>>[],
+        'workout_templates': <Map<String, dynamic>>[],
+        'streak': null,
+        'level': null,
+      });
+
+      await restore.restoreFromCloud(userId: usuario);
+
+      expect(await sequencias(), isEmpty);
+      expect(await niveis(), isEmpty);
+    });
+  });
+
   // ── Sessões ──
 
   group('sessões', () {

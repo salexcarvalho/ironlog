@@ -48,6 +48,19 @@ class CloudRestoreService {
           if (raw is! Map<String, dynamic>) continue;
           await _upsertTemplate(raw, userId);
         }
+
+        // A restauração trazia treino e deixava a progressão para trás: o
+        // aparelho voltava com histórico completo e sequência e nível zerados.
+        // O servidor já guardava os dois; passou a devolvê-los no `pull`.
+        final streakRaw = data['streak'];
+        if (streakRaw is Map<String, dynamic>) {
+          await _upsertStreak(streakRaw, userId);
+        }
+
+        final levelRaw = data['level'];
+        if (levelRaw is Map<String, dynamic>) {
+          await _upsertLevel(levelRaw, userId);
+        }
       });
 
       return Right(
@@ -163,6 +176,40 @@ class CloudRestoreService {
           );
       index++;
     }
+  }
+
+  /// As duas tabelas têm `UNIQUE(user_id)` mas a chave primária é o `id`, e o
+  /// id que vem do servidor não é necessariamente o que está gravado aqui.
+  /// `insertOnConflictUpdate` resolveria pelo `id` e esbarraria no UNIQUE, então
+  /// a linha do usuário sai antes de entrar a do servidor.
+  Future<void> _upsertStreak(Map<String, dynamic> row, String userId) async {
+    await (_db.delete(_db.streaks)..where((t) => t.userId.equals(userId))).go();
+
+    await _db.into(_db.streaks).insert(
+          db.StreaksCompanion.insert(
+            id: _asString(row['id'], fallback: 'st_$userId'),
+            userId: userId,
+            currentStreak: Value(_asInt(row['current_streak'], fallback: 0)),
+            longestStreak: Value(_asInt(row['longest_streak'], fallback: 0)),
+            lastWorkoutDate: Value(_parseDateTime(row['last_workout_date'])),
+            updatedAt: Value(_parseDateTime(row['updated_at']) ?? DateTime.now()),
+          ),
+        );
+  }
+
+  Future<void> _upsertLevel(Map<String, dynamic> row, String userId) async {
+    await (_db.delete(_db.userLevels)..where((t) => t.userId.equals(userId))).go();
+
+    await _db.into(_db.userLevels).insert(
+          db.UserLevelsCompanion.insert(
+            id: _asString(row['id'], fallback: 'lv_$userId'),
+            userId: userId,
+            level: Value(_asInt(row['level'], fallback: 1)),
+            xp: Value(_asInt(row['xp'], fallback: 0)),
+            title: Value(_asNullableString(row['title'])),
+            updatedAt: Value(_parseDateTime(row['updated_at']) ?? DateTime.now()),
+          ),
+        );
   }
 
   DateTime? _parseDateTime(Object? value) {

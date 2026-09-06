@@ -6,6 +6,8 @@ import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../workouts/domain/entities/exercise.dart';
 import '../../../workouts/domain/entities/workout_session.dart';
+import '../../../premium/domain/repositories/premium_repository.dart';
+import '../../../premium/presentation/acesso_premium.dart';
 import '../../domain/services/history_filter_service.dart';
 import 'workout_detail_screen.dart';
 
@@ -66,7 +68,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
           from = now.subtract(const Duration(days: 30));
           break;
         case HistoryPeriod.all:
-          from = null;
+          // Rede de segurança: se o período "tudo" chegar aqui sem assinatura —
+          // estado restaurado, atalho novo — o corte de 30 dias vale mesmo
+          // assim. A oferta na aba é a porta; esta é a tranca.
+          from = temAcessoPremium(ref, PremiumFeatureCodes.historyUnlimited)
+              ? null
+              : now.subtract(
+                  const Duration(days: LimitesDoPlanoGratuito.diasDeHistorico),
+                );
           break;
       }
 
@@ -147,8 +156,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen>
         bottom: TabBar(
           controller: _tabController,
           onTap: (index) {
+            final destino = HistoryPeriod.values[index];
+            // `FR-044` — o plano gratuito enxerga os últimos 30 dias. A aba
+            // "Tudo" trazia o histórico inteiro para qualquer um:
+            // `history_unlimited` existia na lista de recursos e nenhuma tela
+            // o consultava.
+            if (destino == HistoryPeriod.all &&
+                !temAcessoPremium(ref, PremiumFeatureCodes.historyUnlimited)) {
+              _tabController.index = HistoryPeriod.values.indexOf(_period);
+              ofertarPremium(
+                context,
+                'O plano gratuito mostra os últimos '
+                '${LimitesDoPlanoGratuito.diasDeHistorico} dias. '
+                'Assine para ver o histórico inteiro.',
+              );
+              return;
+            }
             setState(() {
-              _period = HistoryPeriod.values[index];
+              _period = destino;
             });
             _loadSessions();
           },

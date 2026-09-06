@@ -6,6 +6,8 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/unit_conversion.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
+import '../../../premium/domain/repositories/premium_repository.dart';
+import '../../../premium/presentation/acesso_premium.dart';
 import '../../../workouts/domain/entities/exercise.dart';
 
 /// Evolution screen — progress chart for a selected exercise.
@@ -30,6 +32,13 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
 
   // Exercises that have actual workout history (for visual highlight in dropdown)
   Set<String> _exercisesWithHistory = {};
+
+  /// O exercício que o plano gratuito acompanha: o mais treinado.
+  ///
+  /// `FR-054` dá um exercício ao gratuito. Escolher qual pela quantidade de
+  /// séries registradas é o que não exige decisão de ninguém — é o que a pessoa
+  /// mais treina, e a tela já o usava como seleção inicial.
+  String? _exercicioLiberado;
 
   @override
   void initState() {
@@ -81,11 +90,13 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
         }
       }
 
+      final liberado = bestId ?? (exercises.isNotEmpty ? exercises.first.id : null);
+
       setState(() {
         _exercises = exercises;
         _exercisesWithHistory = exerciseCounts.keys.toSet();
-        _selectedExerciseId =
-            bestId ?? (exercises.isNotEmpty ? exercises.first.id : null);
+        _exercicioLiberado = liberado;
+        _selectedExerciseId = liberado;
         _isLoading = false;
         _error = null;
       });
@@ -234,6 +245,23 @@ class _EvolutionScreenState extends ConsumerState<EvolutionScreen> {
                           );
                         }).toList(),
                         onChanged: (v) async {
+                          // `FR-054` — o plano gratuito acompanha um exercício.
+                          // `evolution_unlimited` existia na lista de recursos e
+                          // nenhuma tela o consultava: trocar de exercício era
+                          // livre para todo mundo.
+                          if (v != _exercicioLiberado &&
+                              !temAcessoPremium(
+                                ref,
+                                PremiumFeatureCodes.evolutionUnlimited,
+                              )) {
+                            ofertarPremium(
+                              context,
+                              'O plano gratuito acompanha '
+                              '${LimitesDoPlanoGratuito.exerciciosNaEvolucao} exercício. '
+                              'Assine para ver a evolução de todos.',
+                            );
+                            return;
+                          }
                           setState(() => _selectedExerciseId = v);
                           await _loadChartData();
                         },

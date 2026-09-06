@@ -7,6 +7,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../premium/domain/repositories/premium_repository.dart';
+import '../../../premium/presentation/acesso_premium.dart';
 import '../../../premium/presentation/screens/premium_screen.dart';
 import '../../domain/entities/exercise.dart';
 import '../../domain/entities/workout_template.dart';
@@ -280,6 +281,19 @@ class _WorkoutTemplatesScreenState
   }
 
   void _showCreateTemplateDialog() {
+    // `FR-024` — o plano gratuito vai até 4 modelos. O limite estava só no
+    // PDR: `templates_unlimited` existia na lista de recursos e nenhuma tela o
+    // consultava, então o gratuito criava quantos quisesse.
+    final semLimite = temAcessoPremium(ref, PremiumFeatureCodes.templatesUnlimited);
+    if (!semLimite && _templates.length >= LimitesDoPlanoGratuito.modelosDeTreino) {
+      ofertarPremium(
+        context,
+        'O plano gratuito guarda até ${LimitesDoPlanoGratuito.modelosDeTreino} treinos. '
+        'Assine para criar quantos quiser.',
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       builder: (context) => const _CreateTemplateDialog(),

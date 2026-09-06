@@ -1,6 +1,6 @@
 """contratação de consultoria
 
-Revision ID: 023_create_professional_contracts
+Revision ID: 023_prof_contracts
 Revises: 022_create_invoices
 Create Date: 2026-09-06
 
@@ -13,6 +13,11 @@ tabela de contrato e a cobrança para amarrar nela. A cobrança chegou em
 fatura como paga e é por esta coluna que ele encontra o contrato a ativar. Sem
 ela, o contrato ficaria `pending_payment` para sempre e o cliente pagaria sem
 receber acesso.
+
+O id desta revisão é curto de propósito: `alembic_version.version_num` é
+`varchar(32)`, e `023_create_professional_contracts` tem 34 caracteres — o
+upgrade criava a tabela e morria ao gravar a própria versão, depois de já a ter
+criado.
 """
 
 from collections.abc import Sequence
@@ -21,7 +26,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "023_create_professional_contracts"
+revision: str = "023_prof_contracts"
 down_revision: str | None = "022_create_invoices"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

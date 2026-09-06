@@ -70,7 +70,7 @@ void main() {
             id: id,
             userId: 'local',
             name: 'Treino $id',
-            startedAt: DateTime(2026, 5, 1),
+            startedAt: DateTime(2026, 5),
             isSynced: Value(sincronizada),
           ),
         );

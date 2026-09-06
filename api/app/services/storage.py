@@ -37,10 +37,19 @@ class StorageService:
             secure=MINIO_SECURE,
         )
         self.bucket = DEFAULT_BUCKET
-        self._ensure_bucket()
+        # `disponivel` registra se o storage respondeu no boot. Sem esse sinal,
+        # quem depende dele descobre que está fora um objeto por vez, e cada
+        # tentativa esgota os retries do urllib3 antes de desistir. O seed de
+        # imagens roda dentro do lifespan: 46 uploads contra uma porta recusada
+        # atrasavam em minutos o instante em que a API aceita a primeira conexão.
+        self.disponivel = self._ensure_bucket()
 
-    def _ensure_bucket(self):
-        """Verifica se o bucket da aplicação existe. Caso não, crie-o."""
+    def _ensure_bucket(self) -> bool:
+        """Verifica se o bucket da aplicação existe. Caso não, crie-o.
+
+        Returns:
+            True se o storage respondeu; False se está inacessível.
+        """
         try:
             if not self.client.bucket_exists(self.bucket):
                 self.client.make_bucket(self.bucket)
@@ -62,6 +71,8 @@ class StorageService:
             # MaxRetryError/NewConnectionError) so the app can start when storage is
             # unavailable in dev or CI environments.
             print(f"Warning: could not ensure storage bucket '{self.bucket}': {e}")
+            return False
+        return True
 
     def upload_file(self, file_content: bytes, filename: str, content_type: str = "image/jpeg") -> str:
         """

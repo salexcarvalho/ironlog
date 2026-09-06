@@ -214,6 +214,15 @@ async def seed_images(
     if not dry_run:
         from app.services.storage import storage as storage_service
 
+        # Storage fora do ar não é motivo para segurar o boot. Cada `put_object`
+        # contra endpoint inacessível esgota os retries do urllib3 antes de
+        # levantar, e são 46 arquivos: o seed rodava dentro do lifespan, então a
+        # API só passava a aceitar conexão minutos depois. Sai agora e o boot
+        # segue; a imagem entra na próxima subida com o storage no ar.
+        if not storage_service.disponivel:
+            print("⚠️   Storage indisponível — upload de imagens pulado.")
+            return (0, len(image_files), 0, len(image_files))
+
     async with async_session_factory() as session:
         # Carregar todos os exercícios uma vez
         result = await session.execute(select(ExerciseModel))

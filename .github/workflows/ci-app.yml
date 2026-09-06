@@ -106,12 +106,32 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      # `app/android/gradle.properties` desliga daemon, paralelismo e cache do
+      # Gradle, e reserva 8G de heap com 4G de metaspace. O comentario no
+      # arquivo diz o porque: sao contornos para o Kotlin travar no Windows do
+      # ambiente de desenvolvimento. Sao contornos de uma maquina que foram
+      # parar no repositorio, e desde entao todo build em qualquer lugar paga
+      # por eles — aqui, `bundleRelease` de 13 a 19 minutos.
+      #
+      # O arquivo do desenvolvedor fica como esta. `GRADLE_USER_HOME` tem
+      # precedencia sobre o do projeto, entao o ajuste vale so no runner.
+      - name: Gradle do runner
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1G -XX:+HeapDumpOnOutOfMemoryError
+          org.gradle.parallel=true
+          org.gradle.caching=true
+          org.gradle.daemon=false
+          org.gradle.configuration-cache=false
+          PROPS
+
       - name: Build Android App Bundle
         working-directory: app
         run: |
-          # Uma repeticao: o build foi morto por SIGTERM duas vezes sem erro no
-          # log. Repetir um build que falhou de verdade so custa tempo — ele
-          # falha de novo pelo mesmo motivo, e dessa vez com a mensagem.
+          # Uma repeticao para o caso de falha do proprio build. Nao cobre o
+          # cancelamento: quando o runner recebe SIGTERM, o passo inteiro morre
+          # e o `||` nem chega a rodar.
           flutter build appbundle --release || {
             echo "::warning::primeira tentativa terminou com $? — repetindo uma vez"
             flutter build appbundle --release

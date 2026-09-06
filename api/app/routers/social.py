@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.errors import ERROS_DE_STORAGE, storage_error
 from app.core.uploads import read_validated_image
 from app.models.social import (
     CommunityTemplateModel,
@@ -176,11 +177,18 @@ async def share_workout(
         if content:
             from app.services.storage import storage
 
-            image_url = storage.upload_file(
-                content,
-                image.filename or "workout.jpg",
-                tipo_da_imagem,
-            )
+            # Sem `try` aqui, qualquer falha do storage — servidor recusando ou
+            # servidor fora do ar — escapava como 500 cru, sem envelope e com a
+            # mensagem do MinIO no corpo. É a rota de upload que recebe conteúdo
+            # de usuário final.
+            try:
+                image_url = storage.upload_file(
+                    content,
+                    image.filename or "workout.jpg",
+                    tipo_da_imagem,
+                )
+            except ERROS_DE_STORAGE as exc:
+                raise storage_error("imagem do treino", exc) from exc
 
     if shared is None:
         shared = SharedWorkoutModel(

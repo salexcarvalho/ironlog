@@ -3,8 +3,22 @@
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
+from minio.error import S3Error
 
 from app.core.logger import logger
+
+try:
+    from urllib3.exceptions import HTTPError as _Urllib3HTTPError
+except ImportError:  # pragma: no cover - urllib3 vem junto com o SDK do MinIO
+    _Urllib3HTTPError = OSError  # type: ignore[misc,assignment]
+
+# As rotas de upload pegavam só `S3Error`, que é a resposta do servidor MinIO a
+# um pedido que chegou. Storage inacessível não produz `S3Error`: o SDK esgota
+# os retries e levanta `MaxRetryError` do urllib3. Essa passava direto, virava
+# 500 cru sem envelope e sem `requestId`, e o dashboard, que lê o envelope,
+# quebrava na resposta. `StorageService._ensure_bucket` já tratava o caso — o
+# reconhecimento existia em um lugar do código e faltava no outro.
+ERROS_DE_STORAGE: tuple[type[BaseException], ...] = (S3Error, OSError, _Urllib3HTTPError)
 
 
 class APIError:

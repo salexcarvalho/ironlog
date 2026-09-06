@@ -14,13 +14,12 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from minio.error import S3Error
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
-from app.core.errors import storage_error
+from app.core.errors import ERROS_DE_STORAGE, storage_error
 from app.core.tenant import TenantContext, require_branding_read, require_branding_write
 from app.core.uploads import read_validated_image
 from app.models.whitelabel import GymBrandingModel
@@ -260,7 +259,7 @@ async def upload_dashboard_logo(
 
     try:
         logo_url = _storage.upload_to(object_name, data, logo.content_type or "image/png")
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("logo", exc) from exc
 
     branding = await _get_or_create_branding(
@@ -303,7 +302,7 @@ async def upload_app_logo(
 
     try:
         logo_url = _storage.upload_to(object_name, data, logo.content_type or "image/png")
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("logo", exc) from exc
 
     branding = await _get_or_create_branding(
@@ -407,7 +406,7 @@ async def upload_app_icons(
             )
             setattr(branding, atributo, url)
             uploads.append(AssetUploadResponse(success=True, asset_type=asset_type, url=url))
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("ícone", exc) from exc
 
     branding.updated_at = utc_now_naive()
@@ -443,7 +442,7 @@ async def upload_favicon(
 
     try:
         favicon_url = _storage.upload_to(object_name, data, content_type or "image/png")
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("favicon", exc) from exc
 
     branding = await _get_or_create_branding(

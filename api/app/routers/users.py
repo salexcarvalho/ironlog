@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
-from app.core.errors import storage_error
+from app.core.errors import ERROS_DE_STORAGE, storage_error
 from app.core.uploads import read_validated_image
 from app.models.profile import UpdateProfileRequest, UserProfileResponse, UserStatsResponse
 from app.models.user import UserModel
@@ -103,8 +103,6 @@ async def upload_avatar(
     session: AsyncSession = Depends(get_session),
 ):
     """Upload user avatar to MinIO and update profile."""
-    from minio.error import S3Error
-
     from app.services.storage import storage as _storage
 
     # Validação comum das rotas de upload do projeto.
@@ -115,7 +113,7 @@ async def upload_avatar(
 
     try:
         avatar_url = _storage.upload_to(object_name, file_bytes, tipo_do_avatar)
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("avatar", exc) from exc
 
     # Update user record

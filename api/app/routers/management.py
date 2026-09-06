@@ -23,7 +23,7 @@ from app.core.consultation_status import (
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user, require_superuser
-from app.core.errors import not_found_error, storage_error, validation_error
+from app.core.errors import ERROS_DE_STORAGE, not_found_error, storage_error, validation_error
 from app.core.logger import logger
 from app.core.seed_permissions import DEFAULT_PERMISSIONS, VALID_ROLES
 from app.core.tenant import (
@@ -1903,8 +1903,6 @@ async def upload_exercise_image(
     tenant_ctx: TenantContext = Depends(require_exercises_write),
 ):
     """Upload exercise image and return public URL."""
-    from minio.error import S3Error
-
     from app.services.storage import storage as _storage
 
     # SVG entra aqui porque o autor é a academia, sob `exercises:write` — é
@@ -1919,7 +1917,7 @@ async def upload_exercise_image(
 
     try:
         image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("imagem", exc) from exc
 
     return ExerciseImageUploadResponse(image_url=image_url)
@@ -2242,8 +2240,6 @@ async def upload_template_illustration(
     session: AsyncSession = Depends(get_session),
 ):
     """Upload and persist template illustration image."""
-    from minio.error import S3Error
-
     from app.services.storage import storage as _storage
 
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
@@ -2264,7 +2260,7 @@ async def upload_template_illustration(
 
     try:
         image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("imagem", exc) from exc
 
     template.illustration_image = image_url
@@ -2902,11 +2898,9 @@ async def upload_whitelabel_logo(
 
     # Upload ao MinIO com prefixo de logos
     object_name = f"logos/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{Path(logo.filename or 'logo').suffix or '.jpg'}"
-    from minio.error import S3Error
-
     try:
         logo_url = _storage.upload_to(object_name, file_bytes, tipo_do_logo)
-    except S3Error as exc:
+    except ERROS_DE_STORAGE as exc:
         raise storage_error("logo", exc) from exc
 
     # Persiste no banco

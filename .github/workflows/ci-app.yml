@@ -52,9 +52,14 @@ jobs:
         run: |
           cd app && flutter test --coverage
 
+      # O repositorio e privado, entao o Codecov exige CODECOV_TOKEN e nao ha
+      # secret configurado. Cobertura e medida no passo anterior; o envio e
+      # acessorio e nao pode reprovar um CI cujos testes passaram.
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
+        continue-on-error: true
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: ./app/coverage/lcov.info
           flags: app
           name: app-coverage
@@ -84,7 +89,7 @@ jobs:
           cd app && flutter build appbundle --release
 
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: app-release.aab
           path: app/build/app/outputs/bundle/release/app-release.aab
@@ -112,7 +117,7 @@ jobs:
           cd app && flutter build ios --release --no-codesign
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: app-ios.ipa
           path: app/build/ios/iphoneos/Runner.app

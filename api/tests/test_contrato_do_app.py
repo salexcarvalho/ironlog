@@ -74,7 +74,23 @@ def _chaves_do_map_dart(nome_da_funcao: str) -> set[str]:
 AGORA = datetime.now(UTC).isoformat()
 
 
-def _sessao(identificador: str) -> dict:
+def _um_exercicio_real(client: TestClient, headers: dict[str, str]) -> str:
+    """Id de um exercício que o servidor tem de verdade.
+
+    Inventar `ex_1` fazia este teste passar em SQLite e falhar em Postgres: só o
+    segundo aplica chave estrangeira, e a operação inteira voltava `error`. O
+    app manda ids do catálogo que sincronizou, então usar um real também é o
+    caso fiel.
+    """
+    resposta = client.get("/api/v1/exercises", headers=headers, params={"limit": 1})
+    assert resposta.status_code == 200, resposta.text
+    corpo = _data(resposta)
+    itens = corpo["items"] if isinstance(corpo, dict) and "items" in corpo else corpo
+    assert itens, "o seed de exercícios precisa ter rodado"
+    return itens[0]["id"]
+
+
+def _sessao(identificador: str, exercise_id: str) -> dict:
     """Espelho de `_sessionToMap` + a operação que o app monta em volta."""
     return {
         "type": "create",
@@ -93,7 +109,7 @@ def _sessao(identificador: str) -> dict:
             "exercises": [
                 {
                     "id": f"wse_{uuid.uuid4().hex[:8]}",
-                    "exercise_id": "ex_1",
+                    "exercise_id": exercise_id,
                     "weight_kg": 60.0,
                     "reps": 10,
                     "sets": 3,
@@ -105,7 +121,7 @@ def _sessao(identificador: str) -> dict:
     }
 
 
-def _modelo(identificador: str) -> dict:
+def _modelo(identificador: str, exercise_id: str) -> dict:
     """Espelho de `_templateToMap`."""
     return {
         "type": "create",
@@ -119,7 +135,7 @@ def _modelo(identificador: str) -> dict:
             "exercises": [
                 {
                     "id": f"tplex_{uuid.uuid4().hex[:8]}",
-                    "exercise_id": "ex_1",
+                    "exercise_id": exercise_id,
                     "order_index": 0,
                     "default_weight_kg": 40.0,
                     "default_reps": 12,
@@ -158,9 +174,10 @@ def _nivel(identificador: str) -> dict:
 def test_o_push_do_app_e_aceito_inteiro(client: TestClient):
     """Nenhuma operação do lote pode voltar diferente de `ok`."""
     headers = _registrar(client, "ContratoApp")
+    exercicio = _um_exercicio_real(client, headers)
     operacoes = [
-        _sessao(f"ws_{uuid.uuid4().hex[:10]}"),
-        _modelo(f"tpl_{uuid.uuid4().hex[:10]}"),
+        _sessao(f"ws_{uuid.uuid4().hex[:10]}", exercicio),
+        _modelo(f"tpl_{uuid.uuid4().hex[:10]}", exercicio),
         _sequencia(f"st_{uuid.uuid4().hex[:10]}"),
         _nivel(f"lv_{uuid.uuid4().hex[:10]}"),
     ]
@@ -184,10 +201,14 @@ def test_o_push_do_app_e_aceito_inteiro(client: TestClient):
 def test_o_pull_devolve_o_que_o_app_le(client: TestClient):
     """As chaves que `CloudRestoreService` procura precisam existir."""
     headers = _registrar(client, "ContratoAppPull")
+    exercicio = _um_exercicio_real(client, headers)
     client.post(
         "/api/v1/sync/push",
         headers=headers,
-        json={"operations": [_sessao(f"ws_{uuid.uuid4().hex[:10]}")], "last_sync_at": None},
+        json={
+            "operations": [_sessao(f"ws_{uuid.uuid4().hex[:10]}", exercicio)],
+            "last_sync_at": None,
+        },
     )
 
     corpo = _data(client.get("/api/v1/sync/pull", headers=headers))
@@ -198,13 +219,13 @@ def test_o_pull_devolve_o_que_o_app_le(client: TestClient):
 def test_as_chaves_da_sessao_nao_mudaram_no_app(client: TestClient):
     """Se `_sessionToMap` ganhar ou perder campo, este teste avisa."""
     do_app = _chaves_do_map_dart("_sessionToMap")
-    daqui = set(_sessao("ws_1")["data"]) - {"exercises"}
+    daqui = set(_sessao("ws_1", "ex_qualquer")["data"]) - {"exercises"}
     assert do_app - {"exercises"} == daqui, "o app mudou o payload de treino e este contrato ficou para trás"
 
 
 def test_as_chaves_do_modelo_nao_mudaram_no_app(client: TestClient):
     do_app = _chaves_do_map_dart("_templateToMap")
-    daqui = set(_modelo("tpl_1")["data"]) - {"exercises"}
+    daqui = set(_modelo("tpl_1", "ex_qualquer")["data"]) - {"exercises"}
     assert do_app - {"exercises"} == daqui
 
 

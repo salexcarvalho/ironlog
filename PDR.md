@@ -238,6 +238,23 @@ Trilha B2B ativa: Dashboard Web de gestão (academia/profissional) com monetiza�
 | FR-081 | Disclaimer visible in profile screen | Always visible section |
 | FR-082 | Disclaimer text matches required wording | Exact text verified in QA |
 
+**Texto exigido (FR-082).** O critério pedia "exact text" e o texto não estava
+escrito em lugar nenhum — não havia contra o que verificar. Ele é este, e vive
+em `app/lib/core/branding/iron_branding.dart` (`disclaimerLongFor`), com o nome
+do app interpolado para white-label:
+
+> O {app} é um aplicativo de registro de treinos e NÃO substitui orientação
+> profissional. Consulte sempre um profissional de educação física antes de
+> iniciar qualquer programa de exercícios. Respeite seus limites e não execute
+> movimentos que causem dor. Seus treinos ficam salvos no aparelho e, no plano
+> Premium, também são enviados para a sua conta na nuvem.
+
+A última frase dizia "os dados são armazenados localmente no seu dispositivo"
+até 06/09/2026. Deixou de ser verdade quando o backup em nuvem passou a rodar
+ao fim de cada treino (`CloudBackupService.enviarPendentes`), e nome e e-mail
+já iam para o servidor no cadastro. A versão curta usada no perfil
+(`disclaimerShortFor`) não fala de armazenamento e continua igual.
+
 ### 4.10 Dashboard, Social & LGPD
 
 | ID | Requirement | Acceptance Criteria |

@@ -19,13 +19,22 @@ class IronBranding {
 
   static String premiumNameFor(String appName) => '${_cleanName(appName)} Premium';
 
+  /// Aviso aceito no onboarding e repetido no perfil (`PDR.md` FR-080/081/082).
+  ///
+  /// A última frase dizia "os dados são armazenados localmente no seu
+  /// dispositivo", e isso deixou de ser verdade: no plano Premium o app envia
+  /// os treinos para a conta na nuvem ao fim de cada sessão
+  /// (`CloudBackupService.enviarPendentes`), e nome e e-mail vão para o
+  /// servidor já no cadastro. Consentimento que descreve errado o tratamento
+  /// do dado não vale como consentimento.
   static String disclaimerLongFor(String appName) {
     final name = _cleanName(appName);
     return 'O $name é um aplicativo de registro de treinos e NÃO substitui '
         'orientação profissional. Consulte sempre um profissional de educação '
         'física antes de iniciar qualquer programa de exercícios. Respeite '
-        'seus limites e não execute movimentos que causem dor. Os dados são '
-        'armazenados localmente no seu dispositivo.';
+        'seus limites e não execute movimentos que causem dor. Seus treinos '
+        'ficam salvos no aparelho e, no plano Premium, também são enviados '
+        'para a sua conta na nuvem.';
   }
 
   static String disclaimerShortFor(String appName) {
@@ -49,8 +58,9 @@ class IronBranding {
       'O $appName é um aplicativo de registro de treinos e NÃO substitui '
       'orientação profissional. Consulte sempre um profissional de educação '
       'física antes de iniciar qualquer programa de exercícios. Respeite '
-      'seus limites e não execute movimentos que causem dor. Os dados são '
-      'armazenados localmente no seu dispositivo.';
+      'seus limites e não execute movimentos que causem dor. Seus treinos '
+      'ficam salvos no aparelho e, no plano Premium, também são enviados '
+      'para a sua conta na nuvem.';
 
   static const disclaimerShort =
       'O $appName é um app de registro de treinos e NÃO substitui orientação '

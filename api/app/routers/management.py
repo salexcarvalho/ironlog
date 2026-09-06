@@ -548,7 +548,10 @@ async def update_member(
 
 @router.get("/social/preferences", response_model=SocialPreferenceResponse)
 async def get_social_preferences(
-    tenant_ctx: TenantContext = Depends(require_social_read),
+    # Basta ser membro da academia: a linha lida é a do próprio usuário, e o
+    # `social:read` que estava aqui é permissão de gestão. Ver a nota em
+    # `update_social_preferences`.
+    tenant_ctx: TenantContext = Depends(get_tenant_context),
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -583,7 +586,18 @@ async def get_social_preferences(
 @router.put("/social/preferences", response_model=SocialPreferenceResponse)
 async def update_social_preferences(
     body: SocialPreferenceUpdate,
-    tenant_ctx: TenantContext = Depends(require_social_write),
+    # Esta rota grava o consentimento **do próprio** usuário (`user_id ==
+    # user.id`, logo abaixo), e estava atrás de `social:write` — permissão de
+    # gestão que só `owner`, `manager` e `professional` têm. Na prática o membro
+    # comum da academia (`staff`) enxergava a própria preferência e não podia
+    # mudá-la: não conseguia entrar no ranking nem, o que é pior, sair dele.
+    # `PDR.md` FR-093 exige consentimento explícito do usuário, e a LGPD exige
+    # que retirar seja tão fácil quanto dar.
+    #
+    # Trocar por `get_tenant_context` não abre nada: continua sendo preciso ser
+    # membro da academia ativa, e ninguém alcança a linha de outra pessoa. Mesmo
+    # desenho de `get_my_permissions`, que também responde sobre quem chama.
+    tenant_ctx: TenantContext = Depends(get_tenant_context),
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):

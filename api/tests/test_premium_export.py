@@ -31,6 +31,7 @@ from app.core.config import settings
 from app.core.datetime_utils import utc_now_naive
 from app.main import app
 from app.models.data_export import DataExportModel
+from app.models.exercise import ExerciseModel
 from app.models.user import UserModel
 from app.models.workout import WorkoutSessionExerciseModel, WorkoutSessionModel
 
@@ -71,10 +72,21 @@ def _tornar_premium(user_id: str) -> None:
 
 
 def _gravar_historico(user_id: str, dias: int = 3) -> list[str]:
+    """Escreve direto no banco, como o `/sync/push` escreve.
+
+    Duas armadilhas aqui só aparecem em Postgres, e o SQLite do
+    desenvolvimento não mostra nenhuma das duas: chave estrangeira não é
+    aplicada por padrão, então `exercise_id` inventado passava; e como o
+    SQLAlchemy agrupa os INSERT por tabela, os exercícios saíam antes das
+    sessões e violavam a FK de `session_id`. Daí o `flush` no meio e o id vindo
+    do catálogo.
+    """
     base = datetime(2026, 5, 10, 7, 0)
     ids = []
     engine = create_engine(settings.database_url_sync)
     with Session(engine) as db:
+        exercicio = db.exec(select(ExerciseModel.id).limit(1)).one()
+
         for dia in range(dias):
             session_id = f"ws_{uuid.uuid4().hex[:10]}"
             ids.append(session_id)
@@ -88,12 +100,15 @@ def _gravar_historico(user_id: str, dias: int = 3) -> list[str]:
                     total_volume_kg=900.0 + dia,
                 )
             )
+        db.flush()
+
+        for session_id in ids:
             for ordem in range(2):
                 db.add(
                     WorkoutSessionExerciseModel(
                         id=f"wse_{uuid.uuid4().hex[:10]}",
                         session_id=session_id,
-                        exercise_id="ex_supino_reto",
+                        exercise_id=exercicio,
                         weight_kg=60.0 + ordem,
                         reps=10,
                         sets=3,

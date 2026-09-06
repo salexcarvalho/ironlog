@@ -279,6 +279,15 @@ def test_limite_fora_da_faixa_e_recusado(client: TestClient, dono, limite: int):
 def historico(client: TestClient) -> dict:
     """Histórico gravado direto, como o `/sync/push` grava."""
     headers, user_id = _registrar(client, "WkHistorico")
+
+    # O id do exercício sai do catálogo em vez de ser escrito à mão. O valor
+    # fixo que estava aqui não existia, e passava só porque o SQLite não aplica
+    # chave estrangeira por padrão — no Postgres do CI, as cinco inserções
+    # morriam com ForeignKeyViolation e derrubavam 23 testes.
+    catalogo = _data(client.get("/api/v1/exercises/", headers=headers))
+    assert catalogo, "o catálogo precisa estar semeado"
+    exercicio_do_catalogo = catalogo[0]["id"]
+
     base = datetime(2026, 3, 10, 8, 0)
     ids = []
     engine = create_engine(settings.database_url_sync)
@@ -296,11 +305,18 @@ def historico(client: TestClient) -> dict:
                     total_volume_kg=1000.0 + dia,
                 )
             )
+
+        # O SQLAlchemy agrupa os INSERT por tabela, então sem este flush os
+        # exercícios saem antes das sessões e violam a FK de `session_id`. No
+        # SQLite não aparecia: chave estrangeira não é aplicada por padrão.
+        db.flush()
+
+        for session_id in ids:
             db.add(
                 WorkoutSessionExerciseModel(
                     id=f"wse_{uuid.uuid4().hex[:10]}",
                     session_id=session_id,
-                    exercise_id="ex_supino_reto",
+                    exercise_id=exercicio_do_catalogo,
                     weight_kg=60.0,
                     reps=10,
                     sets=3,

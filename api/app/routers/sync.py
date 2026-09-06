@@ -364,15 +364,23 @@ async def sync_push(
     conflicts = []
 
     for op in data.operations:
+        # Savepoint por operação. O `except` abaixo sempre existiu e não
+        # bastava: em Postgres, uma violação de chave estrangeira aborta a
+        # transação inteira, e toda operação seguinte morria com
+        # `PendingRollbackError` — inclusive as boas. O lote inteiro se perdia
+        # por causa de um exercício que o aparelho tinha e o servidor não. Em
+        # SQLite não aparecia, porque chave estrangeira não é aplicada por
+        # padrão e a operação ruim simplesmente entrava.
         try:
-            if op.type == "create":
-                result = await _process_create_op(op, user.id, session)
-            elif op.type == "update":
-                result = await _process_update_op(op, user.id, session)
-            elif op.type == "delete":
-                result = await _process_delete_op(op, user.id, session)
-            else:
-                result = SyncedItem(local_id=op.id, server_id=op.id, status="error")
+            async with session.begin_nested():
+                if op.type == "create":
+                    result = await _process_create_op(op, user.id, session)
+                elif op.type == "update":
+                    result = await _process_update_op(op, user.id, session)
+                elif op.type == "delete":
+                    result = await _process_delete_op(op, user.id, session)
+                else:
+                    result = SyncedItem(local_id=op.id, server_id=op.id, status="error")
 
             synced.append(result)
         except Exception:

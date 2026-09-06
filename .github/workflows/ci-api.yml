@@ -33,14 +33,18 @@ jobs:
         run: |
           pip install ruff mypy
 
+      # Eram dois `cd api` no mesmo `run`: o segundo rodava de dentro de api/ e
+      # morria com "cd: api: No such file or directory", entao o lint nunca
+      # chegou a rodar.
       - name: Ruff check
+        working-directory: api
         run: |
-          cd api && ruff check .
-          cd api && ruff format --check .
+          ruff check .
+          ruff format --check .
 
       - name: MyPy type check
-        run: |
-          cd api && mypy . --ignore-missing-imports
+        working-directory: api
+        run: mypy . --ignore-missing-imports
 
   test:
     name: Test (Pytest)

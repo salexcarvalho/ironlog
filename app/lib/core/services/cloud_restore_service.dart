@@ -20,22 +20,50 @@ class CloudRestoreService {
   const CloudRestoreService(this._db);
   final db.AppDatabase _db;
 
+  /// Quantos treinos por requisição. O servidor devolve o histórico inteiro
+  /// quando não recebe `limit`; para quem treina há anos isso é uma resposta
+  /// única de megabytes, montada de uma vez dos dois lados.
+  static const _porPagina = 200;
+
+  /// Teto de páginas. O laço termina por `has_more`; esta trava existe para o
+  /// caso de um servidor que responda `has_more: true` para sempre — sem ela,
+  /// o app ficaria preso no restore, sem tela e sem erro.
+  static const _maximoDePaginas = 100;
+
   Future<Either<Failure, CloudRestoreResult>> restoreFromCloud({
     required String userId,
   }) async {
-    final pullResult = await CloudSyncService().pull();
-    if (pullResult.isLeft()) {
-      return pullResult.fold((failure) => Left(failure), (_) {
-        return const Left(DatabaseFailure('Failed to pull cloud data'));
-      });
+    final sessions = <dynamic>[];
+    final templates = <dynamic>[];
+    var data = const <String, dynamic>{};
+
+    String? cursor;
+    var pagina = 0;
+    while (pagina < _maximoDePaginas) {
+      final pullResult = await CloudSyncService().pull(
+        limit: _porPagina,
+        cursor: cursor,
+        // Só a primeira página carimba o corte do próximo sync.
+        atualizarCorte: pagina == 0,
+      );
+      if (pullResult.isLeft()) {
+        return pullResult.fold((failure) => Left(failure), (_) {
+          return const Left(DatabaseFailure('Failed to pull cloud data'));
+        });
+      }
+
+      final corpo = pullResult.getOrElse(() => const <String, dynamic>{});
+      if (pagina == 0) data = corpo;
+
+      final sessionsRaw = corpo['workout_sessions'];
+      if (sessionsRaw is List) sessions.addAll(sessionsRaw);
+      final templatesRaw = corpo['workout_templates'];
+      if (templatesRaw is List) templates.addAll(templatesRaw);
+
+      pagina++;
+      cursor = corpo['next_cursor'] as String?;
+      if (corpo['has_more'] != true || cursor == null) break;
     }
-
-    final data = pullResult.getOrElse(() => const <String, dynamic>{});
-    final sessionsRaw = data['workout_sessions'];
-    final templatesRaw = data['workout_templates'];
-
-    final sessions = sessionsRaw is List ? sessionsRaw : const [];
-    final templates = templatesRaw is List ? templatesRaw : const [];
 
     try {
       await _db.transaction(() async {

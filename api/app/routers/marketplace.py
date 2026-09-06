@@ -514,6 +514,11 @@ async def contract_professional(
         checkout_url=criada.checkout_url,
     )
     session.add(fatura)
+    # A fatura vai ao banco antes do contrato, e não junto: no mesmo flush o
+    # SQLAlchemy ordena os INSERTs por tabela, e `professional_contracts` pode
+    # sair antes de `invoices` — a chave estrangeira estoura. SQLite não confere
+    # FK por padrão e engolia isso; o Postgres do CI não.
+    await session.flush()
 
     contrato = ProfessionalContractModel(
         id=f"con_{uuid.uuid4().hex[:12]}",

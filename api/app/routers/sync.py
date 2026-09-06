@@ -4,12 +4,14 @@ Handles offline→cloud data synchronization.
 Strategy: last-write-wins with conflict detection.
 """
 
+import base64
+import binascii
 import contextlib
 import uuid
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import delete, select
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
@@ -446,18 +448,60 @@ async def sync_push(
     )
 
 
+def _montar_cursor(linha: WorkoutSessionModel) -> str:
+    """Ponto exato onde a página parou: instante **e** id.
+
+    Só o instante não basta. Dois treinos gravados no mesmo `updated_at` — o que
+    acontece o tempo todo num push em lote — ficariam dos dois lados do corte, e
+    o cliente ou receberia o mesmo treino duas vezes ou pularia um.
+    """
+    bruto = f"{linha.updated_at.isoformat()}|{linha.id}"
+    return base64.urlsafe_b64encode(bruto.encode("utf-8")).decode("ascii")
+
+
+def _ler_cursor(cursor: str | None) -> tuple[datetime, str] | None:
+    """Cursor ilegível vira primeira página, não erro.
+
+    Ele é opaco para o cliente e pode chegar truncado por um proxy ou vindo de
+    uma versão anterior. Recusar com 400 deixaria o app sem restaurar nada;
+    recomeçar do início devolve dados a mais, nunca a menos.
+    """
+    if not cursor:
+        return None
+    try:
+        bruto = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        instante, _, identificador = bruto.partition("|")
+        if not identificador:
+            return None
+        return parse_iso_to_naive_utc(instante), identificador
+    except (ValueError, TypeError, UnicodeDecodeError, binascii.Error):
+        return None
+
+
 @router.get("/pull", response_model=SyncPullResponse)
 @sync_rate_limit
 async def sync_pull(
     request: Request,
     response: Response,
     last_sync_at: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    cursor: str | None = None,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     """Pull server changes since last sync.
 
     Returns all entities modified on the server since `last_sync_at`.
+
+    **Sobre `limit`.** Sem ele, a resposta traz o histórico inteiro — que era o
+    único comportamento possível antes e continua sendo o padrão, para não
+    encurtar em silêncio o restore de um app que ainda não sabe paginar. Quem
+    passa `limit` recebe uma página e um `next_cursor`, e `has_more` diz a
+    verdade: ele era `False` fixo, um campo do contrato que sempre mentia.
+
+    **Sobre as páginas seguintes.** Modelos, conquistas, sequência e nível vão
+    só na primeira página (a que vem sem `cursor`). Repeti-los a cada página
+    seria mandar o mesmo dado N vezes; o cliente já os gravou.
     """
     query = select(WorkoutSessionModel).where(
         WorkoutSessionModel.user_id == user.id,
@@ -471,8 +515,37 @@ async def sync_pull(
         except (ValueError, TypeError):
             pass
 
-    result = await session.execute(query.order_by(WorkoutSessionModel.updated_at.desc()))
-    sessions = result.scalars().all()
+    ponto = _ler_cursor(cursor)
+    if ponto is not None:
+        instante, identificador = ponto
+        # Escrito por extenso em vez de comparação de tupla: nem todo motor
+        # aceita row values, e a ordem aqui precisa valer igual nos dois bancos.
+        query = query.where(
+            or_(
+                WorkoutSessionModel.updated_at < instante,
+                and_(
+                    WorkoutSessionModel.updated_at == instante,
+                    WorkoutSessionModel.id < identificador,
+                ),
+            )
+        )
+
+    query = query.order_by(WorkoutSessionModel.updated_at.desc(), WorkoutSessionModel.id.desc())
+    if limit is not None:
+        # Um a mais que o pedido: é assim que se sabe que existe página seguinte
+        # sem uma segunda consulta de contagem.
+        query = query.limit(limit + 1)
+
+    result = await session.execute(query)
+    sessions = list(result.scalars().all())
+
+    tem_mais = limit is not None and len(sessions) > limit
+    if tem_mais:
+        sessions = sessions[:limit]
+    proximo_cursor = _montar_cursor(sessions[-1]) if tem_mais and sessions else None
+
+    #: Página seguinte carrega só o que ficou faltando de treino.
+    primeira_pagina = ponto is None
 
     session_ids = [s.id for s in sessions]
     exercises_by_session: dict[str, list[dict]] = {session_id: [] for session_id in session_ids}
@@ -498,66 +571,76 @@ async def sync_pull(
     # schema e de `CloudRestoreService` no app ler exatamente esta chave —
     # `restoredTemplates` era sempre 0. Quem reinstalava o app recuperava os
     # treinos e perdia todos os modelos.
-    templates_query = select(WorkoutTemplateModel).where(WorkoutTemplateModel.user_id == user.id)
-    if last_sync_at:
-        # Corte inválido não pode derrubar o pull: melhor devolver tudo do que
-        # falhar o restore do usuário.
-        with contextlib.suppress(ValueError, TypeError):
-            templates_query = templates_query.where(
-                WorkoutTemplateModel.updated_at > parse_iso_to_naive_utc(last_sync_at)
+    # Modelos, conquistas, sequência e nível só na primeira página: o cliente
+    # já os gravou, e repeti-los a cada página seria mandar o mesmo dado N
+    # vezes — inclusive as consultas que os buscam.
+    templates: list = []
+    exercises_by_template: dict[str, list[dict]] = {}
+    sequencia = None
+    nivel = None
+    conquistas: list[AchievementSync] = []
+
+    if primeira_pagina:
+        templates_query = select(WorkoutTemplateModel).where(WorkoutTemplateModel.user_id == user.id)
+        if last_sync_at:
+            # Corte inválido não pode derrubar o pull: melhor devolver tudo do que
+            # falhar o restore do usuário.
+            with contextlib.suppress(ValueError, TypeError):
+                templates_query = templates_query.where(
+                    WorkoutTemplateModel.updated_at > parse_iso_to_naive_utc(last_sync_at)
+                )
+
+        templates_result = await session.execute(templates_query.order_by(WorkoutTemplateModel.updated_at.desc()))
+        templates = templates_result.scalars().all()
+
+        template_ids = [t.id for t in templates]
+        exercises_by_template: dict[str, list[dict]] = {template_id: [] for template_id in template_ids}
+        if template_ids:
+            template_exercises = await session.execute(
+                select(WorkoutTemplateExerciseModel)
+                .where(WorkoutTemplateExerciseModel.template_id.in_(template_ids))
+                .order_by(WorkoutTemplateExerciseModel.order_index)
             )
+            for exercise in template_exercises.scalars().all():
+                exercises_by_template.setdefault(exercise.template_id, []).append(
+                    {
+                        "id": exercise.id,
+                        "exercise_id": exercise.exercise_id,
+                        "order_index": exercise.order_index,
+                        "default_weight_kg": exercise.default_weight,
+                        "default_reps": exercise.default_reps,
+                        "default_sets": exercise.default_sets,
+                    }
+                )
 
-    templates_result = await session.execute(templates_query.order_by(WorkoutTemplateModel.updated_at.desc()))
-    templates = templates_result.scalars().all()
+        # `SyncPullResponse` sempre teve os campos `streak` e `level`, e o pull
+        # nunca os preenchia: saíam nulos. O `/sync/push` grava a progressão desde
+        # a correção da gamificação, e o servidor então guardava o dado sem
+        # devolvê-lo pelo caminho que o app usa para restaurar. Quem reinstalava
+        # recuperava o histórico e voltava com sequência e nível zerados no
+        # aparelho — que era exatamente o problema que a correção do push existia
+        # para resolver.
+        sequencia = (
+            await session.execute(select(UserStreakModel).where(UserStreakModel.user_id == user.id))
+        ).scalar_one_or_none()
+        nivel = (
+            await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user.id))
+        ).scalar_one_or_none()
 
-    template_ids = [t.id for t in templates]
-    exercises_by_template: dict[str, list[dict]] = {template_id: [] for template_id in template_ids}
-    if template_ids:
-        template_exercises = await session.execute(
-            select(WorkoutTemplateExerciseModel)
-            .where(WorkoutTemplateExerciseModel.template_id.in_(template_ids))
-            .order_by(WorkoutTemplateExerciseModel.order_index)
+        # `achievements` era uma lista vazia escrita à mão na resposta. O campo
+        # existia no schema desde sempre, o app o lia, e ele nunca trazia nada.
+        desbloqueadas = await session.execute(
+            select(UserAchievementModel)
+            .where(UserAchievementModel.user_id == user.id)
+            .order_by(UserAchievementModel.unlocked_at.desc())
         )
-        for exercise in template_exercises.scalars().all():
-            exercises_by_template.setdefault(exercise.template_id, []).append(
-                {
-                    "id": exercise.id,
-                    "exercise_id": exercise.exercise_id,
-                    "order_index": exercise.order_index,
-                    "default_weight_kg": exercise.default_weight,
-                    "default_reps": exercise.default_reps,
-                    "default_sets": exercise.default_sets,
-                }
+        conquistas = [
+            AchievementSync(
+                achievement_id=linha.achievement_id,
+                unlocked_at=linha.unlocked_at.isoformat(),
             )
-
-    # `SyncPullResponse` sempre teve os campos `streak` e `level`, e o pull
-    # nunca os preenchia: saíam nulos. O `/sync/push` grava a progressão desde
-    # a correção da gamificação, e o servidor então guardava o dado sem
-    # devolvê-lo pelo caminho que o app usa para restaurar. Quem reinstalava
-    # recuperava o histórico e voltava com sequência e nível zerados no
-    # aparelho — que era exatamente o problema que a correção do push existia
-    # para resolver.
-    sequencia = (
-        await session.execute(select(UserStreakModel).where(UserStreakModel.user_id == user.id))
-    ).scalar_one_or_none()
-    nivel = (
-        await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user.id))
-    ).scalar_one_or_none()
-
-    # `achievements` era uma lista vazia escrita à mão na resposta. O campo
-    # existia no schema desde sempre, o app o lia, e ele nunca trazia nada.
-    desbloqueadas = await session.execute(
-        select(UserAchievementModel)
-        .where(UserAchievementModel.user_id == user.id)
-        .order_by(UserAchievementModel.unlocked_at.desc())
-    )
-    conquistas = [
-        AchievementSync(
-            achievement_id=linha.achievement_id,
-            unlocked_at=linha.unlocked_at.isoformat(),
-        )
-        for linha in desbloqueadas.scalars().all()
-    ]
+            for linha in desbloqueadas.scalars().all()
+        ]
 
     return SyncPullResponse(
         streak=(
@@ -607,7 +690,8 @@ async def sync_pull(
             for t in templates
         ],
         achievements=conquistas,
-        has_more=False,
+        has_more=tem_mais,
+        next_cursor=proximo_cursor,
         server_timestamp=_now_iso(),
     )
 

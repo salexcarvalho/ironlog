@@ -444,4 +444,55 @@ void main() {
       expect((await sessoes()).single.userId, usuario);
     });
   });
+
+  group('paginação', () {
+    /// Responde uma página por chamada, na ordem dada.
+    void servidorPagina(List<Map<String, dynamic>> paginas) {
+      var proxima = 0;
+      CloudSyncService().setClientForTesting(
+        MockClient((_) async {
+          final corpo = paginas[proxima.clamp(0, paginas.length - 1)];
+          proxima++;
+          return http.Response(jsonEncode({'success': true, 'data': corpo}), 200);
+        }),
+      );
+    }
+
+    test('segue has_more até o fim e grava todas as páginas', () async {
+      servidorPagina([
+        {
+          'workout_sessions': [sessaoRemota(id: 'ws_1')],
+          'workout_templates': [],
+          'has_more': true,
+          'next_cursor': 'cursor-1',
+        },
+        {
+          'workout_sessions': [sessaoRemota(id: 'ws_2')],
+          'workout_templates': [],
+          'has_more': false,
+        },
+      ]);
+
+      final resultado = await restore.restoreFromCloud(userId: usuario);
+
+      expect(resultado.isRight(), isTrue);
+      final ids = (await sessoes()).map((s) => s.id).toSet();
+      expect(ids, {'ws_1', 'ws_2'}, reason: 'parar na primeira página perderia metade do histórico');
+    });
+
+    test('has_more sem cursor não vira laço infinito', () async {
+      servidorPagina([
+        {
+          'workout_sessions': [sessaoRemota(id: 'ws_1')],
+          'workout_templates': [],
+          'has_more': true,
+        },
+      ]);
+
+      final resultado = await restore.restoreFromCloud(userId: usuario);
+
+      expect(resultado.isRight(), isTrue);
+      expect((await sessoes()), hasLength(1));
+    });
+  });
 }

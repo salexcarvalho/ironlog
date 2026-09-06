@@ -85,6 +85,8 @@ class SyncPullResponse(BaseModel):
     streak: dict | None = None
     level: dict | None = None
     has_more: bool = False
+    #: Ponto de retomada da página seguinte. Nulo quando não há mais nada.
+    next_cursor: str | None = None
     server_timestamp: str
 
 

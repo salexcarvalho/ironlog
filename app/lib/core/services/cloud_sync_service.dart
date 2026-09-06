@@ -176,8 +176,19 @@ class CloudSyncService {
   }
 
   /// Pull cloud changes to local.
+  ///
+  /// `limit` e `cursor` pedem uma página em vez do histórico inteiro. Sem eles
+  /// o servidor devolve tudo numa resposta só — o que era o único
+  /// comportamento possível enquanto `has_more` vinha fixo em `false`.
+  ///
+  /// `atualizarCorte` fica em `false` nas páginas seguintes: o corte do próximo
+  /// sync tem de ser o instante da **primeira** página. Carimbar o da última
+  /// pularia o que entrou no servidor enquanto a paginação corria.
   Future<Either<Failure, Map<String, dynamic>>> pull({
     DateTime? lastSyncAt,
+    int? limit,
+    String? cursor,
+    bool atualizarCorte = true,
   }) async {
     if (!isSyncEnabled) {
       return const Left(PremiumRequiredFailure());
@@ -187,6 +198,8 @@ class CloudSyncService {
       final uri = Uri.parse('$_baseUrl/sync/pull').replace(
         queryParameters: {
           if (lastSyncAt != null) 'last_sync_at': lastSyncAt.toIso8601String(),
+          if (limit != null) 'limit': '$limit',
+          if (cursor != null) 'cursor': cursor,
         },
       );
 
@@ -199,7 +212,9 @@ class CloudSyncService {
 
       if (response.statusCode == 200) {
         final corpo = _semEnvelope(jsonDecode(response.body));
-        _lastSyncAt = _horaDoServidor(corpo) ?? DateTime.now();
+        if (atualizarCorte) {
+          _lastSyncAt = _horaDoServidor(corpo) ?? DateTime.now();
+        }
         return Right(corpo);
       } else {
         return Left(DatabaseFailure('Pull failed: ${response.statusCode}'));

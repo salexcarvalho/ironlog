@@ -178,15 +178,26 @@ def test_escrita_por_cookie_exige_csrf():
     assert not aceitas, "escrita aceita por cookie sem header CSRF:\n" + "\n".join(aceitas)
 
 
-@pytest.mark.parametrize(("caminho", "metodo"), ESCRITA_SEM_PARAMETRO, ids=lambda v: v)
-def test_escrita_anonima_nao_estoura(caminho: str, metodo: str):
-    """Sem credencial a resposta é 401/403/422 — o traceback continua proibido.
+@pytest.fixture(scope="module")
+def anonimo():
+    """Cliente sem credencial, um por módulo.
 
-    Cliente próprio: a app autentica por cookie e o do módulo guarda os
-    anteriores.
+    Era um `TestClient(app)` novo dentro de cada teste parametrizado, e cada
+    construção roda o `lifespan` inteiro — schema, seeds de referência, seeds de
+    runtime. No CI isso custava ~2,1s por teste; só nesta varredura eram
+    minutos gastos semeando o mesmo banco de novo. O motivo do cliente próprio
+    era o cookie de sessão que a app grava, e para isso basta limpar os cookies
+    antes de cada requisição.
     """
-    with TestClient(app) as anonimo:
-        resposta = anonimo.request(metodo.upper(), caminho, json={})
+    with TestClient(app) as cliente:
+        yield cliente
+
+
+@pytest.mark.parametrize(("caminho", "metodo"), ESCRITA_SEM_PARAMETRO, ids=lambda v: v)
+def test_escrita_anonima_nao_estoura(anonimo: TestClient, caminho: str, metodo: str):
+    """Sem credencial a resposta é 401/403/422 — o traceback continua proibido."""
+    anonimo.cookies.clear()
+    resposta = anonimo.request(metodo.upper(), caminho, json={})
 
     assert resposta.status_code not in QUEBRAS, (
         f"{metodo.upper()} {caminho} -> {resposta.status_code}: {resposta.text[:400]}"

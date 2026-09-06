@@ -100,15 +100,26 @@ def test_rota_autenticada_nao_estoura(client: TestClient, dono, rota: str):
     assert resposta.status_code not in QUEBRAS, f"{rota} -> {resposta.status_code}: {resposta.text[:400]}"
 
 
-@pytest.mark.parametrize("rota", _rotas_get_sem_parametro())
-def test_rota_anonima_nao_estoura(rota: str):
-    """Sem credencial, a resposta certa é 401/403 — nunca traceback.
+@pytest.fixture(scope="module")
+def anonimo():
+    """Cliente sem credencial, um por módulo.
 
-    Cliente próprio porque a app autentica por cookie e o cliente do módulo
-    guarda os das requisições anteriores.
+    Era um `TestClient(app)` novo dentro de cada teste parametrizado, e cada
+    construção roda o `lifespan` inteiro — schema, seeds de referência, seeds de
+    runtime. No CI isso custava ~2,1s por teste; só nesta varredura eram
+    minutos gastos semeando o mesmo banco de novo. O motivo do cliente próprio
+    era o cookie de sessão que a app grava, e para isso basta limpar os cookies
+    antes de cada requisição.
     """
-    with TestClient(app) as anonimo:
-        resposta = anonimo.get(rota)
+    with TestClient(app) as cliente:
+        yield cliente
+
+
+@pytest.mark.parametrize("rota", _rotas_get_sem_parametro())
+def test_rota_anonima_nao_estoura(anonimo: TestClient, rota: str):
+    """Sem credencial, a resposta certa é 401/403 — nunca traceback."""
+    anonimo.cookies.clear()
+    resposta = anonimo.get(rota)
 
     assert resposta.status_code not in QUEBRAS, f"{rota} -> {resposta.status_code}: {resposta.text[:400]}"
 

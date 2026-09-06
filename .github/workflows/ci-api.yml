@@ -126,9 +126,17 @@ jobs:
           DATABASE_URL_SYNC: postgresql://postgres:postgres@localhost:5432/ironlog_test
           REDIS_URL: redis://localhost:6379/0
 
+      # `-m "not migration"` porque `test_upgrade_head_constroi_o_schema_em_banco_vazio`
+      # faz `DROP SCHEMA public CASCADE` — no meio da suite ele apagaria as
+      # linhas que as fixtures de modulo ja criaram, e os testes seguintes
+      # falhariam por um motivo que nao e o deles. Esse teste ja rodou sozinho,
+      # no primeiro passo deste job.
+      #
+      # Sem `-v`: sao 1220 testes, e uma linha por teste e log que ninguem le
+      # ate algo falhar — quando falha, o resumo do pytest ja diz qual foi.
       - name: Run tests with coverage
         run: |
-          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=80
+          cd api && pytest tests/ -m "not migration" --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=80
         env:
           # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
           # o esquema como rede de segurança, mas o CI não deve depender disso.

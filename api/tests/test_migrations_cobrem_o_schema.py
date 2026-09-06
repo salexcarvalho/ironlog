@@ -109,6 +109,7 @@ def test_upgrade_head_constroi_o_schema_em_banco_vazio():
     O banco apontado é recriado do zero — nunca aponte para um banco com dado.
     """
     import subprocess
+    import sys
 
     import sqlalchemy as sa
 
@@ -123,8 +124,11 @@ def test_upgrade_head_constroi_o_schema_em_banco_vazio():
     url_async = re.sub(r"^postgresql(\+\w+)?://", "postgresql+asyncpg://", url)
 
     raiz = VERSOES.parents[1]
+    # Pelo interpretador do teste, nao pelo PATH: fora do CI o `alembic` do
+    # venv nao esta exportado e o teste falhava com `FileNotFoundError`, que nao
+    # diz nada sobre migration nenhuma.
     resultado = subprocess.run(
-        ["alembic", "upgrade", "head"],
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=raiz,
         env={**os.environ, "DATABASE_URL": url_async, "DATABASE_URL_SYNC": url},
         capture_output=True,

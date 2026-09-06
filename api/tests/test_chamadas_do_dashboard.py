@@ -47,11 +47,7 @@ CHAMADA = re.compile(
 
 #: Chamada do dashboard sem rota correspondente. O motivo importa mais que a
 #: lista: sem ele, isto vira um jeito de calar o teste.
-SEM_ROTA = {
-    "GET /management/gamification/challenges": "desafios nunca construídos — a tela foi, a rota não",
-    "POST /management/gamification/challenges": "desafios nunca construídos — a tela foi, a rota não",
-    "PATCH /management/gamification/challenges/{}": "desafios nunca construídos — a tela foi, a rota não",
-}
+SEM_ROTA: dict[str, str] = {}
 
 
 def _normalizar(caminho: str) -> str:

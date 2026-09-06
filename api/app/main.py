@@ -204,6 +204,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         ai,
         auth,
         branding,
+        challenges,
         consultations,
         exercises,
         gamification,
@@ -232,6 +233,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     app.include_router(admin.router, prefix=settings.api_prefix, tags=["Admin"])
     app.include_router(premium.router, prefix=settings.api_prefix, tags=["Premium & Analytics"])
     app.include_router(gamification.router, prefix=settings.api_prefix, tags=["Gamification"])
+    app.include_router(challenges.router, prefix=settings.api_prefix, tags=["Challenges"])
     app.include_router(social.router, prefix=settings.api_prefix, tags=["Social & Community"])
     app.include_router(referrals.router, prefix=settings.api_prefix, tags=["Referrals"])
     app.include_router(marketplace.router, prefix=settings.api_prefix, tags=["Marketplace"])

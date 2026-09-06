@@ -51,11 +51,6 @@ NAO_CONSTRUIDAS = {
     "POST /api/v1/ai/detect-plateau": "IA não implementada",
     "POST /api/v1/ai/smart-log-exercise": "IA não implementada",
     "POST /api/v1/ai/suggest-progression": "IA não implementada",
-    # Desafios: não existe modelo de dados. Construir a rota exige a tabela
-    # antes, e a spec não define regra de pontuação nem de encerramento.
-    "GET /api/v1/challenges": "sem modelo de dados",
-    "GET /api/v1/challenges/:id/leaderboard": "sem modelo de dados",
-    "POST /api/v1/challenges/:id/join": "sem modelo de dados",
     # Pagamentos: bloqueado na escolha do provedor. `POST /payments/webhook`
     # não pode ser escrito sem saber o formato e a assinatura de quem chama.
     "GET /api/v1/payments/invoices": "bloqueado — provedor de pagamento não escolhido",

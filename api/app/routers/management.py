@@ -60,7 +60,13 @@ from app.core.uploads import IMAGE_TYPES, read_validated_image
 from app.models.consultation import ConsultationMessageModel, ConsultationModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
 from app.models.gym import GymMembershipModel, GymModel, PermissionModel
-from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
+from app.models.management import (
+    ChallengeParticipantModel,
+    GymAchievementModel,
+    GymChallengeModel,
+    GymSettingsModel,
+    GymXPRuleModel,
+)
 from app.models.marketplace import ProfessionalProfileModel
 from app.models.privacy import AuditLogModel, PrivacyRequestModel
 from app.models.referral import ReferralClaimModel, ReferralCodeModel
@@ -2508,6 +2514,45 @@ class AchievementCreate(BaseModel):
     category: str = "general"
 
 
+#: Os três que o dashboard oferece no seletor. Fora dessa lista o desafio
+#: nasce sem sentido de duração e o filtro da tela não o encontra.
+TIPOS_DE_DESAFIO = ("weekly", "monthly", "custom")
+
+
+class ChallengeResponse(BaseModel):
+    id: str
+    title: str
+    description: str
+    type: str
+    target: int
+    xp_bonus: int
+    start_date: str
+    end_date: str
+    is_active: bool
+    participant_count: int
+
+
+class ChallengeCreate(BaseModel):
+    title: str
+    description: str
+    type: str = "weekly"
+    target: int = 5
+    xp_bonus: int = 200
+    start_date: datetime
+    end_date: datetime
+
+
+class ChallengeUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    type: str | None = None
+    target: int | None = None
+    xp_bonus: int | None = None
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    is_active: bool | None = None
+
+
 class GamificationOverview(BaseModel):
     total_users: int
     avg_level: float
@@ -2743,6 +2788,157 @@ async def list_gamification_levels(
         LevelRule(level=20, min_xp=4000, title="Avançado"),
         LevelRule(level=30, min_xp=8000, title="Elite"),
     ]
+
+
+# ── Desafios ────────────────────────────────────────────────
+#
+# O `API_PLAN.md` §7.4 especifica desafios em três linhas, sem schema. Estas
+# três rotas existem porque a tela de gamificação do dashboard já as chamava —
+# e recebia 404. O contrato das colunas vem de lá.
+
+
+def _validar_periodo(inicio: datetime, fim: datetime) -> None:
+    """Período invertido cria desafio que ninguém consegue completar."""
+    if fim <= inicio:
+        raise validation_error("'end_date' precisa ser depois de 'start_date'.")
+
+
+def _validar_tipo(tipo: str) -> None:
+    if tipo not in TIPOS_DE_DESAFIO:
+        raise validation_error(f"Tipo inválido: {tipo}. Use um de: {', '.join(TIPOS_DE_DESAFIO)}.")
+
+
+def _validar_meta(target: int, xp_bonus: int) -> None:
+    """Meta zero fecha sozinha; meta negativa não fecha nunca."""
+    if target < 1:
+        raise validation_error("'target' precisa ser pelo menos 1.")
+    if xp_bonus < 0:
+        raise validation_error("'xp_bonus' não pode ser negativo.")
+
+
+async def _contagem_de_participantes(session: AsyncSession, ids: list[str]) -> dict[str, int]:
+    """Uma consulta para todos, não uma por desafio."""
+    if not ids:
+        return {}
+    resultado = await session.execute(
+        select(ChallengeParticipantModel.challenge_id, func.count())
+        .where(ChallengeParticipantModel.challenge_id.in_(ids))
+        .group_by(ChallengeParticipantModel.challenge_id)
+    )
+    return {challenge_id: total for challenge_id, total in resultado.all()}
+
+
+def _resposta_de_desafio(row: GymChallengeModel, participantes: int) -> ChallengeResponse:
+    return ChallengeResponse(
+        id=row.id,
+        title=row.title,
+        description=row.description,
+        type=row.type,
+        target=row.target,
+        xp_bonus=row.xp_bonus,
+        start_date=row.start_date.isoformat(),
+        end_date=row.end_date.isoformat(),
+        is_active=row.is_active,
+        participant_count=participantes,
+    )
+
+
+@router.get("/management/gamification/challenges", response_model=list[ChallengeResponse])
+async def list_challenges(
+    tenant_ctx: TenantContext = Depends(require_overview_read),
+    session: AsyncSession = Depends(get_session),
+):
+    """Desafios da academia atual, do mais recente para o mais antigo."""
+    resultado = await session.execute(
+        select(GymChallengeModel)
+        .where(GymChallengeModel.gym_id == tenant_ctx.gym_id)
+        .order_by(GymChallengeModel.created_at.desc())
+    )
+    linhas = list(resultado.scalars().all())
+    contagem = await _contagem_de_participantes(session, [linha.id for linha in linhas])
+    return [_resposta_de_desafio(linha, contagem.get(linha.id, 0)) for linha in linhas]
+
+
+@router.post("/management/gamification/challenges", response_model=ChallengeResponse)
+async def create_challenge(
+    body: ChallengeCreate,
+    tenant_ctx: TenantContext = Depends(require_members_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Cria desafio na academia atual."""
+    _validar_tipo(body.type)
+    _validar_meta(body.target, body.xp_bonus)
+    _validar_periodo(body.start_date, body.end_date)
+
+    linha = GymChallengeModel(
+        id=f"chl_{uuid.uuid4().hex[:10]}",
+        gym_id=tenant_ctx.gym_id,
+        title=body.title,
+        description=body.description,
+        type=body.type,
+        target=body.target,
+        xp_bonus=body.xp_bonus,
+        start_date=body.start_date,
+        end_date=body.end_date,
+        is_active=True,
+    )
+    session.add(linha)
+    await session.commit()
+    await session.refresh(linha)
+    return _resposta_de_desafio(linha, 0)
+
+
+@router.patch("/management/gamification/challenges/{challenge_id}", response_model=ChallengeResponse)
+async def update_challenge(
+    challenge_id: str,
+    body: ChallengeUpdate,
+    tenant_ctx: TenantContext = Depends(require_members_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Atualiza desafio da academia atual."""
+    resultado = await session.execute(
+        select(GymChallengeModel).where(
+            and_(
+                GymChallengeModel.id == challenge_id,
+                GymChallengeModel.gym_id == tenant_ctx.gym_id,
+            )
+        )
+    )
+    linha = resultado.scalar_one_or_none()
+    if not linha:
+        raise not_found_error("Challenge")
+
+    if body.type is not None:
+        _validar_tipo(body.type)
+        linha.type = body.type
+    if body.title is not None:
+        linha.title = body.title
+    if body.description is not None:
+        linha.description = body.description
+    if body.target is not None or body.xp_bonus is not None:
+        _validar_meta(
+            body.target if body.target is not None else linha.target,
+            body.xp_bonus if body.xp_bonus is not None else linha.xp_bonus,
+        )
+    if body.target is not None:
+        linha.target = body.target
+    if body.xp_bonus is not None:
+        linha.xp_bonus = body.xp_bonus
+    if body.start_date is not None:
+        linha.start_date = body.start_date
+    if body.end_date is not None:
+        linha.end_date = body.end_date
+    # Validado depois de aplicar: mudar só uma das pontas pode inverter o
+    # período contra a outra, que continua como estava.
+    _validar_periodo(linha.start_date, linha.end_date)
+    if body.is_active is not None:
+        linha.is_active = body.is_active
+    linha.updated_at = utc_now_naive()
+
+    await session.commit()
+    await session.refresh(linha)
+    contagem = await _contagem_de_participantes(session, [linha.id])
+    return _resposta_de_desafio(linha, contagem.get(linha.id, 0))
 
 
 # =============================================================================

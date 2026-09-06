@@ -36,6 +36,7 @@ from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.errors import validation_error
 from app.core.logger import logger
+from app.models.marketplace import ProfessionalContractModel
 from app.models.payment import METODOS, InvoiceModel
 from app.models.user import UserModel
 from app.services import payments as provedores
@@ -91,6 +92,34 @@ def _resposta_de_cobranca(linha: InvoiceModel) -> InvoiceResponse:
         created_at=linha.created_at.isoformat(),
         paid_at=linha.paid_at.isoformat() if linha.paid_at else None,
     )
+
+
+async def _refletir_no_contrato(linha: InvoiceModel, novo_status: str, session: AsyncSession) -> None:
+    """Espelha no contrato o que aconteceu com a fatura que o paga.
+
+    A consultoria contratada fica `pending_payment` até aqui. Sem este passo, o
+    contrato existiria, a cobrança seria paga e o cliente continuaria sem
+    acesso — que é o mesmo que não ter construído a contratação.
+    """
+    resultado = await session.execute(
+        select(ProfessionalContractModel).where(ProfessionalContractModel.invoice_id == linha.id)
+    )
+    contrato = resultado.scalar_one_or_none()
+    if contrato is None:
+        return
+
+    if novo_status == "paid":
+        contrato.status = "active"
+    elif novo_status in ("failed", "canceled", "refunded"):
+        # Contrato já ativo não é derrubado por um estorno automático: quem
+        # devolve dinheiro de consultoria já prestada resolve caso a caso.
+        if contrato.status != "active" or novo_status == "refunded":
+            contrato.status = "canceled"
+    else:
+        return
+
+    contrato.updated_at = utc_now_naive()
+    session.add(contrato)
 
 
 @router.post("/payments/checkout-session", response_model=CheckoutResponse)
@@ -231,6 +260,7 @@ async def payments_webhook(
     linha.updated_at = utc_now_naive()
     if novo_status == "paid" and linha.paid_at is None:
         linha.paid_at = utc_now_naive()
+    await _refletir_no_contrato(linha, novo_status, session)
     await session.commit()
 
     return {"received": True, "updated": True}

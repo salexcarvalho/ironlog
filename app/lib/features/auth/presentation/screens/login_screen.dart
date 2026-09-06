@@ -421,6 +421,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           }
         },
       );
+
+      // Depois do restore, nunca antes: o aparelho pode ter treino gravado
+      // offline, e enviar antes de restaurar mandaria uma sequência zerada
+      // sobre a que já estava na nuvem. Aqui o estado local já é o mais
+      // completo dos dois.
+      await ref.read(cloudBackupServiceProvider).enviarPendentes();
     }
 
     if (!mounted) return;

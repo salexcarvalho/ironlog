@@ -61,11 +61,16 @@ class CloudSyncService {
   DateTime? get lastSyncAt => _lastSyncAt;
 
   /// Push local changes to cloud.
+  ///
+  /// `streak` e `level` são opcionais porque nem todo aparelho tem progressão
+  /// para enviar. Eram obrigatórios, e um aparelho recém-instalado — que ainda
+  /// não restaurou — mandava sequência zerada, sobrescrevendo na nuvem a
+  /// sequência corrente de quem estava treinando havia semanas.
   Future<Either<Failure, SyncResult>> push({
     required List<WorkoutSession> sessions,
     required List<WorkoutTemplate> templates,
-    required Streak streak,
-    required UserLevel level,
+    Streak? streak,
+    UserLevel? level,
   }) async {
     if (!isSyncEnabled) {
       return const Left(PremiumRequiredFailure());
@@ -97,28 +102,32 @@ class CloudSyncService {
       }
 
       // Add streak
-      operations.add({
-        'type': 'update',
-        'entity': 'streak',
-        'id': streak.id,
-        'data': {
-          'current_streak': streak.currentStreak,
-          'longest_streak': streak.longestStreak,
-          'last_workout_date': streak.lastWorkoutDate?.toIso8601String(),
-        },
-        'local_timestamp': DateTime.now().toIso8601String(),
-      });
+      if (streak != null) {
+        operations.add({
+          'type': 'update',
+          'entity': 'streak',
+          'id': streak.id,
+          'data': {
+            'current_streak': streak.currentStreak,
+            'longest_streak': streak.longestStreak,
+            'last_workout_date': streak.lastWorkoutDate?.toIso8601String(),
+          },
+          'local_timestamp': DateTime.now().toIso8601String(),
+        });
+      }
 
       // O nível vinha como parâmetro obrigatório de `push` e nunca era
       // enviado: XP e nível não saíam do aparelho. Quem reinstalava o app ou
       // trocava de celular perdia a progressão inteira.
-      operations.add({
-        'type': 'update',
-        'entity': 'user_level',
-        'id': level.id,
-        'data': _levelToMap(level),
-        'local_timestamp': DateTime.now().toIso8601String(),
-      });
+      if (level != null) {
+        operations.add({
+          'type': 'update',
+          'entity': 'user_level',
+          'id': level.id,
+          'data': _levelToMap(level),
+          'local_timestamp': DateTime.now().toIso8601String(),
+        });
+      }
 
       final response = await _client.post(
         Uri.parse('$_baseUrl/sync/push'),
@@ -155,6 +164,7 @@ class CloudSyncService {
           syncedTemplates: templates.length - modelosRecusados,
           conflicts: _quantidade(corpo['conflicts']),
           failed: recusados.length,
+          rejectedIds: recusados,
           lastSyncAt: _lastSyncAt!,
         ));
       } else {
@@ -387,6 +397,7 @@ class SyncResult {
     required this.conflicts,
     required this.lastSyncAt,
     this.failed = 0,
+    this.rejectedIds = const {},
   });
   final int syncedSessions;
   final int syncedTemplates;
@@ -395,5 +406,11 @@ class SyncResult {
   /// Operações que o servidor recusou. Ficavam invisíveis: o app contava o que
   /// tinha enviado, não o que tinha sido aceito.
   final int failed;
+
+  /// Quais foram recusadas, pelo id local. A contagem sozinha não basta para
+  /// quem precisa marcar o que subiu: sem os ids, ou se marca tudo — e o
+  /// recusado nunca mais é tentado — ou não se marca nada, e o aparelho reenvia
+  /// o histórico inteiro a cada treino.
+  final Set<String> rejectedIds;
   final DateTime lastSyncAt;
 }

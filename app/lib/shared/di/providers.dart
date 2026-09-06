@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/branding/runtime_branding.dart';
 import '../../core/config/tenant_config.dart';
+import '../../core/services/cloud_backup_service.dart';
 import '../../core/services/cloud_restore_service.dart';
 import '../../core/services/health_sync_service.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
@@ -149,6 +150,13 @@ final tenantConfigProvider = Provider<TenantConfig>((ref) {
 final cloudRestoreServiceProvider = Provider<CloudRestoreService>((ref) {
   final database = ref.watch(databaseProvider);
   return CloudRestoreService(database);
+});
+
+/// Envio do que ainda está só no aparelho. O par do restore: sem ele, o app
+/// restaurava de uma nuvem que nunca recebia nada.
+final cloudBackupServiceProvider = Provider<CloudBackupService>((ref) {
+  final database = ref.watch(databaseProvider);
+  return CloudBackupService(database);
 });
 
 /// Health/Fit sync service.

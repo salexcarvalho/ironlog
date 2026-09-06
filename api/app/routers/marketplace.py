@@ -1,6 +1,7 @@
 """IronLog API — Marketplace router for professional profiles."""
 
 import uuid
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -10,9 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.errors import validation_error
 from app.models.consultation import ConsultationModel
-from app.models.marketplace import ProfessionalProfileModel, ProfessionalReviewModel
+from app.models.marketplace import (
+    PLANOS_DE_CONTRATO,
+    STATUS_QUE_BLOQUEIAM_NOVO,
+    ProfessionalContractModel,
+    ProfessionalProfileModel,
+    ProfessionalReviewModel,
+)
+from app.models.payment import InvoiceModel
 from app.models.user import UserModel
+from app.services import payments as provedores
 
 router = APIRouter()
 
@@ -387,3 +397,150 @@ async def upsert_professional_review(
             "professional_rating_count": perfil.rating_count,
         },
     }
+
+
+# ── Contratação de consultoria (`API_PLAN.md` §8.1) ──
+
+
+class ContractProfessionalRequest(BaseModel):
+    """Corpo de `POST .../contract`.
+
+    A spec ilustra o corpo com `payment_method_id: "pm_card_visa"`, que
+    pressupõe cartão salvo e tokenizado. Não é o fluxo desta API: a cobrança
+    nasce como sessão de checkout, e quem paga vai à URL devolvida. Aceitar um
+    `payment_method_id` que o handler ignorasse seria pior que não aceitá-lo —
+    o cliente acharia ter escolhido a forma de pagamento. Aqui se escolhe o
+    **método**, como em `POST /payments/checkout-session`.
+    """
+
+    plan: str = Field(description=" | ".join(PLANOS_DE_CONTRATO))
+    method: str = Field(default="pix", description="pix | boleto | card")
+
+
+class ContractProfessionalResponse(BaseModel):
+    contract_id: str
+    status: str
+    plan: str
+    sessions_included: int
+    starts_at: str
+    ends_at: str
+    amount_cents: int
+    currency: str
+    invoice_id: str
+    checkout_url: str | None
+
+
+@router.post("/marketplace/professionals/{professional_id}/contract", status_code=201)
+async def contract_professional(
+    professional_id: str,
+    body: ContractProfessionalRequest,
+    user: UserModel = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> ContractProfessionalResponse:
+    """Contrata um profissional: cria o contrato e a cobrança que o ativa.
+
+    Três decisões que valem mais que o resto do handler:
+
+    **O contrato nasce `pending_payment`.** O exemplo da spec mostra
+    `status: "active"` já na resposta da contratação. Isso entregaria a
+    consultoria a quem apenas abriu a tela de pagamento. A ativação é do
+    webhook do provedor, no mesmo lugar onde a fatura vira `paid`.
+
+    **O preço vem do perfil.** `session_price_brl` é o que o profissional
+    cadastra; o plano diz quantas sessões. Profissional que não publicou preço
+    não pode ser contratado — cobrar um valor arbitrado pela plataforma seria
+    inventar o preço de outra pessoa.
+
+    **Contrato vigente bloqueia um segundo.** Sem isso, dois toques no botão
+    viram duas cobranças.
+    """
+    if body.plan not in PLANOS_DE_CONTRATO:
+        raise validation_error(f"Plano inválido: {body.plan}. Use um de: {', '.join(PLANOS_DE_CONTRATO)}.")
+
+    perfil = await _buscar_perfil(session, professional_id)
+
+    if perfil.user_id == user.id:
+        raise validation_error("Não é possível contratar a si mesmo.")
+    if not perfil.is_active:
+        raise validation_error("Este profissional não está aceitando contratações.")
+    if not perfil.session_price_brl:
+        raise validation_error("Este profissional ainda não publicou o preço da sessão.")
+
+    vigente = (
+        await session.execute(
+            select(ProfessionalContractModel).where(
+                ProfessionalContractModel.professional_profile_id == perfil.id,
+                ProfessionalContractModel.client_user_id == user.id,
+                ProfessionalContractModel.status.in_(STATUS_QUE_BLOQUEIAM_NOVO),
+            )
+        )
+    ).scalar_one_or_none()
+    if vigente is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Já existe um contrato {vigente.status} com este profissional.",
+        )
+
+    sessoes, dias = PLANOS_DE_CONTRATO[body.plan]
+    # Centavos são inteiros o caminho inteiro: `session_price_brl` é float, e
+    # 149.90 * 4 em ponto flutuante não fecha a conta com o que é cobrado.
+    valor_em_centavos = round(perfil.session_price_brl * 100) * sessoes
+
+    agora = utc_now_naive()
+    descricao = f"Consultoria com {perfil.display_name} — {sessoes} sessão(ões)"
+    try:
+        provedor, criada = await provedores.criar_cobranca(
+            metodo=body.method,
+            descricao=descricao,
+            valor_em_centavos=valor_em_centavos,
+            moeda="BRL",
+            email=user.email,
+            referencia_do_cliente=user.id,
+            vencimento=(agora + timedelta(days=3)).date().isoformat(),
+        )
+    except provedores.PagamentoIndisponivelError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+    fatura = InvoiceModel(
+        id=f"inv_{uuid.uuid4().hex[:12]}",
+        user_id=user.id,
+        provider=provedor,
+        provider_payment_id=criada.provider_payment_id,
+        method=body.method,
+        amount_cents=valor_em_centavos,
+        currency="BRL",
+        status="pending",
+        description=descricao,
+        checkout_url=criada.checkout_url,
+    )
+    session.add(fatura)
+
+    contrato = ProfessionalContractModel(
+        id=f"con_{uuid.uuid4().hex[:12]}",
+        professional_profile_id=perfil.id,
+        client_user_id=user.id,
+        plan=body.plan,
+        sessions_included=sessoes,
+        amount_cents=valor_em_centavos,
+        currency="BRL",
+        status="pending_payment",
+        invoice_id=fatura.id,
+        starts_at=agora,
+        ends_at=agora + timedelta(days=dias),
+    )
+    session.add(contrato)
+    await session.commit()
+    await session.refresh(contrato)
+
+    return ContractProfessionalResponse(
+        contract_id=contrato.id,
+        status=contrato.status,
+        plan=contrato.plan,
+        sessions_included=contrato.sessions_included,
+        starts_at=contrato.starts_at.isoformat(),
+        ends_at=contrato.ends_at.isoformat(),
+        amount_cents=contrato.amount_cents,
+        currency=contrato.currency,
+        invoice_id=fatura.id,
+        checkout_url=fatura.checkout_url,
+    )

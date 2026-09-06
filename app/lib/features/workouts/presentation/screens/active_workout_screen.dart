@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/cloud_backup_service.dart';
 import '../../../../core/utils/unit_conversion.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../community/presentation/screens/workout_share_screen.dart';
@@ -419,6 +420,20 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 
           // Check achievements
           await gamificationRepo.checkAndUnlockAchievements(session);
+
+          // Sobe o treino recém-salvo. Sem esta chamada o `push` do
+          // `CloudSyncService` não tinha nenhum chamador: o treino ficava só no
+          // aparelho e uma restauração em outro celular vinha vazia.
+          //
+          // Sem `await` de propósito: o treino já está gravado localmente e a
+          // sessão pendente continua marcada para o próximo envio, então
+          // esperar a rede só serviria para segurar a tela de resumo. Falha de
+          // backup também não vira aviso — o usuário não pode fazer nada a
+          // respeito e o dado dele não está em risco.
+          //
+          // O serviço é lido antes de soltar o futuro: `ref` não pode ser
+          // tocado depois do `dispose`, e o `pop` logo abaixo descarta a tela.
+          unawaited(_enviarParaNuvem(ref.read(cloudBackupServiceProvider)));
         },
       );
 
@@ -436,6 +451,16 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  Future<void> _enviarParaNuvem(CloudBackupService backup) async {
+    try {
+      await backup.enviarPendentes();
+    } catch (_) {
+      // `enviarPendentes` já devolve o erro como `Left`; este catch é a rede de
+      // segurança de um `unawaited`, onde uma exceção escapada derrubaria a
+      // zona do app inteiro.
     }
   }
 

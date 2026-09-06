@@ -50,10 +50,6 @@ NAO_CONSTRUIDAS = {
     "POST /api/v1/ai/analyze-form": "IA não implementada — envia foto do usuário ao provedor",
     "POST /api/v1/ai/chat": "IA não implementada",
     "POST /api/v1/ai/smart-log-exercise": "IA não implementada",
-    # Contratar profissional: o bloqueio era a escolha do provedor, que já foi
-    # feita (Asaas e Stripe, roteados pelo método). Falta a tabela de contrato e
-    # o vínculo com a cobrança — construção pendente, não decisão pendente.
-    "POST /api/v1/professionals/:id/contract": "pendente — tabela de contrato e vínculo com a cobrança",
 }
 
 #: Rota construída em caminho diferente do especificado. Chave é o que o
@@ -63,6 +59,11 @@ CAMINHO_DIVERGENTE = {
     "GET /api/v1/professionals": "GET /api/v1/marketplace/professionals",
     "GET /api/v1/professionals/:id": "GET /api/v1/marketplace/professionals/{professional_id}",
     "GET /api/v1/professionals/:id/reviews": "GET /api/v1/marketplace/professionals/{professional_id}/reviews",
+    # Construída junto das irmãs, sob o mesmo prefixo: quem lista e abre o
+    # perfil em `/marketplace/professionals` contrata no mesmo lugar. Servir
+    # esta em `/professionals` deixaria o cliente com dois prefixos para o
+    # mesmo recurso.
+    "POST /api/v1/professionals/:id/contract": ("POST /api/v1/marketplace/professionals/{professional_id}/contract"),
 }
 
 

@@ -280,7 +280,6 @@ async def _process_create_op(op, user_id: str, session: AsyncSession) -> SyncedI
             return SyncedItem(local_id=op.id, server_id=op.id, status="error")
 
         requested_id = data.get("id") or op.id
-        server_id = requested_id
 
         existing = await session.execute(
             select(WorkoutSessionModel).where(
@@ -289,10 +288,15 @@ async def _process_create_op(op, user_id: str, session: AsyncSession) -> SyncedI
             )
         )
         if existing.scalar_one_or_none() is not None:
-            server_id = f"ws_{uuid.uuid4().hex[:12]}"
+            # `create` de um id que já é do próprio usuário é retry de rede, não
+            # treino novo: a resposta anterior se perdeu no caminho e o aparelho
+            # reenviou. Aqui isso gerava um segundo registro com id sorteado, e o
+            # treino duplicado passava a contar em histórico, volume e ranking.
+            # Quem edita manda `type=update`; `create` repetido não muda nada.
+            return SyncedItem(local_id=op.id, server_id=requested_id, status="ok")
 
         session_model = WorkoutSessionModel(
-            id=server_id,
+            id=requested_id,
             user_id=user_id,
             template_id=data.get("template_id"),
             name=data.get("name", "Workout"),

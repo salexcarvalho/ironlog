@@ -130,9 +130,12 @@ def test_create_repetido_e_idempotente(client: TestClient):
     session_id = _push_session(client, headers, name="Antes", volume=100.0)
     _push_session(client, headers, session_id=session_id, name="Depois", volume=250.0)
 
-    sessions = [s for s in _pull_sessions(client, headers) if s["id"] == session_id]
-    assert len(sessions) == 1, f"create repetido duplicou: {sessions}"
-    assert sessions[0]["name"] == "Antes", "create de id existente é retry, não edição — quem edita manda type=update"
+    # Filtrar pelo id enviado não prova nada: a duplicata nascia com um id
+    # sorteado (`ws_<uuid>`) e sumia do filtro. A contagem tem que ser do total.
+    todas = _pull_sessions(client, headers)
+    assert len(todas) == 1, f"create repetido duplicou: {[s['id'] for s in todas]}"
+    assert todas[0]["id"] == session_id
+    assert todas[0]["name"] == "Antes", "create de id existente é retry, não edição — quem edita manda type=update"
 
 
 def test_update_sobrescreve_a_sessao(client: TestClient):

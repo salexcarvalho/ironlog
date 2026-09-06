@@ -979,6 +979,11 @@ async def _write_audit_log(
     session.add(log)
 
 
+def _ator(tenant_ctx: TenantContext) -> str | None:
+    """Quem está por trás da requisição, para o log de auditoria (`PDR.md` FR-096)."""
+    return tenant_ctx.membership.user_id if tenant_ctx.membership else None
+
+
 async def _build_privacy_export_payload(
     session: AsyncSession,
     request: PrivacyRequestModel,
@@ -1946,7 +1951,17 @@ async def delete_exercise(
     if ex.gym_id not in (None, tenant_ctx.gym_id):
         raise HTTPException(status_code=403, detail="Exercise does not belong to current gym")
 
+    nome_apagado = ex.name
     await session.delete(ex)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="exercise",
+        action="delete",
+        resource_id=exercise_id,
+        payload={"name": nome_apagado},
+    )
     await session.commit()
     return {"success": True}
 
@@ -2295,7 +2310,17 @@ async def delete_template(
     for item in items_result.scalars().all():
         await session.delete(item)
 
+    nome_apagado = template.name
     await session.delete(template)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="workout_template",
+        action="delete",
+        resource_id=template_id,
+        payload={"name": nome_apagado},
+    )
     await session.commit()
     return {"success": True}
 
@@ -3063,6 +3088,15 @@ async def update_whitelabel(
         )
         session.add(branding)
 
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="gym_branding",
+        action="update",
+        resource_id=branding.id,
+        payload=body.model_dump(exclude_none=True),
+    )
     await session.commit()
     await session.refresh(branding)
 
@@ -3394,6 +3428,18 @@ async def update_permissions_matrix(
             )
         )
 
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="permission_matrix",
+        action="update",
+        payload={
+            "roles": sorted(touched_roles),
+            "granted": sorted(f"{r}:{res}:{a}" for r, res, a in to_add),
+            "revoked": sorted(f"{row.role}:{row.resource}:{row.action}" for row in to_delete),
+        },
+    )
     await session.commit()
     return await get_permissions_matrix(tenant_ctx=tenant_ctx, session=session)
 
@@ -3415,6 +3461,15 @@ async def create_permission(
         action=body.action,
     )
     session.add(p)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="permission",
+        action="create",
+        resource_id=p.id,
+        payload={"role": p.role, "resource": p.resource, "action": p.action},
+    )
     await session.commit()
     await session.refresh(p)
     return PermissionResponse(id=p.id, role=p.role, resource=p.resource, action=p.action)
@@ -3432,7 +3487,17 @@ async def delete_permission(
     p = result.scalar_one_or_none()
     if not p:
         raise not_found_error("Permission")
+    revogada = {"role": p.role, "resource": p.resource, "action": p.action}
     await session.delete(p)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="permission",
+        action="delete",
+        resource_id=permission_id,
+        payload=revogada,
+    )
     await session.commit()
     return {"success": True}
 
@@ -3484,6 +3549,15 @@ async def update_settings(
         )
         session.add(row)
 
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="gym_settings",
+        action="update",
+        resource_id=row.id,
+        payload=body.model_dump(),
+    )
     await session.commit()
     await session.refresh(row)
     return GymSettingsResponse(

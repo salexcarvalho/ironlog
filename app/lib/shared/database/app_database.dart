@@ -330,6 +330,31 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// Apaga tudo o que pertence a uma pessoa, preservando os catálogos.
+  ///
+  /// Existe por causa da troca de conta no mesmo aparelho. O logout limpa a
+  /// sessão e não tocava no banco: quem entrasse depois via o histórico, a
+  /// sequência, o nível e as conquistas de quem saiu. Com o envio para a nuvem
+  /// ligado, ficou pior que exibição indevida — os treinos da pessoa anterior
+  /// subiam para a conta de quem entrou.
+  ///
+  /// Grupos musculares, exercícios e o catálogo de conquistas ficam: são dados
+  /// de referência, iguais para todo mundo, e apagá-los só forçaria um novo
+  /// seed.
+  Future<void> limparDadosDoUsuario() async {
+    await transaction(() async {
+      await delete(workoutSessionExercises).go();
+      await delete(workoutSessions).go();
+      await delete(workoutTemplateExercises).go();
+      await delete(workoutTemplates).go();
+      await delete(userAchievements).go();
+      await delete(streaks).go();
+      await delete(userLevels).go();
+      await delete(userProfile).go();
+      await delete(healthDailyMetrics).go();
+    });
+  }
+
   /// Seed default achievements, inserting only missing codes.
   Future<void> seedAchievements() async {
     final existing = await (select(achievements)).get();

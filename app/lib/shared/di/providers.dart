@@ -13,6 +13,7 @@ import '../../core/config/tenant_config.dart';
 import '../../core/services/cloud_backup_service.dart';
 import '../../core/services/cloud_restore_service.dart';
 import '../../core/services/health_sync_service.dart';
+import '../../core/services/troca_de_conta_service.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/entities/auth_session.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
@@ -157,6 +158,12 @@ final cloudRestoreServiceProvider = Provider<CloudRestoreService>((ref) {
 final cloudBackupServiceProvider = Provider<CloudBackupService>((ref) {
   final database = ref.watch(databaseProvider);
   return CloudBackupService(database);
+});
+
+/// Guarda contra dado de uma conta aparecer na seguinte, no mesmo aparelho.
+final trocaDeContaServiceProvider = Provider<TrocaDeContaService>((ref) {
+  final database = ref.watch(databaseProvider);
+  return TrocaDeContaService(database);
 });
 
 /// Health/Fit sync service.

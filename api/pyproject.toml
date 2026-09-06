@@ -158,6 +158,7 @@ markers = [
     "smoke: subida da app e rotas de saude",
     "migration: historico do alembic constroi o schema sozinho (bloqueador de deploy)",
     "spec: rotas declaradas no API_PLAN.md existem ou estao inventariadas",
+    "client: rotas que o dashboard chama existem na API",
 ]
 
 [tool.mypy]

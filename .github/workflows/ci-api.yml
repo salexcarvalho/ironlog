@@ -118,7 +118,7 @@ jobs:
       # deixa de ser silenciosa.
       - name: Bloqueadores de release (SPECS 4.7)
         run: |
-          cd api && pytest -m "tenant or rbac or lgpd or contract or spec" -q
+          cd api && pytest -m "tenant or rbac or lgpd or contract or spec or client" -q
         env:
           # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
           # o esquema como rede de segurança, mas o CI não deve depender disso.

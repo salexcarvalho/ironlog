@@ -119,6 +119,7 @@ module = [
     "app.models.sync",
     "app.routers.admin",
     "app.routers.ai",
+    "app.routers.ai_analysis",
     "app.routers.auth",
     "app.routers.branding",
     "app.routers.challenges",

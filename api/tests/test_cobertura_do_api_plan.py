@@ -42,15 +42,14 @@ METODOS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 #: Rotas que o `API_PLAN.md` especifica e a API não expõe. O motivo importa
 #: mais que a lista: sem ele, isto vira um jeito de calar o teste.
 NAO_CONSTRUIDAS = {
-    # §9 — sete rotas de IA especificadas, uma construída (em outro caminho,
-    # ver CAMINHO_DIVERGENTE). As seis abaixo dependem de decisão de produto
-    # sobre custo por chamada e sobre o que pode ser enviado ao provedor.
-    "GET /api/v1/ai/weekly-insights": "IA não implementada",
+    # §9 — sete rotas de IA especificadas. Quatro existem: `generate-workout-plan`
+    # (em outro caminho, ver CAMINHO_DIVERGENTE) e as três de análise, que saem
+    # de regra sobre o histórico do próprio usuário, sem modelo e sem custo por
+    # chamada. As três abaixo precisam de provedor: gastam por requisição, e uma
+    # delas envia foto do usuário para fora.
     "POST /api/v1/ai/analyze-form": "IA não implementada — envia foto do usuário ao provedor",
     "POST /api/v1/ai/chat": "IA não implementada",
-    "POST /api/v1/ai/detect-plateau": "IA não implementada",
     "POST /api/v1/ai/smart-log-exercise": "IA não implementada",
-    "POST /api/v1/ai/suggest-progression": "IA não implementada",
     # Pagamentos: bloqueado na escolha do provedor. `POST /payments/webhook`
     # não pode ser escrito sem saber o formato e a assinatura de quem chama.
     "GET /api/v1/payments/invoices": "bloqueado — provedor de pagamento não escolhido",

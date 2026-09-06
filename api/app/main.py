@@ -202,6 +202,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     from app.routers import (
         admin,
         ai,
+        ai_analysis,
         auth,
         branding,
         challenges,
@@ -259,6 +260,11 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     )
     app.include_router(
         ai.router,
+        prefix=settings.api_prefix,
+        tags=["AI"],
+    )
+    app.include_router(
+        ai_analysis.router,
         prefix=settings.api_prefix,
         tags=["AI"],
     )

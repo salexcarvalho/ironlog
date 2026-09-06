@@ -119,6 +119,30 @@ class Settings(BaseSettings):
     # ── Premium / Billing ──
     revenuecat_webhook_secret: str | None = None
 
+    # ── Pagamentos ──
+    #
+    # Dois provedores, roteados pelo método que o cliente pede: Pix e boleto vão
+    # para o Asaas, cartão para o Stripe. Quem chama pede o método, não o
+    # gateway — trocar de provedor depois não mexe no app nem no dashboard.
+    #
+    # Todos com default `None`. Sem credencial, a rota de checkout recusa com
+    # 503 e diz o que falta, em vez de estourar na chamada externa; e o webhook
+    # daquele provedor recusa a requisição, em vez de aceitar sem conferir de
+    # quem veio.
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    stripe_base_url: str = "https://api.stripe.com/v1"
+    #: Janela de tolerância do `t=` do `Stripe-Signature`, em segundos. É o
+    #: padrão das bibliotecas oficiais, e existe para que uma requisição
+    #: capturada não possa ser reenviada depois.
+    stripe_webhook_tolerance_seconds: int = 300
+
+    asaas_api_key: str | None = None
+    #: Token estático que o Asaas devolve no header `asaas-access-token`. É
+    #: configurado no cadastro do webhook e precisa ter mais de 32 caracteres.
+    asaas_webhook_token: str | None = None
+    asaas_base_url: str = "https://api.asaas.com/v3"
+
     # ── AI Providers ──
     ai_provider: str = "openrouter"  # openrouter | openai
     openrouter_api_key: str | None = None

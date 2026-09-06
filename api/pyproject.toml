@@ -131,6 +131,7 @@ module = [
     "app.routers.marketplace",
     "app.routers.mcp",
     "app.routers.overview_v2",
+    "app.routers.payments",
     "app.routers.premium",
     "app.routers.professional",
     "app.routers.referrals",

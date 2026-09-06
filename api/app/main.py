@@ -214,6 +214,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         marketplace,
         mcp,
         overview_v2,
+        payments,
         premium,
         professional,
         referrals,
@@ -235,6 +236,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     app.include_router(premium.router, prefix=settings.api_prefix, tags=["Premium & Analytics"])
     app.include_router(gamification.router, prefix=settings.api_prefix, tags=["Gamification"])
     app.include_router(challenges.router, prefix=settings.api_prefix, tags=["Challenges"])
+    app.include_router(payments.router, prefix=settings.api_prefix, tags=["Payments"])
     app.include_router(social.router, prefix=settings.api_prefix, tags=["Social & Community"])
     app.include_router(referrals.router, prefix=settings.api_prefix, tags=["Referrals"])
     app.include_router(marketplace.router, prefix=settings.api_prefix, tags=["Marketplace"])

@@ -50,12 +50,10 @@ NAO_CONSTRUIDAS = {
     "POST /api/v1/ai/analyze-form": "IA não implementada — envia foto do usuário ao provedor",
     "POST /api/v1/ai/chat": "IA não implementada",
     "POST /api/v1/ai/smart-log-exercise": "IA não implementada",
-    # Pagamentos: bloqueado na escolha do provedor. `POST /payments/webhook`
-    # não pode ser escrito sem saber o formato e a assinatura de quem chama.
-    "GET /api/v1/payments/invoices": "bloqueado — provedor de pagamento não escolhido",
-    "POST /api/v1/payments/checkout-session": "bloqueado — provedor de pagamento não escolhido",
-    "POST /api/v1/payments/webhook": "bloqueado — provedor de pagamento não escolhido",
-    "POST /api/v1/professionals/:id/contract": "bloqueado — depende do fluxo de cobrança",
+    # Contratar profissional: o bloqueio era a escolha do provedor, que já foi
+    # feita (Asaas e Stripe, roteados pelo método). Falta a tabela de contrato e
+    # o vínculo com a cobrança — construção pendente, não decisão pendente.
+    "POST /api/v1/professionals/:id/contract": "pendente — tabela de contrato e vínculo com a cobrança",
 }
 
 #: Rota construída em caminho diferente do especificado. Chave é o que o

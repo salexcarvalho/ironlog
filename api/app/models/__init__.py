@@ -16,6 +16,7 @@ from app.models.management import (
 )
 from app.models.marketplace import ProfessionalProfileModel, ProfessionalReviewModel
 from app.models.password_reset import PasswordResetToken
+from app.models.payment import InvoiceModel
 from app.models.privacy import AuditLogModel, PrivacyRequestModel
 from app.models.referral import ReferralClaimModel, ReferralCodeModel
 from app.models.social import (
@@ -79,6 +80,7 @@ __all__ = [
     "ChallengeParticipantModel",
     "GymAchievementModel",
     "GymChallengeModel",
+    "InvoiceModel",
     "UserAchievementModel",
     "GymXPRuleModel",
     "BaseModel",

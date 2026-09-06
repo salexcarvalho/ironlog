@@ -7,7 +7,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: ironlog-api
+    # Sem `container_name`: o overlay de produção escala este serviço, e o
+    # Compose recusa o projeto inteiro quando um serviço com nome fixo pede
+    # réplicas — `can't set container_name and api as container name must be
+    # unique`. O comando de deploy documentado no cabeçalho do overlay não
+    # subia por causa disto. Quem precisa do nome usa a imagem, que continua
+    # sendo `ironlog-api`.
     ports:
       - "9500:8000"
     environment:
@@ -37,6 +42,51 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
+
+  # ── Celery ──
+  #
+  # `PDR.md` FR-097 promete retenção **programada**. A rotina existia, tinha
+  # teste, e só rodava por `make privacy-maintenance`, digitado à mão: este
+  # arquivo — o compose que o deploy de produção estende — não tinha worker nem
+  # beat. Sem os dois no ar, a agenda do Celery não dispara nada, e dado que a
+  # política manda apagar fica no banco.
+  #
+  # São dois processos porque fazem coisas diferentes: `beat` só decide a hora e
+  # publica a mensagem; `worker` é quem executa. Rodar dois `beat` duplicaria
+  # cada execução, então ele fica em uma réplica.
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A app.workers worker -l info
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/ironlog
+      - DATABASE_URL_SYNC=postgresql://postgres:postgres@postgres:5432/ironlog
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - ironlog-network
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A app.workers beat -l info
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/ironlog
+      - DATABASE_URL_SYNC=postgresql://postgres:postgres@postgres:5432/ironlog
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - ironlog-network
 
   # ── PostgreSQL ──
   postgres:

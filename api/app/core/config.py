@@ -119,6 +119,20 @@ class Settings(BaseSettings):
     # ── Premium / Billing ──
     revenuecat_webhook_secret: str | None = None
 
+    # ── Retenção de dados (`PDR.md` FR-097) ──
+    #
+    # A rotina de retenção existia em `app/scripts/privacy_maintenance.py`,
+    # com teste, e só rodava se alguém digitasse `make privacy-maintenance`.
+    # Não havia agendamento nenhum — nem no Celery, nem em cron de deploy —
+    # então, em produção, dado que a política manda apagar ficava lá.
+    #
+    # Hora em UTC do job diário. Madrugada por padrão: a rotina apaga e
+    # anonimiza em lote, e é melhor que não concorra com o horário de pico.
+    privacy_maintenance_hour_utc: int = 6
+    privacy_maintenance_minute_utc: int = 15
+    #: Desligar só faz sentido em ambiente onde o job roda por fora.
+    privacy_maintenance_enabled: bool = True
+
     # ── E-mail ──
     #
     # `POST /auth/forgot-password` gravava o token e chamava um stub: em

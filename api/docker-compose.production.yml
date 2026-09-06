@@ -30,6 +30,44 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Sem o `beat` no ar, a agenda de retenção do FR-097 não dispara. Uma réplica
+  # só: dois relógios publicariam a mesma execução duas vezes.
+  celery-beat:
+    build:
+      target: production
+    environment:
+      - DEBUG=false
+      - APP_ENV=production
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set (>= 32 chars)}
+    deploy:
+      replicas: 1
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  celery-worker:
+    build:
+      target: production
+    environment:
+      - DEBUG=false
+      - APP_ENV=production
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set (>= 32 chars)}
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   postgres:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ironlog_user}

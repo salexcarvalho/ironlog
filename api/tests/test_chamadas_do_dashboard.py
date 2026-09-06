@@ -122,3 +122,88 @@ def test_o_inventario_nao_esta_velho():
 def test_toda_entrada_tem_motivo():
     mudas = [rota for rota, motivo in SEM_ROTA.items() if not motivo or len(motivo) < 10]
     assert not mudas, f"sem motivo registrado: {mudas}"
+
+
+# ── Snapshot do OpenAPI que gera os tipos do dashboard ──
+#
+# `docs/platform-v2/05-openapi-typegen.md` pede, entre os critérios de aceite,
+# um "CI job that fails if the committed `openapi.json` snapshot differs from
+# what the API currently emits (prevents drift)". O `npm run typegen` existe, o
+# `CONTRIBUTING.md` documenta o procedimento — e o guarda nunca foi construído.
+#
+# Sem ele o snapshot envelheceu em silêncio por dois meses e meio: 29 rotas da
+# API não existiam nele e 5 rotas compartilhadas tinham mudado de forma. Tipo
+# gerado de snapshot velho não erra alto — ele descreve um contrato que a API
+# não cumpre mais, e o TypeScript aprova.
+
+SNAPSHOT_DO_DASHBOARD = RAIZ_DO_REPO / "dashboard" / "openapi.json"
+
+COMO_ATUALIZAR = (
+    "Regenere com o procedimento do CONTRIBUTING.md (seção 'Atualizando os tipos "
+    "da API'): gerar `dashboard/openapi.json` a partir de `app.openapi()`, rodar "
+    "`npm run typegen` no dashboard e commitar os dois arquivos."
+)
+
+
+def _snapshot() -> dict:
+    import json
+
+    assert SNAPSHOT_DO_DASHBOARD.exists(), f"{SNAPSHOT_DO_DASHBOARD} sumiu — {COMO_ATUALIZAR}"
+    return json.loads(SNAPSHOT_DO_DASHBOARD.read_text(encoding="utf-8"))
+
+
+def test_o_snapshot_tem_todas_as_rotas_da_api():
+    """Rota nova na API sem snapshot novo = tipo que não existe no dashboard."""
+    atuais = set(app.openapi()["paths"])
+    no_snapshot = set(_snapshot()["paths"])
+
+    faltando = sorted(atuais - no_snapshot)
+    assert not faltando, f"{len(faltando)} rota(s) fora do snapshot: {faltando[:10]}. {COMO_ATUALIZAR}"
+
+
+def test_o_snapshot_nao_tem_rota_que_a_api_perdeu():
+    """O contrário também quebra: o dashboard fica com tipo de rota que sumiu."""
+    atuais = set(app.openapi()["paths"])
+    no_snapshot = set(_snapshot()["paths"])
+
+    sobrando = sorted(no_snapshot - atuais)
+    assert not sobrando, f"{len(sobrando)} rota(s) só no snapshot: {sobrando[:10]}. {COMO_ATUALIZAR}"
+
+
+def test_as_rotas_compartilhadas_tem_a_mesma_forma():
+    """Rota que continua existindo mas mudou de schema é o pior caso.
+
+    Nada quebra na compilação; a tela lê um campo que a API parou de mandar.
+    """
+
+    def achatar(doc: dict, no, visto: frozenset[str] = frozenset()):
+        """Resolve `$ref` para comparar forma, não nome de componente."""
+        if isinstance(no, dict):
+            if "$ref" in no:
+                alvo = no["$ref"]
+                if alvo in visto:
+                    return {"$ciclo": alvo}
+                componente: object = doc
+                for parte in alvo.lstrip("#/").split("/"):
+                    componente = componente.get(parte, {}) if isinstance(componente, dict) else {}
+                return achatar(doc, componente, visto | {alvo})
+            # Texto de documentação muda sem mudar contrato.
+            prosa = ("description", "title", "summary")
+            return {k: achatar(doc, v, visto) for k, v in sorted(no.items()) if k not in prosa}
+        if isinstance(no, list):
+            return [achatar(doc, item, visto) for item in no]
+        return no
+
+    atual = app.openapi()
+    snapshot = _snapshot()
+    divergentes = []
+    for caminho in sorted(set(atual["paths"]) & set(snapshot["paths"])):
+        for metodo in sorted(set(atual["paths"][caminho]) | set(snapshot["paths"][caminho])):
+            de_agora = atual["paths"][caminho].get(metodo)
+            do_snapshot = snapshot["paths"][caminho].get(metodo)
+            if de_agora is None or do_snapshot is None:
+                divergentes.append(f"{metodo.upper()} {caminho} (método só de um lado)")
+            elif achatar(atual, de_agora) != achatar(snapshot, do_snapshot):
+                divergentes.append(f"{metodo.upper()} {caminho}")
+
+    assert not divergentes, f"{len(divergentes)} rota(s) com contrato divergente: {divergentes[:10]}. {COMO_ATUALIZAR}"

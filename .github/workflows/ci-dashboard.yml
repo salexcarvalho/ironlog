@@ -75,6 +75,16 @@ jobs:
         run: |
           cd dashboard && npm test
 
+      # docs/platform-v2/05-openapi-typegen.md pede um passo que falhe quando os
+      # tipos gerados divergem do snapshot. O script `typegen:check` existia no
+      # package.json desde o scaffold e nunca foi chamado por ninguém; sem ele o
+      # `api-schema.d.ts` podia ficar velho em relação ao proprio openapi.json
+      # commitado ao lado. O snapshot vs. API de verdade e conferido na suite da
+      # API (tests/test_chamadas_do_dashboard.py), que tem o FastAPI em maos.
+      - name: Check generated API types
+        run: |
+          cd dashboard && npm run typegen:check
+
   test-e2e:
     name: Test E2E (Playwright)
     runs-on: ubuntu-latest

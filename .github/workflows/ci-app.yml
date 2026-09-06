@@ -68,6 +68,13 @@ jobs:
     name: Build Android (AAB)
     runs-on: ubuntu-latest
     needs: [analyze, test]
+    # `bundleRelease` levava 15 a 19 minutos e foi morto com SIGTERM (exit 143)
+    # em duas de tres execucoes, sempre no meio do build e sem erro nenhum no
+    # log — uma delas com "The runner has received a shutdown signal". Nao e
+    # codigo: o rerun do mesmo commit passou. O teto evita que um build travado
+    # segure o runner por seis horas; o cache e a repeticao abaixo tratam a
+    # janela em que o runner pode sumir.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -84,9 +91,31 @@ jobs:
       - name: Setup Android environment
         uses: android-actions/setup-android@v2
 
+      # Boa parte dos 15 minutos era download de dependencia do Gradle a cada
+      # execucao. `app/android/gradle.properties` desliga daemon, paralelismo e
+      # cache do Gradle — sao contornos para o Kotlin travar no Windows do
+      # ambiente de desenvolvimento, e vao junto no repositorio, entao valem
+      # tambem aqui. O cache de artefato nao depende deles.
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Build Android App Bundle
+        working-directory: app
         run: |
-          cd app && flutter build appbundle --release
+          # Uma repeticao: o build foi morto por SIGTERM duas vezes sem erro no
+          # log. Repetir um build que falhou de verdade so custa tempo — ele
+          # falha de novo pelo mesmo motivo, e dessa vez com a mensagem.
+          flutter build appbundle --release || {
+            echo "::warning::primeira tentativa terminou com $? — repetindo uma vez"
+            flutter build appbundle --release
+          }
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4

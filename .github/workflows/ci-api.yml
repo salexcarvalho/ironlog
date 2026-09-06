@@ -29,9 +29,15 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      # As dependencias do projeto entram junto. Sem elas o mypy nao encontra
+      # o SQLModel nem o FastAPI: tudo vira `Any`, e o modo estrito reprova cada
+      # modelo com "Class cannot subclass SQLModel (has type Any)". Eram 93
+      # erros que nao diziam nada sobre o codigo — so que o checador nao tinha
+      # os tipos para checar.
       - name: Install linting tools
         run: |
           pip install ruff mypy
+          cd api && pip install -e ".[dev]"
 
       # Eram dois `cd api` no mesmo `run`: o segundo rodava de dentro de api/ e
       # morria com "cd: api: No such file or directory", entao o lint nunca

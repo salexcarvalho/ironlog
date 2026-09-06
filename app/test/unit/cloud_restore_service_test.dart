@@ -461,7 +461,7 @@ void main() {
     test('segue has_more até o fim e grava todas as páginas', () async {
       servidorPagina([
         {
-          'workout_sessions': [sessaoRemota(id: 'ws_1')],
+          'workout_sessions': [sessaoRemota()],
           'workout_templates': [],
           'has_more': true,
           'next_cursor': 'cursor-1',
@@ -483,7 +483,7 @@ void main() {
     test('has_more sem cursor não vira laço infinito', () async {
       servidorPagina([
         {
-          'workout_sessions': [sessaoRemota(id: 'ws_1')],
+          'workout_sessions': [sessaoRemota()],
           'workout_templates': [],
           'has_more': true,
         },

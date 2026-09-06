@@ -119,6 +119,29 @@ class Settings(BaseSettings):
     # ── Premium / Billing ──
     revenuecat_webhook_secret: str | None = None
 
+    # ── E-mail ──
+    #
+    # `POST /auth/forgot-password` gravava o token e chamava um stub: em
+    # produção o "envio" era uma linha de log, e a resposta ao usuário dizia
+    # que o link tinha sido enviado. Quem esquecia a senha não recuperava a
+    # conta, e nada no sistema apontava isso.
+    #
+    # SMTP puro, da biblioteca padrão, em vez de SDK de um provedor: SES,
+    # SendGrid, Postmark e Mailgun falam SMTP, então trocar de fornecedor é
+    # trocar variável de ambiente.
+    #
+    # Sem `smtp_host` nada é enviado — e o log diz isso em WARNING, em vez de
+    # deixar a impressão de que funcionou.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = "no-reply@ironlog.app"
+    smtp_starttls: bool = True
+    smtp_timeout_seconds: int = 15
+    #: Base do link de redefinição. O token vai como parâmetro `token`.
+    password_reset_url_base: str = "https://app.ironlog.com.br/reset-password"
+
     # ── Pagamentos ──
     #
     # Dois provedores, roteados pelo método que o cliente pede: Pix e boleto vão

@@ -43,6 +43,7 @@ from app.services.auth_service import (
     hash_password,
     verify_password,
 )
+from app.services.email import enviar_redefinicao_de_senha
 
 router = APIRouter()
 
@@ -128,12 +129,20 @@ def _clear_auth_cookies(response: Response) -> None:
 
 
 async def _send_reset_email(email: str, token: str):
-    """Send password reset email (stub — integrate SES/SendGrid in production)."""
-    # TODO: integrate email provider
+    """Envia o e-mail de redefinição.
+
+    Era um stub: o corpo inteiro era um `logger.info`, e em produção nada saía.
+    A resposta da rota dizia "a reset link has been sent" para um link que não
+    tinha sido enviado, e quem esquecia a senha não recuperava a conta.
+
+    Em desenvolvimento o token continua indo para o log — é o que permite testar
+    o fluxo sem servidor de e-mail. Fora dele, sem SMTP configurado, o serviço
+    registra WARNING dizendo que o envio não aconteceu, em vez de deixar a
+    impressão de que funcionou.
+    """
     if settings.debug:
         logger.info("[DEV] Password reset token for %s: %s", email, token)
-    else:
-        logger.info("Password reset requested for %s", email)
+    await enviar_redefinicao_de_senha(email, token)
 
 
 async def _verify_google_id_token(id_token: str) -> dict:

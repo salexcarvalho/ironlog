@@ -68,6 +68,7 @@ from app.models.management import (
     GymXPRuleModel,
 )
 from app.models.marketplace import ProfessionalProfileModel
+from app.models.payment import InvoiceModel
 from app.models.privacy import AuditLogModel, PrivacyRequestModel
 from app.models.referral import ReferralClaimModel, ReferralCodeModel
 from app.models.social import CommunityTemplateModel
@@ -3521,13 +3522,35 @@ async def get_global_metrics(
     )
     workouts_week = workouts_result.scalar() or 0
 
-    # Revenue (placeholder — would need subscription tracking)
-    revenue = 0.0
+    # Receita do mês corrente: soma das faturas efetivamente pagas por quem é
+    # membro desta academia. Era `0.0` fixo, com um comentário dizendo que
+    # faltava acompanhar assinatura — e o dashboard exibia esse zero como se
+    # fosse a receita real da academia.
+    #
+    # O vínculo é pela associação, não por uma coluna na fatura: `invoices`
+    # tem `gym_id`, mas nem o checkout nem a contratação de consultoria o
+    # preenchem, então somar por ele daria zero de novo. Só entra `paid`: o
+    # que está `pending` é cobrança emitida, não dinheiro recebido.
+    inicio_do_mes = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    receita_result = await session.execute(
+        select(func.coalesce(func.sum(InvoiceModel.amount_cents), 0))
+        .select_from(InvoiceModel)
+        .join(GymMembershipModel, InvoiceModel.user_id == GymMembershipModel.user_id)
+        .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
+        .where(InvoiceModel.status == "paid")
+        .where(InvoiceModel.paid_at >= inicio_do_mes)
+    )
+    revenue = round((receita_result.scalar() or 0) / 100, 2)
 
     return {
         "active_members": active_members,
         "workouts_this_week": workouts_week,
         "estimated_revenue": revenue,
+        # Continuam zerados, e agora está dito por quê: `churn_rate` depende de
+        # uma definição de evasão que o produto ainda não fixou (quantos dias
+        # sem treinar contam?), e `nps_score` depende de uma pesquisa que não
+        # existe. Calcular qualquer coisa aqui seria inventar número para a
+        # academia decidir em cima.
         "churn_rate": 0.0,
         "nps_score": 0,
     }

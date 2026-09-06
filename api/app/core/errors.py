@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover - urllib3 vem junto com o SDK do MinIO
 # 500 cru sem envelope e sem `requestId`, e o dashboard, que lê o envelope,
 # quebrava na resposta. `StorageService._ensure_bucket` já tratava o caso — o
 # reconhecimento existia em um lugar do código e faltava no outro.
-ERROS_DE_STORAGE: tuple[type[BaseException], ...] = (S3Error, OSError, _Urllib3HTTPError)
+ERROS_DE_STORAGE: tuple[type[Exception], ...] = (S3Error, OSError, _Urllib3HTTPError)
 
 
 class APIError:

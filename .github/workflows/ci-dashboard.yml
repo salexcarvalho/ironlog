@@ -108,9 +108,11 @@ jobs:
         run: |
           cd api && pip install -e ".[dev]"
 
+      # A saida ia para o vazio: quando a API nao subia, o passo seguinte
+      # falhava com "a API nao respondeu" e nao havia como saber por que.
       - name: Start API
         run: |
-          cd api && nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 9500 &
+          cd api && nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 9500 > /tmp/api-e2e.log 2>&1 &
         env:
           # Banco descartável: o E2E cria grupos musculares que ficam gravados.
           DATABASE_URL: sqlite+aiosqlite:///./e2e.db
@@ -119,6 +121,10 @@ jobs:
       - name: Seed E2E scenario
         run: |
           cd api && python scripts/seed_e2e_scenario.py
+
+      - name: Log da API (quando algo falha)
+        if: failure()
+        run: cat /tmp/api-e2e.log || echo "sem log — a API nem chegou a iniciar"
 
       - name: Run E2E tests
         run: |

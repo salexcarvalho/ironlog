@@ -55,6 +55,9 @@ export function MembersModule() {
   const queryClient = useQueryClient()
 
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [novoEmail, setNovoEmail] = useState('')
+  const [novoPapel, setNovoPapel] = useState('staff')
+  const [erroDaMatricula, setErroDaMatricula] = useState<string | null>(null)
   const [roleFilter, setRoleFilter] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
@@ -75,6 +78,30 @@ export function MembersModule() {
       return (res.data.data ?? res.data) as MemberListData
     },
     enabled: !!currentGymId,
+  })
+
+  // A API ganhou `POST .../members` e nenhuma tela o chamava: dava para trocar o
+  // papel de quem já era membro, e não para trazer alguém. Sem isto, quem baixa
+  // o app da academia fica sem vínculo e leva 403 em ranking e preferências.
+  const matricular = useMutation({
+    mutationFn: async ({ email, role }: { email: string; role: string }) => {
+      if (!currentGymId) throw new Error('No gym selected')
+      const res = await api.post(`/management/gyms/${currentGymId}/members`, { email, role })
+      return res.data.data ?? res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['members', currentGymId] })
+      setNovoEmail('')
+      setErroDaMatricula(null)
+    },
+    onError: (erro: unknown) => {
+      // As duas recusas previsíveis merecem texto próprio: quem opera precisa
+      // saber se errou o e-mail ou se a pessoa já está na academia.
+      const status = (erro as { response?: { status?: number } })?.response?.status
+      if (status === 404) setErroDaMatricula('Nenhum usuário com esse e-mail. Peça para se cadastrar no app primeiro.')
+      else if (status === 409) setErroDaMatricula('Essa pessoa já é membro desta academia.')
+      else setErroDaMatricula('Não foi possível matricular agora. Tente de novo.')
+    },
   })
 
   const updateMember = useMutation({
@@ -129,6 +156,41 @@ export function MembersModule() {
                 </option>
               ))}
             </select>
+            {canWrite && (
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const email = novoEmail.trim()
+                  if (!email) return
+                  matricular.mutate({ email, role: novoPapel })
+                }}
+              >
+                <input
+                  type="email"
+                  value={novoEmail}
+                  onChange={(e) => setNovoEmail(e.target.value)}
+                  placeholder="e-mail de quem entra"
+                  aria-label="E-mail do novo membro"
+                  className="bg-zinc-900 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white"
+                />
+                <select
+                  value={novoPapel}
+                  onChange={(e) => setNovoPapel(e.target.value)}
+                  aria-label="Papel do novo membro"
+                  className="bg-zinc-900 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white"
+                >
+                  {ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {ROLE_LABELS[role] ?? role}
+                    </option>
+                  ))}
+                </select>
+                <Button type="submit" variant="primary" size="sm" loading={matricular.isPending}>
+                  Matricular
+                </Button>
+              </form>
+            )}
             <select
               value={pageSize}
               onChange={(e) => {
@@ -146,6 +208,8 @@ export function MembersModule() {
           </div>
         )}
       />
+
+      {erroDaMatricula && <AlertBanner variant="danger">{erroDaMatricula}</AlertBanner>}
 
       {members.length === 0 ? (
         <EmptyState

@@ -93,6 +93,37 @@ test.describe('Fluxo de gestão (SPECS §4.7)', () => {
     })
   })
 
+  test('academia matricula alguem que se cadastrou no app', async ({ page, request }) => {
+    // A API ganhou `POST .../members` e nenhuma tela chamava: dava para trocar o
+    // papel de quem já era membro e não para trazer alguém. Quem baixa o app da
+    // academia e se cadastra fica sem vínculo, e sem vínculo a API responde 403
+    // em tudo que é da academia.
+    const email = `e2e-aluno-${Date.now()}@example.com`
+    const cadastro = await request.post('/api/v1/auth/register', {
+      data: { name: 'Aluno E2E', email, password: 'securePassword123!' },
+      failOnStatusCode: false,
+    })
+    expect(cadastro.ok(), 'o aluno precisa existir antes de ser matriculado').toBeTruthy()
+
+    await page.goto('/members')
+    const campo = page.getByLabel('E-mail do novo membro')
+    await expect(campo).toBeVisible({ timeout: 15_000 })
+
+    await campo.fill(email)
+    await page.getByLabel('Papel do novo membro').selectOption('professional')
+    await page.getByRole('button', { name: 'Matricular' }).click()
+
+    await expect(page.getByText(email)).toBeVisible({ timeout: 15_000 })
+
+    // Matricular de novo é o erro previsível de quem opera; a tela tem de dizer
+    // o que aconteceu em vez de falhar em silêncio.
+    await campo.fill(email)
+    await page.getByRole('button', { name: 'Matricular' }).click()
+    await expect(page.getByText('Essa pessoa já é membro desta academia.')).toBeVisible({
+      timeout: 15_000,
+    })
+  })
+
   test('auditoria carrega a trilha', async ({ page }) => {
     // O waiter precisa existir antes do `goto`: a chamada sai durante o
     // carregamento da página e seria perdida se registrada depois.

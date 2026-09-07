@@ -300,6 +300,18 @@ class _WorkoutTemplatesScreenState
     ).then((_) => _loadTemplates());
   }
 
+  /// `PDR.md` FR-021: "user can edit a template — modify exercises and defaults".
+  ///
+  /// O item "Editar" do menu existia com um `// TODO` no corpo do `case`, e
+  /// `updateTemplate` estava escrito no repositório sem nenhum chamador. O
+  /// limite do plano gratuito não entra aqui: editar não cria modelo novo.
+  void _abrirEdicao(WorkoutTemplate template) {
+    showDialog(
+      context: context,
+      builder: (context) => _CreateTemplateDialog(template: template),
+    ).then((_) => _loadTemplates());
+  }
+
   void _openAiWorkoutPlan() {
     final premiumRepo = ref.read(premiumRepositoryProvider);
     final sessionIsPremium =
@@ -335,7 +347,7 @@ class _WorkoutTemplatesScreenState
   void _handleMenuAction(String action, WorkoutTemplate template) {
     switch (action) {
       case 'edit':
-        // TODO: edit template
+        _abrirEdicao(template);
         break;
       case 'delete':
         _confirmDelete(template);
@@ -378,7 +390,10 @@ class _WorkoutTemplatesScreenState
 
 /// Dialog to create a new workout template.
 class _CreateTemplateDialog extends ConsumerStatefulWidget {
-  const _CreateTemplateDialog();
+  const _CreateTemplateDialog({this.template});
+
+  /// Modelo a editar. Nulo cria um novo.
+  final WorkoutTemplate? template;
 
   @override
   ConsumerState<_CreateTemplateDialog> createState() =>
@@ -389,6 +404,36 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
   final _nameController = TextEditingController();
   final List<Exercise> _selectedExercises = [];
   bool _isSaving = false;
+  bool _carregando = false;
+
+  bool get _editando => widget.template != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final template = widget.template;
+    if (template == null) return;
+    _nameController.text = template.name;
+    _carregarExerciciosDoModelo(template);
+  }
+
+  /// O modelo guarda só o `exerciseId`; a lista da tela precisa do nome.
+  Future<void> _carregarExerciciosDoModelo(WorkoutTemplate template) async {
+    setState(() => _carregando = true);
+    final repositorio = ref.read(exerciseRepositoryProvider);
+    final encontrados = <Exercise>[];
+    for (final item in template.exercises) {
+      final exercicio = await repositorio.getExerciseById(item.exerciseId);
+      if (exercicio != null) encontrados.add(exercicio);
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectedExercises
+        ..clear()
+        ..addAll(encontrados);
+      _carregando = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -399,7 +444,7 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Novo Treino'),
+      title: Text(_editando ? 'Editar Treino' : 'Novo Treino'),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -427,29 +472,50 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
               ],
             ),
             const SizedBox(height: IronSpacing.sm),
+            // `PDR.md` FR-023 pede arrastar e soltar para reordenar. A lista
+            // era um `ListView` comum com um ícone de alça que não arrastava
+            // nada: a promessa estava desenhada na tela e não existia. A ordem
+            // aqui é a `orderIndex` gravada no modelo, que é a ordem em que o
+            // treino aparece na hora de treinar.
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 200),
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _selectedExercises.length,
-                itemBuilder: (context, index) {
-                  final ex = _selectedExercises[index];
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.drag_indicator,
-                        color: IronColors.textTertiary, size: 18),
-                    title: Text(ex.name,
-                        style: Theme.of(context).textTheme.bodyMedium),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      color: IronColors.textTertiary,
-                      onPressed: () =>
-                          setState(() => _selectedExercises.removeAt(index)),
+              child: _carregando
+                  ? const Center(child: CircularProgressIndicator())
+                  : ReorderableListView.builder(
+                      shrinkWrap: true,
+                      buildDefaultDragHandles: false,
+                      itemCount: _selectedExercises.length,
+                      // `onReorderItem` e não `onReorder`: o segundo está
+                      // depreciado desde a 3.41 e exigia corrigir o índice de
+                      // destino à mão quando o item desce na lista.
+                      onReorderItem: (de, para) {
+                        setState(() {
+                          final movido = _selectedExercises.removeAt(de);
+                          _selectedExercises.insert(para, movido);
+                        });
+                      },
+                      itemBuilder: (context, index) {
+                        final ex = _selectedExercises[index];
+                        return ListTile(
+                          key: ValueKey('${ex.id}_$index'),
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: ReorderableDragStartListener(
+                            index: index,
+                            child: const Icon(Icons.drag_indicator,
+                                color: IronColors.textTertiary, size: 18),
+                          ),
+                          title: Text(ex.name,
+                              style: Theme.of(context).textTheme.bodyMedium),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            color: IronColors.textTertiary,
+                            onPressed: () => setState(
+                                () => _selectedExercises.removeAt(index)),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -510,10 +576,21 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
             ))
         .toList();
 
-    final result = await repository.createTemplate(
-      name: _nameController.text.trim(),
-      exercises: exercises,
-    );
+    final anterior = widget.template;
+    final result = anterior == null
+        ? await repository.createTemplate(
+            name: _nameController.text.trim(),
+            exercises: exercises,
+          )
+        : await repository.updateTemplate(
+            anterior.copyWith(
+              name: _nameController.text.trim(),
+              exercises: exercises
+                  .map((e) => e.copyWith(templateId: anterior.id))
+                  .toList(),
+              updatedAt: DateTime.now(),
+            ),
+          );
 
     result.fold(
       (failure) {
@@ -526,7 +603,11 @@ class _CreateTemplateDialogState extends ConsumerState<_CreateTemplateDialog> {
         if (mounted) {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Treino criado com sucesso!')),
+            SnackBar(
+              content: Text(_editando
+                  ? 'Treino atualizado com sucesso!'
+                  : 'Treino criado com sucesso!'),
+            ),
           );
         }
       },

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/di/providers.dart';
-import '../domain/repositories/premium_repository.dart';
 import 'screens/premium_screen.dart';
 
 /// Os números do plano gratuito, como o `PDR.md` §4 os define.

@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
-import '../../../workouts/domain/entities/exercise.dart';
-import '../../../workouts/domain/entities/workout_session.dart';
 import '../../../premium/domain/repositories/premium_repository.dart';
 import '../../../premium/presentation/acesso_premium.dart';
+import '../../../workouts/domain/entities/exercise.dart';
+import '../../../workouts/domain/entities/workout_session.dart';
 import '../../domain/services/history_filter_service.dart';
 import 'workout_detail_screen.dart';
 

@@ -205,7 +205,11 @@ void main() {
       expect(all.where((a) => a.code == 'first_step').length, 1);
     });
 
-    test('variety_seeker exige 10 exercícios distintos', () async {
+    // O número é o da descrição que o usuário lê na tela — "Experimente 20
+    // exercícios diferentes". A regra concedia com 10, e este teste fixava os
+    // 10; os dois foram corrigidos juntos. Ver `test_conquistas_do_app.py` na
+    // suíte da API, que compara catálogo e regra.
+    test('variety_seeker exige 20 exercícios distintos', () async {
       await db.into(db.workoutSessions).insert(
             dbx.WorkoutSessionsCompanion.insert(
               id: 'ws_1',
@@ -215,13 +219,13 @@ void main() {
             ),
           );
 
-      final poucos = await repo.checkAndUnlockAchievements(session(exerciseCount: 9));
+      final poucos = await repo.checkAndUnlockAchievements(session(exerciseCount: 19));
       expect(
         poucos.getOrElse(() => throw StateError('esperava Right')).map((a) => a.code),
         isNot(contains('variety_seeker')),
       );
 
-      final muitos = await repo.checkAndUnlockAchievements(session(exerciseCount: 10));
+      final muitos = await repo.checkAndUnlockAchievements(session(exerciseCount: 20));
       expect(
         muitos.getOrElse(() => throw StateError('esperava Right')).map((a) => a.code),
         contains('variety_seeker'),

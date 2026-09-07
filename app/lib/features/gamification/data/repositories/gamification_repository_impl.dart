@@ -285,31 +285,40 @@ class GamificationRepositoryImpl implements GamificationRepository {
   }) {
     final earned = <String>{};
 
+    // Os números daqui são os das descrições que o usuário lê na tela de
+    // conquistas (`AppDatabase._achievementData`). Eram outros, e sempre para
+    // baixo: "Guerreiro — complete 500 treinos" saía com 50, "Lenda — sequência
+    // de 365 dias" com 100, e as de volume ("levante 500kg em um único treino")
+    // liam o volume acumulado da vida inteira, que qualquer pessoa passa em dois
+    // treinos. Medalha que chega antes do que promete não premeia nada.
     if (stats.totalWorkouts >= 1) earned.add('first_step');
     if (stats.totalWorkouts >= 100) earned.add('century');
-    if (stats.totalWorkouts >= 50) earned.add('warrior');
-    if (stats.totalWorkouts >= 365) earned.add('immortal');
+    if (stats.totalWorkouts >= 500) earned.add('warrior');
+    if (stats.totalWorkouts >= 1000) earned.add('immortal');
 
     if (streak.currentStreak >= 7) earned.add('perfect_week');
     if (streak.currentStreak >= 30) earned.add('marathon_streak');
-    if (streak.currentStreak >= 60) earned.add('unstoppable');
-    if (streak.currentStreak >= 100) earned.add('legend');
-    if (streak.longestStreak >= 14) earned.add('consistent');
+    if (streak.currentStreak >= 90) earned.add('unstoppable');
+    if (streak.currentStreak >= 365) earned.add('legend');
 
-    if (stats.totalVolumeKg >= 500) earned.add('half_ton');
-    if (stats.totalVolumeKg >= 1000) earned.add('one_ton');
-    if (stats.totalVolumeKg >= 2000) earned.add('two_tons');
-    if (stats.totalVolumeKg >= 5000) earned.add('truck');
+    // Volume de **um** treino: é o que as quatro descrições dizem.
+    final volumeDoTreino = session.totalVolumeKg;
+    if (volumeDoTreino >= 500) earned.add('half_ton');
+    if (volumeDoTreino >= 1000) earned.add('one_ton');
+    if (volumeDoTreino >= 2000) earned.add('two_tons');
+    if (volumeDoTreino >= 5000) earned.add('truck');
+
+    // Esta é a única de volume acumulado, e a descrição diz isso.
     if (stats.totalVolumeKg >= 10000) earned.add('mountain');
 
     final minutes = session.durationMinutes;
     if (minutes != null) {
       if (minutes >= 90) earned.add('marathon');
-      if (minutes > 0 && minutes <= 20) earned.add('quickie');
+      if (minutes > 0 && minutes < 15) earned.add('quickie');
     }
 
     final distinctExercises = session.exercises.map((e) => e.exerciseId).toSet();
-    if (distinctExercises.length >= 10) earned.add('variety_seeker');
+    if (distinctExercises.length >= 20) earned.add('variety_seeker');
 
     return earned;
   }

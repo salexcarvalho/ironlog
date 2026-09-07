@@ -1424,7 +1424,27 @@ export interface paths {
          */
         get: operations["list_members_api_v1_management_gyms__gym_id__members_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Member
+         * @description Matricula um usuário existente na academia ativa.
+         *
+         *     Não havia como fazer isto. `POST /management/gyms` cria a associação de quem
+         *     cria a academia, e mais nada no sistema inseria linha em `gym_memberships` —
+         *     este caminho só tinha `GET` e `PATCH`, então a tentativa voltava 405.
+         *
+         *     Sem vínculo, `get_tenant_context` recusa a requisição inteira: o aluno
+         *     recém-cadastrado no app white-label da academia levava 403 em ranking,
+         *     preferências sociais e permissões, mandando o `X-Gym-Id` que o próprio app
+         *     traz embutido. E `PDR.md` FR-092 ("profissional pode operar em múltiplas
+         *     academias") ficava fora de alcance: o único vínculo obtenível era o de dono
+         *     de uma academia recém-criada.
+         *
+         *     Quem já esteve na academia e saiu volta pelo mesmo vínculo, reativado. Criar
+         *     outra linha deixaria duas para o mesmo par usuário/academia, e
+         *     `get_tenant_context` lê uma só — qual delas vale passaria a depender da
+         *     ordem do banco.
+         */
+        post: operations["create_member_api_v1_management_gyms__gym_id__members_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3964,6 +3984,24 @@ export interface components {
             params?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * MemberCreateRequest
+         * @description Quem entrar na academia, e com qual papel.
+         *
+         *     `email` é o caminho de quem opera pelo dashboard: quem matricula conhece o
+         *     e-mail do aluno, não o id interno. `user_id` fica para integração.
+         */
+        MemberCreateRequest: {
+            /** Email */
+            email?: string | null;
+            /**
+             * Role
+             * @default staff
+             */
+            role: string;
+            /** User Id */
+            user_id?: string | null;
         };
         /** MemberListResponse */
         MemberListResponse: {
@@ -7600,6 +7638,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_member_api_v1_management_gyms__gym_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberResponse"];
                 };
             };
             /** @description Validation Error */

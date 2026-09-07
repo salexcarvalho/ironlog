@@ -2926,6 +2926,40 @@
         "title": "MCPRequest",
         "type": "object"
       },
+      "MemberCreateRequest": {
+        "description": "Quem entrar na academia, e com qual papel.\n\n`email` \u00e9 o caminho de quem opera pelo dashboard: quem matricula conhece o\ne-mail do aluno, n\u00e3o o id interno. `user_id` fica para integra\u00e7\u00e3o.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "default": "staff",
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "title": "MemberCreateRequest",
+        "type": "object"
+      },
       "MemberListResponse": {
         "properties": {
           "members": {
@@ -10402,6 +10436,62 @@
           }
         ],
         "summary": "List Members",
+        "tags": [
+          "Management"
+        ]
+      },
+      "post": {
+        "description": "Matricula um usu\u00e1rio existente na academia ativa.\n\nN\u00e3o havia como fazer isto. `POST /management/gyms` cria a associa\u00e7\u00e3o de quem\ncria a academia, e mais nada no sistema inseria linha em `gym_memberships` \u2014\neste caminho s\u00f3 tinha `GET` e `PATCH`, ent\u00e3o a tentativa voltava 405.\n\nSem v\u00ednculo, `get_tenant_context` recusa a requisi\u00e7\u00e3o inteira: o aluno\nrec\u00e9m-cadastrado no app white-label da academia levava 403 em ranking,\nprefer\u00eancias sociais e permiss\u00f5es, mandando o `X-Gym-Id` que o pr\u00f3prio app\ntraz embutido. E `PDR.md` FR-092 (\"profissional pode operar em m\u00faltiplas\nacademias\") ficava fora de alcance: o \u00fanico v\u00ednculo obten\u00edvel era o de dono\nde uma academia rec\u00e9m-criada.\n\nQuem j\u00e1 esteve na academia e saiu volta pelo mesmo v\u00ednculo, reativado. Criar\noutra linha deixaria duas para o mesmo par usu\u00e1rio/academia, e\n`get_tenant_context` l\u00ea uma s\u00f3 \u2014 qual delas vale passaria a depender da\nordem do banco.",
+        "operationId": "create_member_api_v1_management_gyms__gym_id__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gym_id",
+            "required": true,
+            "schema": {
+              "title": "Gym Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Member",
         "tags": [
           "Management"
         ]

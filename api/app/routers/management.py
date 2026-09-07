@@ -120,6 +120,18 @@ class MemberUpdateRequest(BaseModel):
     is_active: bool | None = None
 
 
+class MemberCreateRequest(BaseModel):
+    """Quem entrar na academia, e com qual papel.
+
+    `email` é o caminho de quem opera pelo dashboard: quem matricula conhece o
+    e-mail do aluno, não o id interno. `user_id` fica para integração.
+    """
+
+    email: str | None = None
+    user_id: str | None = None
+    role: str = "staff"
+
+
 class MemberListResponse(BaseModel):
     members: list[MemberResponse]
     total: int
@@ -537,6 +549,104 @@ async def update_member(
         user_id=membership.user_id,
         user_name=user_row.name or "Unknown",
         email=user_row.email,
+        role=membership.role,
+        is_active=membership.is_active,
+        created_at=membership.created_at.isoformat(),
+    )
+
+
+@router.post(
+    "/management/gyms/{gym_id}/members",
+    response_model=MemberResponse,
+    status_code=201,
+)
+async def create_member(
+    gym_id: str,
+    body: MemberCreateRequest,
+    tenant_ctx: TenantContext = Depends(require_members_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Matricula um usuário existente na academia ativa.
+
+    Não havia como fazer isto. `POST /management/gyms` cria a associação de quem
+    cria a academia, e mais nada no sistema inseria linha em `gym_memberships` —
+    este caminho só tinha `GET` e `PATCH`, então a tentativa voltava 405.
+
+    Sem vínculo, `get_tenant_context` recusa a requisição inteira: o aluno
+    recém-cadastrado no app white-label da academia levava 403 em ranking,
+    preferências sociais e permissões, mandando o `X-Gym-Id` que o próprio app
+    traz embutido. E `PDR.md` FR-092 ("profissional pode operar em múltiplas
+    academias") ficava fora de alcance: o único vínculo obtenível era o de dono
+    de uma academia recém-criada.
+
+    Quem já esteve na academia e saiu volta pelo mesmo vínculo, reativado. Criar
+    outra linha deixaria duas para o mesmo par usuário/academia, e
+    `get_tenant_context` lê uma só — qual delas vale passaria a depender da
+    ordem do banco.
+    """
+    if gym_id != tenant_ctx.gym_id:
+        raise HTTPException(status_code=403, detail="Gym ID mismatch")
+
+    if body.role not in VALID_ROLES:
+        raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
+
+    email = (body.email or "").strip().lower()
+    user_id = (body.user_id or "").strip()
+    if not email and not user_id:
+        raise validation_error("Informe `email` ou `user_id` de quem será matriculado.")
+
+    consulta = select(UserModel)
+    consulta = consulta.where(UserModel.id == user_id) if user_id else consulta.where(UserModel.email == email)
+    usuario = (await session.execute(consulta)).scalar_one_or_none()
+    if not usuario:
+        raise not_found_error("User")
+
+    existente = (
+        await session.execute(
+            select(GymMembershipModel).where(
+                GymMembershipModel.user_id == usuario.id,
+                GymMembershipModel.gym_id == gym_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existente is not None and existente.is_active:
+        raise HTTPException(status_code=409, detail="User is already a member of this gym")
+
+    reativado = existente is not None
+    if existente is not None:
+        existente.is_active = True
+        existente.role = body.role
+        existente.updated_at = utc_now_naive()
+        membership = existente
+    else:
+        membership = GymMembershipModel(
+            id=f"mb_{uuid.uuid4().hex[:12]}",
+            user_id=usuario.id,
+            gym_id=gym_id,
+            role=body.role,
+        )
+        session.add(membership)
+
+    # Dar acesso ao dado de uma academia é ação crítica de gestão (FR-096).
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=gym_id,
+        resource_type="gym_membership",
+        action="create",
+        resource_id=membership.id,
+        payload={"user_id": usuario.id, "role": body.role, "reativado": reativado},
+    )
+
+    await session.commit()
+    await session.refresh(membership)
+
+    return MemberResponse(
+        id=membership.id,
+        user_id=membership.user_id,
+        user_name=usuario.name or "Unknown",
+        email=usuario.email,
         role=membership.role,
         is_active=membership.is_active,
         created_at=membership.created_at.isoformat(),

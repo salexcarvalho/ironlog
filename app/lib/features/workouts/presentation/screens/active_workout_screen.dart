@@ -229,6 +229,33 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                             ],
                           ),
                         ),
+                        // `PDR.md` FR-033 pede nota por exercício, texto livre
+                        // e opcional. Entidade, coluna no banco, repositório e a
+                        // tela de detalhe (que já exibe `exercise.notes`) sempre
+                        // existiram — faltava por onde escrever.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: IronSpacing.md),
+                          child: TextFormField(
+                            initialValue: log.notes ?? '',
+                            maxLines: 2,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              labelText: 'Nota (opcional)',
+                              hintText: 'Como foi? Dor, carga, execução...',
+                              isDense: true,
+                            ),
+                            onChanged: (valor) {
+                              final limpo = valor.trim();
+                              setState(() {
+                                _exerciseLogs[index] = log.copyWith(
+                                  notes: limpo.isEmpty ? null : limpo,
+                                );
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: IronSpacing.sm),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: IronSpacing.md),
@@ -393,6 +420,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
           reps: e.value.reps,
           sets: e.value.sets,
           orderIndex: e.key,
+          notes: e.value.notes,
         );
       }).toList();
 
@@ -541,6 +569,7 @@ class _ExerciseLog {
     required this.sets,
     this.isCompleted = false,
     this.skipped = false,
+    this.notes,
   });
   final String exerciseId;
   final String name;
@@ -550,6 +579,9 @@ class _ExerciseLog {
   final bool isCompleted;
   final bool skipped;
 
+  /// Texto livre do usuário sobre o exercício (`PDR.md` FR-033).
+  final String? notes;
+
   _ExerciseLog copyWith({
     String? exerciseId,
     String? name,
@@ -558,6 +590,7 @@ class _ExerciseLog {
     int? sets,
     bool? isCompleted,
     bool? skipped,
+    String? notes,
   }) {
     return _ExerciseLog(
       exerciseId: exerciseId ?? this.exerciseId,
@@ -567,6 +600,7 @@ class _ExerciseLog {
       sets: sets ?? this.sets,
       isCompleted: isCompleted ?? this.isCompleted,
       skipped: skipped ?? this.skipped,
+      notes: notes ?? this.notes,
     );
   }
 }

@@ -148,6 +148,40 @@ void main() {
           ),
         ];
 
+    test('a nota do exercício sobrevive ao ir e voltar do banco', () async {
+      // `PDR.md` FR-033 pede nota por exercício, texto livre e opcional. O
+      // caminho existia inteiro — entidade, coluna, repositório e a tela de
+      // detalhe que já exibia `exercise.notes` —, e nenhuma tela oferecia onde
+      // escrever. Com o campo na tela de treino ativo, este teste fixa a outra
+      // ponta: o que foi escrito tem de voltar igual na leitura.
+      final comNota = [
+        const SessionExercise(
+          id: 'ignored',
+          sessionId: 'ignored',
+          exerciseId: 'ex_bench_barbell',
+          orderIndex: 0,
+          weightKg: 50,
+          reps: 10,
+          sets: 3,
+          notes: 'ombro incomodou na última série',
+        ),
+      ];
+
+      final created = await repo.createSession(name: 'Peito', exercises: comNota);
+      final session = created.getOrElse(() => throw StateError('esperava Right'));
+
+      final lida = await repo.getSession(session.id);
+      expect(lida?.exercises.single.notes, 'ombro incomodou na última série');
+    });
+
+    test('exercício sem nota fica sem nota, não com string vazia', () async {
+      final created = await repo.createSession(name: 'Peito', exercises: series());
+      final session = created.getOrElse(() => throw StateError('esperava Right'));
+
+      final lida = await repo.getSession(session.id);
+      expect(lida?.exercises.single.notes, isNull);
+    });
+
     test('o volume é calculado na criação', () async {
       final created = await repo.createSession(name: 'Peito', exercises: series());
       final session = created.getOrElse(() => throw StateError('esperava Right'));

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/branding/branding_view.dart';
 import '../../../../core/branding/iron_branding.dart';
+import '../../../../core/config/app_env.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
@@ -123,6 +125,42 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
     );
 
     setState(() => _isSubmitting = false);
+  }
+
+  /// Um botão por documento configurado, com o separador entre eles.
+  List<Widget> get _linksDeDocumento {
+    final links = <Widget>[];
+    if (AppEnv.termsOfUseUrl.isNotEmpty) {
+      links.add(TextButton(
+        onPressed: () => _abrirDocumento(AppEnv.termsOfUseUrl),
+        child: const Text('Termos de Uso'),
+      ));
+    }
+    if (AppEnv.privacyPolicyUrl.isNotEmpty) {
+      if (links.isNotEmpty) links.add(const Text('•'));
+      links.add(TextButton(
+        onPressed: () => _abrirDocumento(AppEnv.privacyPolicyUrl),
+        child: const Text('Privacidade'),
+      ));
+    }
+    return links;
+  }
+
+  Future<void> _abrirDocumento(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) {
+      _avisarQueNaoAbriu();
+      return;
+    }
+    final abriu = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!abriu) _avisarQueNaoAbriu();
+  }
+
+  void _avisarQueNaoAbriu() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não foi possível abrir o documento.')),
+    );
   }
 
   @override
@@ -308,24 +346,16 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                   onPressed: _isSubmitting ? null : _restorePurchases,
                   child: const Text('Restaurar compras'),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        // TODO: Navigate to terms
-                      },
-                      child: const Text('Termos de Uso'),
-                    ),
-                    const Text('•'),
-                    TextButton(
-                      onPressed: () {
-                        // TODO: Navigate to privacy policy
-                      },
-                      child: const Text('Privacidade'),
-                    ),
-                  ],
-                ),
+                // Os dois botões existiam com `onPressed` vazio e um TODO
+                // dentro: apertar não fazia nada. É a tela de assinatura, onde
+                // as duas lojas exigem os links, e `PDR.md` NFR-042 pede a
+                // política "available in app". Agora abrem de verdade, e somem
+                // quando não há URL configurada — em vez de fingir.
+                if (_linksDeDocumento.isNotEmpty)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: _linksDeDocumento,
+                  ),
               ],
             ),
           ),

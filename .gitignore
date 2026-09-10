@@ -14,6 +14,9 @@ app/.packages
 app/pubspec.lock
 app/coverage/
 app/.env
+# Guarda token de sessão e chave de provedor; o modelo versionado é
+# `app/env/dev.example.json`.
+app/env/dev.json
 app/.env.local
 app/.env.*.local
 app/ios/Pods/

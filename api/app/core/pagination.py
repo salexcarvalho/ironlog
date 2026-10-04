@@ -5,7 +5,8 @@ Implements cursor-based pagination as specified in API_PLAN.
 
 import base64
 import json
-from typing import TypeVar, Generic, Type
+from typing import Generic, TypeVar
+
 from pydantic import BaseModel, Field
 
 T = TypeVar("T")

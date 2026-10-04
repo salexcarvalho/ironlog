@@ -1,5 +1,7 @@
 """IronLog API — Standardized Error Codes per API_PLAN spec."""
 
+from datetime import UTC
+
 from fastapi import HTTPException, status
 
 
@@ -61,8 +63,9 @@ def create_error_response(
     if request_id:
         error["error"]["requestId"] = request_id
 
-    from datetime import datetime, timezone
-    error["error"]["timestamp"] = datetime.now(timezone.utc).isoformat()
+    from datetime import datetime
+
+    error["error"]["timestamp"] = datetime.now(UTC).isoformat()
 
     return error
 

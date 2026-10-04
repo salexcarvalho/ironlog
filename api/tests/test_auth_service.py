@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from jose import jwt
@@ -87,7 +87,7 @@ class TestAccessToken:
         token = create_access_token({"sub": "usr_future"})
         payload = decode_token(token)
         assert payload is not None
-        now = int(datetime.now(timezone.utc).timestamp())
+        now = int(datetime.now(UTC).timestamp())
         assert payload["exp"] > now
 
     def test_access_token_extra_claims_preserved(self):
@@ -135,7 +135,7 @@ class TestDecodeToken:
 
     def test_returns_none_for_expired_token(self):
         """Manually craft a token that expired 1 second ago."""
-        past = datetime.now(timezone.utc) - timedelta(seconds=1)
+        past = datetime.now(UTC) - timedelta(seconds=1)
         to_encode = {"sub": "usr_old", "exp": past, "type": "access"}
         expired_token = jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
         assert decode_token(expired_token) is None

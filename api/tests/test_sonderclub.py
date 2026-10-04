@@ -64,9 +64,7 @@ async def test_sonderclub_gym_created():
     async with async_session_factory() as session:
         from sqlalchemy import select
 
-        result = await session.execute(
-            select(GymModel).where(GymModel.slug == "sonderclub")
-        )
+        result = await session.execute(select(GymModel).where(GymModel.slug == "sonderclub"))
         gym = result.scalar_one_or_none()
         assert gym is not None
         assert gym.name == "SonderClub"
@@ -80,9 +78,7 @@ async def test_sonderclub_admin_user_created():
     async with async_session_factory() as session:
         from sqlalchemy import select
 
-        result = await session.execute(
-            select(UserModel).where(UserModel.email == "admin@sonderclub.com")
-        )
+        result = await session.execute(select(UserModel).where(UserModel.email == "admin@sonderclub.com"))
         user = result.scalar_one_or_none()
         assert user is not None
         assert user.name == "Admin SonderClub"
@@ -95,15 +91,11 @@ async def test_sonderclub_owner_membership_created():
     async with async_session_factory() as session:
         from sqlalchemy import select
 
-        gym_result = await session.execute(
-            select(GymModel).where(GymModel.slug == "sonderclub")
-        )
+        gym_result = await session.execute(select(GymModel).where(GymModel.slug == "sonderclub"))
         gym = gym_result.scalar_one_or_none()
         assert gym is not None
 
-        user_result = await session.execute(
-            select(UserModel).where(UserModel.email == "admin@sonderclub.com")
-        )
+        user_result = await session.execute(select(UserModel).where(UserModel.email == "admin@sonderclub.com"))
         user = user_result.scalar_one_or_none()
         assert user is not None
 
@@ -126,9 +118,7 @@ async def test_sonderclub_branding_created():
     async with async_session_factory() as session:
         from sqlalchemy import select
 
-        result = await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.gym_slug == "sonderclub")
-        )
+        result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == "sonderclub"))
         branding = result.scalar_one_or_none()
         assert branding is not None
         assert branding.gym_name == "SonderClub"
@@ -143,17 +133,11 @@ async def test_sonderclub_branding_colors_are_valid_hex():
     async with async_session_factory() as session:
         from sqlalchemy import select
 
-        result = await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.gym_slug == "sonderclub")
-        )
+        result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == "sonderclub"))
         branding = result.scalar_one_or_none()
         assert branding is not None
-        assert _HEX_RE.match(branding.primary_color_hex), (
-            f"Invalid primary color: {branding.primary_color_hex}"
-        )
-        assert _HEX_RE.match(branding.secondary_color_hex), (
-            f"Invalid secondary color: {branding.secondary_color_hex}"
-        )
+        assert _HEX_RE.match(branding.primary_color_hex), f"Invalid primary color: {branding.primary_color_hex}"
+        assert _HEX_RE.match(branding.secondary_color_hex), f"Invalid secondary color: {branding.secondary_color_hex}"
 
 
 @pytest.mark.asyncio
@@ -163,9 +147,7 @@ async def test_sonderclub_branding_has_onboarding_message():
     async with async_session_factory() as session:
         from sqlalchemy import select
 
-        result = await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.gym_slug == "sonderclub")
-        )
+        result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == "sonderclub"))
         branding = result.scalar_one_or_none()
         assert branding is not None
         assert branding.onboarding_message

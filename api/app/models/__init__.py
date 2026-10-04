@@ -1,34 +1,34 @@
 """IronLog API — Models package. Exports all SQLModel tables for Alembic."""
 
-from app.models.user import UserModel
-from app.models.exercise import MuscleGroupModel, ExerciseModel
-from app.models.user_level import UserLevelModel
-from app.models.password_reset import PasswordResetToken
-from app.models.workout import (
-    WorkoutSessionModel,
-    WorkoutSessionExerciseModel,
-    SyncLogModel,
-    WorkoutTemplateModel,
-    WorkoutTemplateExerciseModel,
-)
-from app.models.social import (
-    SharedWorkoutModel,
-    SharedWorkoutLikeModel,
-    UserFollowModel,
-    CommunityTemplateModel,
-)
-from app.models.referral import ReferralCodeModel, ReferralClaimModel
+from app.models.consultation import ConsultationMessageModel, ConsultationModel
+from app.models.exercise import ExerciseModel, MuscleGroupModel
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
+from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
 from app.models.marketplace import ProfessionalProfileModel
-from app.models.consultation import ConsultationModel, ConsultationMessageModel
-from app.models.whitelabel import GymBrandingModel
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
-from app.models.social_ranking import (
-    SocialPreferenceModel,
-    LeaderboardSnapshotModel,
-    ContentReportModel,
+from app.models.password_reset import PasswordResetToken
+from app.models.privacy import AuditLogModel, PrivacyRequestModel
+from app.models.referral import ReferralClaimModel, ReferralCodeModel
+from app.models.social import (
+    CommunityTemplateModel,
+    SharedWorkoutLikeModel,
+    SharedWorkoutModel,
+    UserFollowModel,
 )
-from app.models.privacy import PrivacyRequestModel, AuditLogModel
-from app.models.management import GymSettingsModel, GymAchievementModel, GymXPRuleModel
+from app.models.social_ranking import (
+    ContentReportModel,
+    LeaderboardSnapshotModel,
+    SocialPreferenceModel,
+)
+from app.models.user import UserModel
+from app.models.user_level import UserLevelModel
+from app.models.whitelabel import GymBrandingModel
+from app.models.workout import (
+    SyncLogModel,
+    WorkoutSessionExerciseModel,
+    WorkoutSessionModel,
+    WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
+)
 
 # Re-export for Alembic metadata collection
 BaseModel = UserModel.metadata

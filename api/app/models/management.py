@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlmodel import SQLModel, Field
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 
@@ -48,4 +48,3 @@ class GymXPRuleModel(SQLModel, table=True):
     value: int = Field(default=0)
     created_at: datetime = Field(default_factory=utc_now_naive)
     updated_at: datetime = Field(default_factory=utc_now_naive)
-

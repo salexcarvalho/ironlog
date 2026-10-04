@@ -1,8 +1,8 @@
 """IronLog API — Sync log and workout session models for cloud sync."""
 
 from datetime import datetime
-from sqlmodel import SQLModel, Field
-from typing import Optional
+
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 
@@ -40,6 +40,7 @@ class WorkoutSessionExerciseModel(SQLModel, table=True):
 
 class SyncLogModel(SQLModel, table=True):
     """Tracks pending sync operations for conflict resolution."""
+
     __tablename__ = "sync_log"
 
     id: str = Field(primary_key=True)
@@ -55,6 +56,7 @@ class SyncLogModel(SQLModel, table=True):
 
 class WorkoutTemplateModel(SQLModel, table=True):
     """Reusable workout template."""
+
     __tablename__ = "workout_templates"
 
     id: str = Field(primary_key=True)
@@ -72,6 +74,7 @@ class WorkoutTemplateModel(SQLModel, table=True):
 
 class WorkoutTemplateExerciseModel(SQLModel, table=True):
     """Exercise within a workout template."""
+
     __tablename__ = "workout_template_exercises"
 
     id: str = Field(primary_key=True)

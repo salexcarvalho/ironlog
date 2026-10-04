@@ -1,14 +1,15 @@
 """IronLog API — Sync schemas."""
 
-from pydantic import BaseModel, Field
 from typing import Literal
 
+from pydantic import BaseModel
 
 # ── Request Schemas ──
 
 
 class SyncOperation(BaseModel):
     """A single sync operation from the client."""
+
     type: Literal["create", "update", "delete"]
     entity: Literal["workout_session", "workout_template", "streak", "achievement", "exercise"]
     id: str  # Local UUID
@@ -18,12 +19,14 @@ class SyncOperation(BaseModel):
 
 class SyncPushRequest(BaseModel):
     """Push local changes to cloud."""
+
     operations: list[SyncOperation]
     last_sync_at: str | None = None
 
 
 class SyncResolveRequest(BaseModel):
     """Resolve a sync conflict."""
+
     entity: str
     id: str
     resolution: Literal["local", "server", "custom"]

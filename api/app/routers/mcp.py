@@ -177,9 +177,7 @@ async def _handle_get_exercise(
     session: AsyncSession,
 ) -> dict:
     exercise_id: str = str(args.get("exercise_id", ""))
-    result = await session.execute(
-        select(ExerciseModel).where(ExerciseModel.id == exercise_id)
-    )
+    result = await session.execute(select(ExerciseModel).where(ExerciseModel.id == exercise_id))
     ex = result.scalar_one_or_none()
     if ex is None:
         return {

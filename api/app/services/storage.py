@@ -1,11 +1,12 @@
 import io
-import os
 import json
+import os
+import uuid
+from datetime import UTC
+from io import BytesIO
+
 from minio import Minio
 from minio.error import S3Error
-import uuid
-from io import BytesIO
-from typing import Optional
 
 try:
     from urllib3.exceptions import HTTPError as _Urllib3HTTPError
@@ -51,9 +52,9 @@ class StorageService:
                             "Effect": "Allow",
                             "Principal": "*",
                             "Action": ["s3:GetObject"],
-                            "Resource": [f"arn:aws:s3:::{self.bucket}/*"]
+                            "Resource": [f"arn:aws:s3:::{self.bucket}/*"],
                         }
-                    ]
+                    ],
                 }
                 self.client.set_bucket_policy(self.bucket, json.dumps(policy))
         except (S3Error, OSError, ConnectionError, TimeoutError, _Urllib3HTTPError) as e:
@@ -73,13 +74,7 @@ class StorageService:
         try:
             stream = io.BytesIO(file_content)
             length = len(file_content)
-            self.client.put_object(
-                self.bucket,
-                unique_name,
-                stream,
-                length=length,
-                content_type=content_type
-            )
+            self.client.put_object(self.bucket, unique_name, stream, length=length, content_type=content_type)
             # Retornar a URL baseada no endpoint
             return _build_url(unique_name)
 
@@ -108,7 +103,7 @@ class StorageService:
         object_name: str,
         file_content: bytes,
         content_type: str = "image/jpeg",
-        sizes: Optional[list[tuple[int, int, str]]] = None,
+        sizes: list[tuple[int, int, str]] | None = None,
     ) -> dict[str, str]:
         """Upload file and optionally generate resized variants.
 
@@ -126,7 +121,6 @@ class StorageService:
 
         # Upload base image
         self.upload_to(object_name, file_content, content_type)
-        base_ext = object_name.rsplit(".", 1)[-1] if "." in object_name else "png"
         base_path = object_name.rsplit(".", 1)[0] if "." in object_name else object_name
         urls["default"] = _build_url(object_name)
 
@@ -134,6 +128,7 @@ class StorageService:
         if sizes:
             try:
                 from PIL import Image
+
                 img = Image.open(BytesIO(file_content))
 
                 for width, height, suffix in sizes:
@@ -143,6 +138,7 @@ class StorageService:
                     if width == height and resized.size != (width, height):
                         # Center crop to exact square
                         from PIL import ImageOps
+
                         resized = ImageOps.fit(resized, (width, height), method=Image.LANCZOS)
 
                     buf = BytesIO()
@@ -169,11 +165,11 @@ class StorageService:
         Returns:
             Public URL of the manifest
         """
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         manifest = {
             "version": version,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
             "gym_id": gym_id,
             "assets": asset_paths,
         }

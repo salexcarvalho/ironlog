@@ -2,15 +2,15 @@
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
-from app.main import app
 from app.core.config import settings
+from app.main import app
 from app.routers import auth as auth_router
 
 
@@ -64,7 +64,7 @@ def _create_authenticated_user(client: TestClient, prefix: str):
 
 def _create_workout_session(client: TestClient, headers: dict[str, str]) -> str:
     session_id = f"ws_{uuid.uuid4().hex[:12]}"
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     response = client.post(
         "/api/v1/sync/push",
         headers=headers,
@@ -137,9 +137,7 @@ def _create_owner_gym_context(
 
 
 def _grant_premium(client: TestClient, user_id: str) -> None:
-    expires_at_ms = int(
-        ((datetime.now(timezone.utc) + timedelta(days=30)).timestamp()) * 1000
-    )
+    expires_at_ms = int(((datetime.now(UTC) + timedelta(days=30)).timestamp()) * 1000)
     response = client.post(
         "/api/v1/premium/webhook/revenuecat",
         json={
@@ -425,7 +423,7 @@ def test_social_login_creates_and_reuses_account(client: TestClient, monkeypatch
     """Social login should create account once and then reuse existing user."""
     provider_user_id = f"google-{uuid.uuid4().hex[:8]}"
     email = f"social-{uuid.uuid4().hex[:8]}@example.com"
-    expires_at = int((datetime.now(timezone.utc) + timedelta(minutes=30)).timestamp())
+    expires_at = int((datetime.now(UTC) + timedelta(minutes=30)).timestamp())
 
     async def _fake_verify_google_id_token(_: str) -> dict:
         return {
@@ -632,8 +630,7 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
     assert any(item.get("id") == community_template_id for item in pending_templates)
 
     list_response = client.get(
-        "/api/v1/community/templates?sort=popular&scope=gym"
-        f"&gym_id={gym_id}&limit=10",
+        f"/api/v1/community/templates?sort=popular&scope=gym&gym_id={gym_id}&limit=10",
         headers=headers_consumer,
     )
     assert list_response.status_code == 200
@@ -920,7 +917,7 @@ def test_plateau_detection_identifies_flat_strength_progress(client: TestClient)
     headers, user_id = _create_authenticated_user(client, "plateau")
     _grant_premium(client, user_id)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     _create_strength_session(
         client,
         headers,

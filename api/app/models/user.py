@@ -1,8 +1,9 @@
 """IronLog API — SQLAlchemy models."""
 
 from datetime import datetime
-from sqlmodel import SQLModel, Field
 from typing import TYPE_CHECKING
+
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
 
 class TimestampMixin(SQLModel):
     """Mixin for created_at / updated_at timestamps."""
+
     created_at: datetime = Field(default_factory=utc_now_naive)
     updated_at: datetime = Field(default_factory=utc_now_naive)
 

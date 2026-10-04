@@ -10,18 +10,18 @@ Covers gaps not addressed in test_core.py:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from unittest.mock import MagicMock
 
 import pytest
 from starlette.requests import Request
 
+from app.core.csrf import generate_csrf_token, should_enforce_csrf
 from app.core.datetime_utils import (
     parse_iso_to_naive_utc,
     utc_now_iso,
     utc_now_naive,
 )
-from app.core.csrf import generate_csrf_token, should_enforce_csrf
 from app.core.errors import (
     APIError,
     auth_required_error,
@@ -35,7 +35,6 @@ from app.core.errors import (
 from app.core.pagination import decode_cursor, encode_cursor, paginate_query
 from app.routers.premium import _estimate_1rm, _parse_ms_epoch, _period_start
 
-
 # ── Datetime utilities ──
 
 
@@ -47,9 +46,9 @@ class TestDatetimeUtils:
         assert result.tzinfo is None
 
     def test_utc_now_naive_is_recent(self):
-        before = datetime.now(timezone.utc).replace(tzinfo=None)
+        before = datetime.now(UTC).replace(tzinfo=None)
         result = utc_now_naive()
-        after = datetime.now(timezone.utc).replace(tzinfo=None)
+        after = datetime.now(UTC).replace(tzinfo=None)
         assert before <= result <= after
 
     def test_utc_now_iso_is_string(self):
@@ -253,7 +252,9 @@ class TestPaginationEdgeCases:
 
     def test_decode_cursor_missing_id_key(self):
         """Cursor JSON without 'id' should be handled gracefully."""
-        import base64, json
+        import base64
+        import json
+
         cursor = base64.urlsafe_b64encode(json.dumps({"other": "value"}).encode()).decode().rstrip("=")
         items = [{"id": str(i)} for i in range(5)]
         paginated, pagination = paginate_query(items, limit=3, cursor=cursor)
@@ -276,6 +277,7 @@ class TestPaginationEdgeCases:
 
     def test_paginate_object_with_attribute(self):
         """paginate_query should work with objects using getattr() for sort key."""
+
         class Item:
             def __init__(self, id_):
                 self.id = id_
@@ -338,26 +340,29 @@ class TestPremiumHelpers:
         assert _parse_ms_epoch(object()) is None
 
     def test_period_start_30d(self):
-        before = datetime.now(timezone.utc).replace(tzinfo=None)
+        before = datetime.now(UTC).replace(tzinfo=None)
         result = _period_start("30d")
-        after = datetime.now(timezone.utc).replace(tzinfo=None)
+        after = datetime.now(UTC).replace(tzinfo=None)
         # Should be approximately 30 days ago
         from datetime import timedelta
+
         expected_low = before - timedelta(days=30, seconds=1)
         expected_high = after - timedelta(days=30) + timedelta(seconds=1)
         assert expected_low <= result <= expected_high
 
     def test_period_start_90d(self):
         from datetime import timedelta
+
         result = _period_start("90d")
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         diff = now - result
         assert 89 < diff.days < 91
 
     def test_period_start_1y(self):
         from datetime import timedelta
+
         result = _period_start("1y")
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         diff = now - result
         assert 364 < diff.days < 366
 

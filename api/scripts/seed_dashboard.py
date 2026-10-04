@@ -11,22 +11,20 @@ Ou via Docker:
 """
 
 import asyncio
+import os
+import sys
 import uuid
 from datetime import datetime
 
-import sys
-import os
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from app.core.database import async_session_factory
 from app.core.seed_permissions import DEFAULT_PERMISSIONS
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
 from app.services.auth_service import hash_password
-
 
 # ── Configuração de Teste ──
 
@@ -68,12 +66,14 @@ async def seed():
         if perm_count < len(DEFAULT_PERMISSIONS):
             print(f"  📋 Seeding permissions (found {perm_count}, need {len(DEFAULT_PERMISSIONS)})...")
             for role, resource, action in DEFAULT_PERMISSIONS:
-                session.add(PermissionModel(
-                    id=f"perm_{role}_{resource}_{action}",
-                    role=role,
-                    resource=resource,
-                    action=action,
-                ))
+                session.add(
+                    PermissionModel(
+                        id=f"perm_{role}_{resource}_{action}",
+                        role=role,
+                        resource=resource,
+                        action=action,
+                    )
+                )
             await session.commit()
             print(f"    ✅ {len(DEFAULT_PERMISSIONS)} permissions created")
         else:
@@ -83,9 +83,7 @@ async def seed():
         print("  🏋️ Creating gyms...")
         created_gyms = {}
         for gym_data in SEED_GYMS:
-            existing = await session.execute(
-                select(GymModel).where(GymModel.slug == gym_data["slug"])
-            )
+            existing = await session.execute(select(GymModel).where(GymModel.slug == gym_data["slug"]))
             if existing.scalar_one_or_none():
                 print(f"    ⏭️  Gym '{gym_data['slug']}' already exists")
                 continue
@@ -103,9 +101,7 @@ async def seed():
         print("  👤 Creating users...")
 
         for i, user_data in enumerate(SEED_USERS):
-            existing = await session.execute(
-                select(UserModel).where(UserModel.email == user_data["email"])
-            )
+            existing = await session.execute(select(UserModel).where(UserModel.email == user_data["email"]))
             if existing.scalar_one_or_none():
                 print(f"    ⏭️  User '{user_data['email']}' already exists")
                 continue
@@ -152,9 +148,9 @@ async def seed():
     print("\n📝 Credenciais de teste:")
     for u in SEED_USERS:
         print(f"   {u['name']:20s} | {u['email']:20s} | {u['password']}")
-    print(f"\n🔗 Dashboard: http://localhost:3000")
-    print(f"🔗 API:        http://localhost:9500")
-    print(f"🔗 Swagger:    http://localhost:9500/api/v1/docs")
+    print("\n🔗 Dashboard: http://localhost:3000")
+    print("🔗 API:        http://localhost:9500")
+    print("🔗 Swagger:    http://localhost:9500/api/v1/docs")
 
 
 if __name__ == "__main__":

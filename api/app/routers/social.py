@@ -3,7 +3,7 @@
 import json
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,8 +20,8 @@ from app.models.social import (
 from app.models.user import UserModel
 from app.models.workout import (
     WorkoutSessionModel,
-    WorkoutTemplateModel,
     WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
 )
 
 router = APIRouter()
@@ -81,9 +81,7 @@ async def get_social_feed(
     else:
         shared_query = shared_query.order_by(SharedWorkoutModel.created_at.desc())
 
-    shared_rows = (
-        await session.execute(shared_query.limit(limit))
-    ).scalars().all()
+    shared_rows = (await session.execute(shared_query.limit(limit))).scalars().all()
 
     if not shared_rows:
         return {"success": True, "data": []}
@@ -92,14 +90,10 @@ async def get_social_feed(
     session_ids = {row.workout_session_id for row in shared_rows}
     shared_ids = [row.id for row in shared_rows]
 
-    users_result = await session.execute(
-        select(UserModel).where(UserModel.id.in_(user_ids))
-    )
+    users_result = await session.execute(select(UserModel).where(UserModel.id.in_(user_ids)))
     users_by_id = {u.id: u for u in users_result.scalars().all()}
 
-    workouts_result = await session.execute(
-        select(WorkoutSessionModel).where(WorkoutSessionModel.id.in_(session_ids))
-    )
+    workouts_result = await session.execute(select(WorkoutSessionModel).where(WorkoutSessionModel.id.in_(session_ids)))
     workouts_by_id = {w.id: w for w in workouts_result.scalars().all()}
 
     likes_result = await session.execute(
@@ -177,7 +171,10 @@ async def share_workout(
         content = await image.read()
         if content:
             from app.services.storage import storage
-            image_url = storage.upload_file(content, image.filename or "workout.jpg", image.content_type or "image/jpeg")
+
+            image_url = storage.upload_file(
+                content, image.filename or "workout.jpg", image.content_type or "image/jpeg"
+            )
 
     if shared is None:
         shared = SharedWorkoutModel(
@@ -217,9 +214,7 @@ async def like_shared_workout(
 ):
     """Like or unlike a shared workout by workout session id."""
     shared_result = await session.execute(
-        select(SharedWorkoutModel).where(
-            SharedWorkoutModel.workout_session_id == workout_session_id
-        )
+        select(SharedWorkoutModel).where(SharedWorkoutModel.workout_session_id == workout_session_id)
     )
     shared = shared_result.scalar_one_or_none()
     if shared is None:
@@ -276,9 +271,7 @@ async def follow_user(
             detail="You cannot follow yourself",
         )
 
-    target_result = await session.execute(
-        select(UserModel).where(UserModel.id == target_user_id)
-    )
+    target_result = await session.execute(select(UserModel).where(UserModel.id == target_user_id))
     target_user = target_result.scalar_one_or_none()
     if target_user is None:
         raise HTTPException(
@@ -319,9 +312,7 @@ async def get_social_user_profile(
     session: AsyncSession = Depends(get_session),
 ):
     """Get public social profile for a user."""
-    target_result = await session.execute(
-        select(UserModel).where(UserModel.id == target_user_id)
-    )
+    target_result = await session.execute(select(UserModel).where(UserModel.id == target_user_id))
     target_user = target_result.scalar_one_or_none()
     if target_user is None:
         raise HTTPException(
@@ -330,19 +321,13 @@ async def get_social_user_profile(
         )
 
     followers = await session.execute(
-        select(func.count(UserFollowModel.id)).where(
-            UserFollowModel.followed_user_id == target_user_id
-        )
+        select(func.count(UserFollowModel.id)).where(UserFollowModel.followed_user_id == target_user_id)
     )
     following = await session.execute(
-        select(func.count(UserFollowModel.id)).where(
-            UserFollowModel.follower_user_id == target_user_id
-        )
+        select(func.count(UserFollowModel.id)).where(UserFollowModel.follower_user_id == target_user_id)
     )
     shared = await session.execute(
-        select(func.count(SharedWorkoutModel.id)).where(
-            SharedWorkoutModel.user_id == target_user_id
-        )
+        select(func.count(SharedWorkoutModel.id)).where(SharedWorkoutModel.user_id == target_user_id)
     )
 
     is_following_result = await session.execute(
@@ -390,10 +375,7 @@ async def list_community_templates(
         query = query.where(CommunityTemplateModel.gym_id == gym_id)
     else:
         if gym_id:
-            query = query.where(
-                (CommunityTemplateModel.gym_id.is_(None))
-                | (CommunityTemplateModel.gym_id == gym_id)
-            )
+            query = query.where((CommunityTemplateModel.gym_id.is_(None)) | (CommunityTemplateModel.gym_id == gym_id))
         else:
             query = query.where(CommunityTemplateModel.gym_id.is_(None))
 
@@ -504,9 +486,7 @@ async def clone_community_template(
         category=str(payload.get("category") or "Hipertrofia"),
         intensity=str(payload.get("intensity") or "Intermediário"),
         illustration_image=(
-            str(payload.get("illustration_image"))
-            if payload.get("illustration_image")
-            else template.illustration_image
+            str(payload.get("illustration_image")) if payload.get("illustration_image") else template.illustration_image
         ),
     )
     session.add(workout_template)
@@ -516,13 +496,15 @@ async def clone_community_template(
     if isinstance(payload.get("exercises"), list):
         for idx, raw in enumerate(payload["exercises"]):
             if isinstance(raw, dict):
-                exercise_rows.append({
-                    "exercise_id": raw.get("exercise_id"),
-                    "order_index": raw.get("order_index", idx),
-                    "default_weight": raw.get("default_weight"),
-                    "default_reps": raw.get("default_reps"),
-                    "default_sets": raw.get("default_sets"),
-                })
+                exercise_rows.append(
+                    {
+                        "exercise_id": raw.get("exercise_id"),
+                        "order_index": raw.get("order_index", idx),
+                        "default_weight": raw.get("default_weight"),
+                        "default_reps": raw.get("default_reps"),
+                        "default_sets": raw.get("default_sets"),
+                    }
+                )
     elif isinstance(payload.get("blocks"), list):
         idx = 0
         for block in payload["blocks"]:

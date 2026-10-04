@@ -14,9 +14,9 @@ from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
-from app.main import app
 from app.core.database import async_session_factory, init_db
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
+from app.main import app
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
 
 
@@ -90,49 +90,61 @@ async def _seed_tenant_fixture():
         session.add(user_b)
 
         # Memberships
-        session.add(GymMembershipModel(
-            id="gm_test_a_owner",
-            user_id=user_a.id,
-            gym_id="gym_test_a",
-            role="owner",
-        ))
-        session.add(GymMembershipModel(
-            id="gm_test_b_owner",
-            user_id=user_b.id,
-            gym_id="gym_test_b",
-            role="owner",
-        ))
+        session.add(
+            GymMembershipModel(
+                id="gm_test_a_owner",
+                user_id=user_a.id,
+                gym_id="gym_test_a",
+                role="owner",
+            )
+        )
+        session.add(
+            GymMembershipModel(
+                id="gm_test_b_owner",
+                user_id=user_b.id,
+                gym_id="gym_test_b",
+                role="owner",
+            )
+        )
 
         # Cross-membership: user_a also has staff access to gym_b
-        session.add(GymMembershipModel(
-            id="gm_test_a_in_b",
-            user_id=user_a.id,
-            gym_id="gym_test_b",
-            role="staff",
-        ))
+        session.add(
+            GymMembershipModel(
+                id="gm_test_a_in_b",
+                user_id=user_a.id,
+                gym_id="gym_test_b",
+                role="staff",
+            )
+        )
 
         # Permissions seed
         for role in ("owner", "manager", "professional", "staff"):
-            session.add(PermissionModel(
-                id=f"perm_{role}_overview_read",
-                role=role,
-                resource="overview",
-                action="read",
-            ))
-            session.add(PermissionModel(
-                id=f"perm_{role}_members_read",
-                role=role,
-                resource="members",
-                action="read",
-            ))
+            session.add(
+                PermissionModel(
+                    id=f"perm_{role}_overview_read",
+                    role=role,
+                    resource="overview",
+                    action="read",
+                )
+            )
+            session.add(
+                PermissionModel(
+                    id=f"perm_{role}_members_read",
+                    role=role,
+                    resource="members",
+                    action="read",
+                )
+            )
         # Write permissions for owner/manager only
         for role in ("owner", "manager"):
-            session.add(PermissionModel(
-                id=f"perm_{role}_members_write",
-                role=role,
-                resource="members",
-                action="write",
-            ))
+            session.add(
+                PermissionModel(
+                    id=f"perm_{role}_members_write",
+                    role=role,
+                    resource="members",
+                    action="write",
+                )
+            )
 
         await session.commit()
 
@@ -219,6 +231,7 @@ def test_gym_mismatch_on_members_endpoint(client: TestClient):
         ids = await _seed_tenant_fixture()
 
     import asyncio
+
     asyncio.get_event_loop().run_until_complete(_get_ids())
 
     # Create a fresh user and give them access to gym A only
@@ -226,7 +239,7 @@ def test_gym_mismatch_on_members_endpoint(client: TestClient):
 
     # Try to access gym B members with X-Gym-Id set to gym A
     resp = client.get(
-        f"/api/v1/management/gyms/gym_test_b/members",
+        "/api/v1/management/gyms/gym_test_b/members",
         headers={**headers, "X-Gym-Id": "gym_test_a"},
     )
     # Should be 403 (tenant context = gym A, path = gym B)
@@ -235,10 +248,12 @@ def test_gym_mismatch_on_members_endpoint(client: TestClient):
 
 def test_list_user_gyms(client: TestClient):
     """User should see only gyms they have memberships in."""
+
     async def _seed():
         return await _seed_tenant_fixture()
 
     import asyncio
+
     asyncio.get_event_loop().run_until_complete(_seed())
 
     headers, _ = _create_user(client, "ListGyms")

@@ -16,7 +16,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-
 # ── Mock MinIO / storage before any app import ──
 
 
@@ -62,8 +61,9 @@ def fresh_client():
     429 Too Many Requests errors across the test suite.
     """
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.core.rate_limiter import limiter
+    from app.main import app
 
     limiter.reset()
     with TestClient(app) as client:

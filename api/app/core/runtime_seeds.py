@@ -185,9 +185,7 @@ async def seed_sonderclub() -> dict[str, str]:
             )
 
         # White-label branding
-        branding_result = await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug)
-        )
+        branding_result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug))
         if branding_result.scalar_one_or_none() is None:
             session.add(
                 GymBrandingModel(
@@ -217,10 +215,7 @@ async def _count_missing_exercise_descriptions() -> int:
         result = await session.execute(
             select(func.count())
             .select_from(ExerciseModel)
-            .where(
-                (ExerciseModel.description.is_(None))
-                | (ExerciseModel.description == "")
-            )
+            .where((ExerciseModel.description.is_(None)) | (ExerciseModel.description == ""))
         )
         return int(result.scalar_one() or 0)
 
@@ -244,10 +239,7 @@ async def _count_exercises_with_remote_image() -> int:
         result = await session.execute(
             select(func.count())
             .select_from(ExerciseModel)
-            .where(
-                (ExerciseModel.image_asset.like("http://%"))
-                | (ExerciseModel.image_asset.like("https://%"))
-            )
+            .where((ExerciseModel.image_asset.like("http://%")) | (ExerciseModel.image_asset.like("https://%")))
         )
         return int(result.scalar_one() or 0)
 

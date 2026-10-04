@@ -45,7 +45,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["template_id"], ["workout_templates.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(op.f("ix_workout_template_exercises_template_id"), "workout_template_exercises", ["template_id"], unique=False)
+    op.create_index(
+        op.f("ix_workout_template_exercises_template_id"), "workout_template_exercises", ["template_id"], unique=False
+    )
 
 
 def downgrade() -> None:

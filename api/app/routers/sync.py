@@ -5,24 +5,25 @@ Strategy: last-write-wins with conflict detection.
 """
 
 import uuid
+
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete
 
 from app.core.database import get_session
 from app.core.datetime_utils import parse_iso_to_naive_utc, utc_now_iso, utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.rate_limiter import sync_rate_limit
-from app.models.user import UserModel
-from app.models.workout import WorkoutSessionModel, WorkoutSessionExerciseModel, SyncLogModel
 from app.models.sync import (
-    SyncPushRequest,
-    SyncResolveRequest,
-    SyncPushResponse,
     SyncedItem,
     SyncPullResponse,
+    SyncPushRequest,
+    SyncPushResponse,
+    SyncResolveRequest,
     SyncResolveResponse,
 )
+from app.models.user import UserModel
+from app.models.workout import SyncLogModel, WorkoutSessionExerciseModel, WorkoutSessionModel
 
 router = APIRouter()
 
@@ -241,9 +242,7 @@ async def sync_pull(
     exercises_by_session: dict[str, list[dict]] = {session_id: [] for session_id in session_ids}
     if session_ids:
         exercises_result = await session.execute(
-            select(WorkoutSessionExerciseModel).where(
-                WorkoutSessionExerciseModel.session_id.in_(session_ids)
-            )
+            select(WorkoutSessionExerciseModel).where(WorkoutSessionExerciseModel.session_id.in_(session_ids))
         )
         for exercise in exercises_result.scalars().all():
             exercises_by_session.setdefault(exercise.session_id, []).append(
@@ -318,9 +317,7 @@ async def sync_resolve(
             session_model.started_at = parse_iso_to_naive_utc(payload["started_at"])
         if "finished_at" in payload:
             session_model.finished_at = (
-                parse_iso_to_naive_utc(payload["finished_at"])
-                if payload["finished_at"]
-                else None
+                parse_iso_to_naive_utc(payload["finished_at"]) if payload["finished_at"] else None
             )
         if "duration_minutes" in payload:
             session_model.duration_minutes = payload.get("duration_minutes")

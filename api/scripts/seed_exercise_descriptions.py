@@ -1,5 +1,7 @@
 import asyncio
+
 from sqlalchemy import update
+
 from app.core.database import async_session_factory
 from app.models.exercise import ExerciseModel
 
@@ -89,8 +91,9 @@ DESCRIPTIONS = {
     "Cat-Cow": "Movimento de ioga para mobilidade da coluna, alternando entre arquear e arredondar as costas.",
     "Rotação Torácica": "Exercício de mobilidade para a coluna média, essencial para saúde dos ombros e postura.",
     "Fluxo de Mobilidade de Quadril": "Sequência de movimentos para abrir e soltar as articulações do quadril.",
-    "World's Greatest Stretch": "Complexo de alongamento que trabalha quase todas as cadeias musculares em um só fluxo dinâmico."
+    "World's Greatest Stretch": "Complexo de alongamento que trabalha quase todas as cadeias musculares em um só fluxo dinâmico.",
 }
+
 
 async def seed_descriptions() -> int:
     async with async_session_factory() as session:
@@ -103,6 +106,7 @@ async def seed_descriptions() -> int:
         await session.commit()
         print(f"Tudo pronto! {updated} descrições atualizadas.")
         return updated
+
 
 if __name__ == "__main__":
     asyncio.run(seed_descriptions())

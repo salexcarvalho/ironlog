@@ -61,10 +61,7 @@ class ApiObservability:
         with self._lock:
             all_latencies = list(self._latency_all)
             hot_paths = self._path_counter.most_common(10)
-            path_latency = {
-                path: self._p95(list(self._latency_by_path[path]))
-                for path, _ in hot_paths
-            }
+            path_latency = {path: self._p95(list(self._latency_by_path[path])) for path, _ in hot_paths}
             return {
                 "requests_total": self._request_total,
                 "status_counts": dict(self._status_counter),
@@ -84,4 +81,3 @@ class ApiObservability:
 
 
 api_observability = ApiObservability()
-

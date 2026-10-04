@@ -1,15 +1,15 @@
 """IronLog API — Auth dependency (get current user)."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_session
 from app.core.config import settings
 from app.core.csrf import enforce_csrf
+from app.core.database import get_session
 from app.core.errors import premium_required_error
 from app.models.user import UserModel
 from app.services.auth_service import decode_token
@@ -85,7 +85,7 @@ async def require_premium(
         raise premium_required_error()
 
     # If expiration exists and is in the past, treat as non-premium.
-    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    now_utc = datetime.now(UTC).replace(tzinfo=None)
     if user.premium_expires_at and user.premium_expires_at < now_utc:
         raise premium_required_error("Premium subscription has expired")
 

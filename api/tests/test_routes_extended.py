@@ -24,9 +24,8 @@ from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
-from app.main import app
 from app.core.config import settings
-
+from app.main import app
 
 # ── Helpers ──
 
@@ -140,7 +139,9 @@ def test_reset_password_invalid_token_returns_400(fresh_client: TestClient):
 def test_reset_password_full_flow(fresh_client: TestClient):
     """End-to-end: register → forgot-password (capture token from DB) → reset → login."""
     import asyncio
+
     from sqlalchemy import select
+
     from app.core.database import async_session_factory
     from app.models.password_reset import PasswordResetToken
 
@@ -158,9 +159,7 @@ def test_reset_password_full_flow(fresh_client: TestClient):
     # Retrieve the raw token from the DB to simulate clicking the email link
     async def _get_reset_entry():
         async with async_session_factory() as session:
-            result = await session.execute(
-                select(PasswordResetToken).where(PasswordResetToken.used.is_(False))
-            )
+            result = await session.execute(select(PasswordResetToken).where(PasswordResetToken.used.is_(False)))
             entries = result.scalars().all()
             return entries[-1] if entries else None
 
@@ -171,16 +170,15 @@ def test_reset_password_full_flow(fresh_client: TestClient):
     # Instead, we test via creating a known token directly in DB.
     async def _plant_token(user_email: str):
         from sqlalchemy import select
-        from app.models.user import UserModel
+
         from app.core.database import async_session_factory
+        from app.models.user import UserModel
 
         raw_token = "test-reset-token-abc123"
         token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
         async with async_session_factory() as session:
-            user_result = await session.execute(
-                select(UserModel).where(UserModel.email == user_email)
-            )
+            user_result = await session.execute(select(UserModel).where(UserModel.email == user_email))
             user = user_result.scalar_one_or_none()
             assert user is not None
             reset_entry = PasswordResetToken(

@@ -1,9 +1,8 @@
 """IronLog API — Social / ranking / moderation models."""
 
 from datetime import datetime
-from typing import Optional
 
-from sqlmodel import SQLModel, Field, Relationship
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 
@@ -59,7 +58,9 @@ class ContentReportModel(SQLModel, table=True):
     content_id: str = Field(..., max_length=200)
     reason: str = Field(..., max_length=200)  # "spam" | "inappropriate" | "fake" | "harassment" | "other"
     description: str | None = None
-    status: str = Field(default="pending", max_length=20, index=True)  # "pending" | "reviewing" | "resolved" | "dismissed"
+    status: str = Field(
+        default="pending", max_length=20, index=True
+    )  # "pending" | "reviewing" | "resolved" | "dismissed"
     resolution_notes: str | None = None
     resolved_by: str | None = None  # user_id of moderator
     resolved_at: datetime | None = None

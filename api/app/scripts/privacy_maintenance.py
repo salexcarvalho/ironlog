@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, delete, select
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.models.privacy import PrivacyRequestModel, AuditLogModel
+from app.models.privacy import AuditLogModel, PrivacyRequestModel
 
 
 @dataclass
@@ -58,9 +58,7 @@ def run_once() -> PrivacyMaintenanceResult:
                 anonymized += 1
 
         # Delete old audit logs past retention.
-        delete_result = session.exec(
-            delete(AuditLogModel).where(AuditLogModel.created_at < audit_cutoff)
-        )
+        delete_result = session.exec(delete(AuditLogModel).where(AuditLogModel.created_at < audit_cutoff))
         # rowcount can be None depending on driver.
         deleted_logs = int(delete_result.rowcount or 0)
 
@@ -94,4 +92,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

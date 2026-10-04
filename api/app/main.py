@@ -11,11 +11,11 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.config import settings
 from app.core.database import ensure_runtime_schema, init_db, seed_core_reference_data
+from app.core.logger import logger, request_logger
 from app.core.middleware import ResponseEnvelopeMiddleware
 from app.core.observability import api_observability
-from app.core.runtime_seeds import run_runtime_seeds
 from app.core.rate_limiter import limiter
-from app.core.logger import request_logger, logger
+from app.core.runtime_seeds import run_runtime_seeds
 
 # ── Lifespan ──
 
@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
 ## IronLog API — Backend para o app de treino
 
 ### Autenticação
-Endpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.  
+Endpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.
 Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exigem header CSRF.
 
 ### Resposta Padrão
@@ -141,22 +141,22 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     # ── Routers ──
 
     from app.routers import (
-        health,
-        auth,
-        users,
-        exercises,
-        sync,
         admin,
-        premium,
-        social,
-        referrals,
-        marketplace,
-        consultations,
-        whitelabel,
-        branding,
-        management,
         ai,
+        auth,
+        branding,
+        consultations,
+        exercises,
+        health,
+        management,
+        marketplace,
         mcp,
+        premium,
+        referrals,
+        social,
+        sync,
+        users,
+        whitelabel,
     )
 
     app.include_router(health.router, prefix=settings.api_prefix, tags=["Health"])

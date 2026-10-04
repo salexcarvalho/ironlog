@@ -179,9 +179,7 @@ async def get_my_whitelabel_config(
     session: AsyncSession = Depends(get_session),
 ):
     branding = (
-        await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id)
-        )
+        await session.execute(select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id))
     ).scalar_one_or_none()
     return {
         "success": True,
@@ -209,9 +207,7 @@ async def upsert_my_whitelabel_config(
     )
 
     slug_owner = (
-        await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.gym_slug == normalized_slug)
-        )
+        await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == normalized_slug))
     ).scalar_one_or_none()
     if slug_owner is not None and slug_owner.owner_user_id != user.id:
         raise HTTPException(
@@ -220,9 +216,7 @@ async def upsert_my_whitelabel_config(
         )
 
     branding = (
-        await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id)
-        )
+        await session.execute(select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id))
     ).scalar_one_or_none()
 
     if branding is None:
@@ -236,9 +230,7 @@ async def upsert_my_whitelabel_config(
             secondary_color_hex=secondary,
             logo_url=payload.logo_url.strip() if payload.logo_url else None,
             support_url=payload.support_url.strip() if payload.support_url else None,
-            onboarding_message=payload.onboarding_message.strip()
-            if payload.onboarding_message
-            else None,
+            onboarding_message=payload.onboarding_message.strip() if payload.onboarding_message else None,
             is_active=payload.is_active,
         )
         session.add(branding)
@@ -250,9 +242,7 @@ async def upsert_my_whitelabel_config(
         branding.secondary_color_hex = secondary
         branding.logo_url = payload.logo_url.strip() if payload.logo_url else None
         branding.support_url = payload.support_url.strip() if payload.support_url else None
-        branding.onboarding_message = (
-            payload.onboarding_message.strip() if payload.onboarding_message else None
-        )
+        branding.onboarding_message = payload.onboarding_message.strip() if payload.onboarding_message else None
         branding.is_active = payload.is_active
         branding.updated_at = utc_now_naive()
 

@@ -5,7 +5,6 @@ import json
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 _INSECURE_SECRET_KEYS = {
     "",
     "dev-secret-key-change-in-production",
@@ -236,28 +235,18 @@ class Settings(BaseSettings):
             if self.seed_sonderclub_enabled and self.seed_sonderclub_admin_password in _INSECURE_SEED_PASSWORDS:
                 raise ValueError("SEED_SONDERCLUB_ADMIN_PASSWORD must be changed in production")
             if self.auth_cookie_enabled and not self.auth_cookie_secure:
-                raise ValueError(
-                    "AUTH_COOKIE_SECURE must be true in production when cookie auth is enabled"
-                )
+                raise ValueError("AUTH_COOKIE_SECURE must be true in production when cookie auth is enabled")
             for origin in self.cors_origins:
                 normalized = str(origin).strip().lower()
                 if "localhost" in normalized or "127.0.0.1" in normalized:
-                    raise ValueError(
-                        "CORS_ORIGINS cannot include localhost/127.0.0.1 in production"
-                    )
+                    raise ValueError("CORS_ORIGINS cannot include localhost/127.0.0.1 in production")
             if self.seed_dashboard_enabled:
                 if self.seed_dashboard_admin_password in _INSECURE_SEED_PASSWORDS:
-                    raise ValueError(
-                        "SEED_DASHBOARD_ADMIN_PASSWORD must be changed in production"
-                    )
+                    raise ValueError("SEED_DASHBOARD_ADMIN_PASSWORD must be changed in production")
                 if self.seed_dashboard_admin_email.endswith(".local"):
-                    raise ValueError(
-                        "SEED_DASHBOARD_ADMIN_EMAIL must be a valid production email"
-                    )
+                    raise ValueError("SEED_DASHBOARD_ADMIN_EMAIL must be a valid production email")
         if self.auth_cookie_samesite == "none" and not self.auth_cookie_secure:
-            raise ValueError(
-                "AUTH_COOKIE_SECURE must be true when AUTH_COOKIE_SAMESITE is 'none'"
-            )
+            raise ValueError("AUTH_COOKIE_SECURE must be true when AUTH_COOKIE_SAMESITE is 'none'")
         return self
 
 

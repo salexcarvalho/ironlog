@@ -6,27 +6,27 @@ Provides endpoints for:
 - Advanced analytics (summary, heatmap, 1RM)
 """
 
-from datetime import datetime, timedelta, timezone
-import hmac
 import hashlib
+import hmac
 import json
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query, Header, Request, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.core.config import settings
 from app.core.database import get_session
 from app.core.dependencies import get_current_user, require_premium
-from app.models.user import UserModel
-from app.models.workout import WorkoutSessionModel, WorkoutSessionExerciseModel
 from app.models.exercise import ExerciseModel
+from app.models.user import UserModel
+from app.models.workout import WorkoutSessionExerciseModel, WorkoutSessionModel
 
 router = APIRouter()
 
 
 def _period_start(period: str) -> datetime:
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     if period == "30d":
         return now - timedelta(days=30)
     if period == "90d":
@@ -43,7 +43,7 @@ def _parse_ms_epoch(value: object) -> datetime | None:
         ms = int(value)
     except (TypeError, ValueError):
         return None
-    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).replace(tzinfo=None)
+    return datetime.fromtimestamp(ms / 1000, tz=UTC).replace(tzinfo=None)
 
 
 def _estimate_1rm(weight_kg: float, reps: int) -> float:
@@ -121,10 +121,7 @@ async def revenuecat_webhook(
             "message": f"Ignored event {event_type} for unknown user",
         }
 
-    expires_at = (
-        _parse_ms_epoch(event.get("expiration_at_ms"))
-        or _parse_ms_epoch(event.get("expires_date_ms"))
-    )
+    expires_at = _parse_ms_epoch(event.get("expiration_at_ms")) or _parse_ms_epoch(event.get("expires_date_ms"))
     if expires_at is not None:
         user.premium_expires_at = expires_at
 
@@ -142,7 +139,7 @@ async def revenuecat_webhook(
         user.is_premium = False
     elif event_type == "CANCELLATION":
         # Cancellation can keep access until expiration date.
-        if user.premium_expires_at and user.premium_expires_at > datetime.now(timezone.utc).replace(tzinfo=None):
+        if user.premium_expires_at and user.premium_expires_at > datetime.now(UTC).replace(tzinfo=None):
             user.is_premium = True
         else:
             user.is_premium = False
@@ -224,9 +221,7 @@ async def get_exercise_progress(
     from_date = _period_start(period)
 
     # Get exercise name
-    exercise_result = await session.execute(
-        select(ExerciseModel.name).where(ExerciseModel.id == exercise_id)
-    )
+    exercise_result = await session.execute(select(ExerciseModel.name).where(ExerciseModel.id == exercise_id))
     exercise_name = exercise_result.scalar() or "Unknown Exercise"
 
     # Get exercise sessions
@@ -250,8 +245,6 @@ async def get_exercise_progress(
 
     data_points = []
     max_weight = 0
-    max_weight_date = None
-
     for row in rows:
         weight = row.weight_kg or 0
         reps = row.reps or 0
@@ -260,15 +253,16 @@ async def get_exercise_progress(
 
         if weight > max_weight:
             max_weight = weight
-            max_weight_date = row.started_at
 
-        data_points.append({
-            "date": row.started_at.isoformat(),
-            "weight_kg": weight,
-            "reps": reps,
-            "sets": sets,
-            "volume_kg": volume,
-        })
+        data_points.append(
+            {
+                "date": row.started_at.isoformat(),
+                "weight_kg": weight,
+                "reps": reps,
+                "sets": sets,
+                "volume_kg": volume,
+            }
+        )
 
     # 1RM estimation using Epley formula: 1RM = weight * (1 + reps/30)
     def estimate_1rm(weight, reps):
@@ -300,8 +294,12 @@ async def get_exercise_progress(
                 "current_weight": data_points[-1]["weight_kg"] if data_points else 0,
                 "max_weight": max_weight,
                 "progress_percentage": round(
-                    ((data_points[-1]["weight_kg"] - data_points[0]["weight_kg"]) / max(data_points[0]["weight_kg"], 1)) * 100, 1
-                ) if data_points else 0,
+                    ((data_points[-1]["weight_kg"] - data_points[0]["weight_kg"]) / max(data_points[0]["weight_kg"], 1))
+                    * 100,
+                    1,
+                )
+                if data_points
+                else 0,
             },
             "estimated_1rm": {
                 "current": current_1rm,
@@ -318,12 +316,14 @@ async def get_workout_heatmap(
     session: AsyncSession = Depends(get_session),
 ):
     """Get workout frequency heatmap data."""
-    from datetime import datetime, timezone
-    now = datetime.now(timezone.utc)
+    from datetime import datetime
+
+    now = datetime.now(UTC)
     target_year = year or now.year
 
     # Get all sessions for the year
     from datetime import date
+
     year_start = date(target_year, 1, 1)
     year_end = date(target_year, 12, 31)
 
@@ -359,7 +359,7 @@ async def get_weekly_volume(
     session: AsyncSession = Depends(get_session),
 ):
     """Get weekly volume breakdown."""
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     from_date = now - timedelta(weeks=weeks)
 
     dialect = session.get_bind().dialect.name if session.get_bind() is not None else ""
@@ -389,11 +389,13 @@ async def get_weekly_volume(
 
     weekly_data = []
     for row in rows:
-        weekly_data.append({
-            "week": row[0],
-            "volume_kg": round(row[1], 2),
-            "workouts": row[2],
-        })
+        weekly_data.append(
+            {
+                "week": row[0],
+                "volume_kg": round(row[1], 2),
+                "workouts": row[2],
+            }
+        )
 
     return {
         "success": True,
@@ -417,11 +419,14 @@ async def get_muscle_group_distribution(
         select(
             ExerciseModel.muscle_group_id,
             func.count(WorkoutSessionExerciseModel.id),
-            func.coalesce(func.sum(
-                WorkoutSessionExerciseModel.weight_kg *
-                WorkoutSessionExerciseModel.reps *
-                WorkoutSessionExerciseModel.sets
-            ), 0),
+            func.coalesce(
+                func.sum(
+                    WorkoutSessionExerciseModel.weight_kg
+                    * WorkoutSessionExerciseModel.reps
+                    * WorkoutSessionExerciseModel.sets
+                ),
+                0,
+            ),
         )
         .join(WorkoutSessionExerciseModel, ExerciseModel.id == WorkoutSessionExerciseModel.exercise_id)
         .join(WorkoutSessionModel, WorkoutSessionExerciseModel.session_id == WorkoutSessionModel.id)
@@ -437,11 +442,13 @@ async def get_muscle_group_distribution(
 
     distribution = []
     for row in rows:
-        distribution.append({
-            "muscle_group_id": row[0],
-            "exercise_count": row[1],
-            "total_volume_kg": round(row[2], 2),
-        })
+        distribution.append(
+            {
+                "muscle_group_id": row[0],
+                "exercise_count": row[1],
+                "total_volume_kg": round(row[2], 2),
+            }
+        )
 
     return {
         "success": True,
@@ -466,7 +473,7 @@ async def get_plateau_detection(
     fails to improve by at least `min_improvement_pct` versus baseline
     while training volume remains roughly comparable.
     """
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     from_date = now - timedelta(days=period_days)
 
     rows_result = await session.execute(
@@ -536,20 +543,11 @@ async def get_plateau_detection(
         baseline_best = max(s["estimated_1rm"] for s in baseline_samples)
         recent_best = max(s["estimated_1rm"] for s in recent_samples)
 
-        baseline_avg_volume = sum(s["volume"] for s in baseline_samples) / len(
-            baseline_samples
-        )
-        recent_avg_volume = sum(s["volume"] for s in recent_samples) / len(
-            recent_samples
-        )
+        baseline_avg_volume = sum(s["volume"] for s in baseline_samples) / len(baseline_samples)
+        recent_avg_volume = sum(s["volume"] for s in recent_samples) / len(recent_samples)
 
-        improvement_pct = (
-            ((recent_best - baseline_best) / max(baseline_best, 1.0)) * 100.0
-        )
-        volume_change_pct = (
-            ((recent_avg_volume - baseline_avg_volume) / max(baseline_avg_volume, 1.0))
-            * 100.0
-        )
+        improvement_pct = ((recent_best - baseline_best) / max(baseline_best, 1.0)) * 100.0
+        volume_change_pct = ((recent_avg_volume - baseline_avg_volume) / max(baseline_avg_volume, 1.0)) * 100.0
 
         volume_is_comparable = recent_avg_volume >= (baseline_avg_volume * 0.85)
         is_plateau = improvement_pct < threshold and volume_is_comparable
@@ -567,8 +565,7 @@ async def get_plateau_detection(
 
         if volume_change_pct < -10:
             recommendation = (
-                "Seu volume caiu junto com a evolução. Faça 1 semana de deload "
-                "e retome com progressão de 2-3%."
+                "Seu volume caiu junto com a evolução. Faça 1 semana de deload e retome com progressão de 2-3%."
             )
         else:
             recommendation = (

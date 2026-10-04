@@ -10,11 +10,11 @@ from app.core.database import get_session
 from app.core.dependencies import get_current_user
 from app.core.errors import (
     missing_tenant_error,
-    tenant_access_denied_error,
     permission_denied_error,
+    tenant_access_denied_error,
 )
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
 
 
 @dataclass
@@ -81,9 +81,7 @@ async def get_tenant_context(
         raise tenant_access_denied_error(gym_id)
 
     # Lookup gym
-    gym_result = await session.execute(
-        select(GymModel).where(GymModel.id == gym_id).where(GymModel.status == "active")
-    )
+    gym_result = await session.execute(select(GymModel).where(GymModel.id == gym_id).where(GymModel.status == "active"))
     gym = gym_result.scalar_one_or_none()
 
     if not gym:
@@ -92,15 +90,13 @@ async def get_tenant_context(
     if membership:
         role = membership.role
         # Resolve permissions
-        perm_result = await session.execute(
-            select(PermissionModel).where(PermissionModel.role == membership.role)
-        )
+        perm_result = await session.execute(select(PermissionModel).where(PermissionModel.role == membership.role))
         perms = perm_result.scalars().all()
         permission_strings = [f"{p.resource}:{p.action}" for p in perms]
     else:
         # Super user bypass context (no membership)
         role = "owner"
-        permission_strings = [] # owner breaks early in has_permission
+        permission_strings = []  # owner breaks early in has_permission
 
     ctx = TenantContext(
         gym_id=gym_id,

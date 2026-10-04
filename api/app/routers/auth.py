@@ -1,13 +1,13 @@
 """IronLog API — Authentication router."""
 
-import uuid
 import hashlib
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request, Response
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.csrf import (
@@ -21,27 +21,27 @@ from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.logger import logger
 from app.core.rate_limiter import auth_rate_limit
-from app.models.user import UserModel
-from app.models.password_reset import PasswordResetToken
 from app.models.auth import (
-    RegisterRequest,
-    LoginRequest,
-    SocialLoginRequest,
-    RefreshRequest,
-    ForgotPasswordRequest,
-    ResetPasswordRequest,
     AuthResponse,
-    UserResponse,
+    ForgotPasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    RefreshRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    SocialLoginRequest,
     TokenResponse,
     TokensResponse,
-    MessageResponse,
+    UserResponse,
 )
+from app.models.password_reset import PasswordResetToken
+from app.models.user import UserModel
 from app.services.auth_service import (
-    hash_password,
-    verify_password,
     create_access_token,
     create_refresh_token,
     decode_token,
+    hash_password,
+    verify_password,
 )
 
 router = APIRouter()
@@ -189,7 +189,7 @@ async def _verify_google_id_token(id_token: str) -> dict:
     except (TypeError, ValueError):
         expires_at = 0
 
-    if expires_at <= int(datetime.now(timezone.utc).timestamp()):
+    if expires_at <= int(datetime.now(UTC).timestamp()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Expired Google token",
@@ -231,9 +231,7 @@ async def register(
 ):
     """Create a new user account."""
     normalized_email = data.email.strip().lower()
-    existing = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    existing = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     if existing.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -277,9 +275,7 @@ async def login(
 ):
     """Authenticate user and return tokens."""
     normalized_email = data.email.strip().lower()
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(data.password, user.password_hash):
@@ -332,10 +328,7 @@ async def social_login(
     if data.provider == "google":
         google_payload = provider_payload
         verified_email = google_payload.get("email")
-        if (
-            verified_email
-            and str(google_payload.get("email_verified", "")).lower() not in {"true", "1"}
-        ):
+        if verified_email and str(google_payload.get("email_verified", "")).lower() not in {"true", "1"}:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Google email is not verified",
@@ -351,9 +344,7 @@ async def social_login(
     else:
         resolved_email = resolved_email or f"{data.provider}_{provider_user_id}@social.ironlog.local"
 
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == resolved_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == resolved_email))
     user = result.scalar_one_or_none()
 
     if user is None:
@@ -483,9 +474,7 @@ async def forgot_password(
 ):
     """Request password reset email."""
     normalized_email = data.email.strip().lower()
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     user = result.scalar_one_or_none()
 
     if not user:
@@ -549,9 +538,7 @@ async def reset_password(
         )
 
     # Update password
-    user_result = await session.execute(
-        select(UserModel).where(UserModel.id == reset_entry.user_id)
-    )
+    user_result = await session.execute(select(UserModel).where(UserModel.id == reset_entry.user_id))
     user = user_result.scalar_one_or_none()
     if not user:
         raise HTTPException(

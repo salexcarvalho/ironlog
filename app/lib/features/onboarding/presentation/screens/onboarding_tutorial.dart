@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/branding/branding_view.dart';
-import '../../../../shared/di/providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../shared/di/providers.dart';
 
 /// Onboarding tutorial overlay with coach marks.
 /// Shows key features to new users step by step.
 class OnboardingTutorial extends ConsumerStatefulWidget {
-  final VoidCallback onComplete;
 
   const OnboardingTutorial({required this.onComplete, super.key});
+  final VoidCallback onComplete;
 
   @override
   ConsumerState<OnboardingTutorial> createState() =>
@@ -72,7 +72,7 @@ class _OnboardingTutorialState extends ConsumerState<OnboardingTutorial> {
     final isLast = _currentStep == steps.length - 1;
 
     return Scaffold(
-      backgroundColor: Colors.black.withOpacity(0.7),
+      backgroundColor: Colors.black.withValues(alpha: 0.7),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -93,7 +93,7 @@ class _OnboardingTutorialState extends ConsumerState<OnboardingTutorial> {
                 Container(
                   padding: const EdgeInsets.all(IronSpacing.lg),
                   decoration: BoxDecoration(
-                    color: IronColors.orange.withOpacity(0.2),
+                    color: IronColors.orange.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -183,10 +183,6 @@ class _OnboardingTutorialState extends ConsumerState<OnboardingTutorial> {
 }
 
 class _TutorialStep {
-  final String title;
-  final String description;
-  final IconData icon;
-  final _TutorialTarget target;
 
   const _TutorialStep({
     required this.title,
@@ -194,6 +190,10 @@ class _TutorialStep {
     required this.icon,
     required this.target,
   });
+  final String title;
+  final String description;
+  final IconData icon;
+  final _TutorialTarget target;
 }
 
 enum _TutorialTarget { center, top, tab1, tab2, tab3, tab4 }

@@ -5,9 +5,9 @@ Revises: 007_add_template_metadata
 Create Date: 2026-04-10
 """
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 revision = "008_dashboard_admin_v2_ext"
 down_revision = "007_add_template_metadata"
@@ -25,29 +25,28 @@ def _has_index(inspector: sa.Inspector, table_name: str, index_name: str) -> boo
 
 def _has_fk(inspector: sa.Inspector, table_name: str, constrained_columns: list[str]) -> bool:
     target = set(constrained_columns)
-    for fk in inspector.get_foreign_keys(table_name):
-        if set(fk.get("constrained_columns") or []) == target:
-            return True
-    return False
+    return any(set(fk.get("constrained_columns") or []) == target for fk in inspector.get_foreign_keys(table_name))
 
 
 def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
 
-    if inspector.has_table("workout_templates"):
-        if not _has_column(inspector, "workout_templates", "illustration_image"):
-            op.add_column(
-                "workout_templates",
-                sa.Column("illustration_image", sa.String(length=400), nullable=True),
-            )
+    if inspector.has_table("workout_templates") and not _has_column(
+        inspector, "workout_templates", "illustration_image"
+    ):
+        op.add_column(
+            "workout_templates",
+            sa.Column("illustration_image", sa.String(length=400), nullable=True),
+        )
 
-    if inspector.has_table("community_templates"):
-        if not _has_column(inspector, "community_templates", "illustration_image"):
-            op.add_column(
-                "community_templates",
-                sa.Column("illustration_image", sa.String(length=400), nullable=True),
-            )
+    if inspector.has_table("community_templates") and not _has_column(
+        inspector, "community_templates", "illustration_image"
+    ):
+        op.add_column(
+            "community_templates",
+            sa.Column("illustration_image", sa.String(length=400), nullable=True),
+        )
 
     if inspector.has_table("exercises"):
         if not _has_column(inspector, "exercises", "gym_id"):
@@ -97,8 +96,7 @@ def downgrade() -> None:
 
     if inspector.has_table("exercises"):
         fk_names = {
-            tuple((fk.get("constrained_columns") or [])): fk.get("name")
-            for fk in inspector.get_foreign_keys("exercises")
+            tuple(fk.get("constrained_columns") or []): fk.get("name") for fk in inspector.get_foreign_keys("exercises")
         }
         if ("source_exercise_id",) in fk_names and fk_names[("source_exercise_id",)]:
             op.drop_constraint(
@@ -131,7 +129,5 @@ def downgrade() -> None:
         op.drop_column("community_templates", "illustration_image")
 
     inspector = sa.inspect(bind)
-    if inspector.has_table("workout_templates") and _has_column(
-        inspector, "workout_templates", "illustration_image"
-    ):
+    if inspector.has_table("workout_templates") and _has_column(inspector, "workout_templates", "illustration_image"):
         op.drop_column("workout_templates", "illustration_image")

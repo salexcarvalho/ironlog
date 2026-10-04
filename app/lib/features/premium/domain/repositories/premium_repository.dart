@@ -23,10 +23,6 @@ class PremiumFeatureCodes {
 
 /// Premium subscription status.
 class PremiumStatus {
-  final bool isPremium;
-  final DateTime? expiresAt;
-  final String? productId;
-  final String? transactionId;
 
   const PremiumStatus({
     this.isPremium = false,
@@ -34,6 +30,10 @@ class PremiumStatus {
     this.productId,
     this.transactionId,
   });
+  final bool isPremium;
+  final DateTime? expiresAt;
+  final String? productId;
+  final String? transactionId;
 
   bool get isActive =>
       isPremium && (expiresAt == null || expiresAt!.isAfter(DateTime.now()));
@@ -41,12 +41,6 @@ class PremiumStatus {
 
 /// Available subscription products.
 class SubscriptionProduct {
-  final String id;
-  final String title;
-  final String description;
-  final String price;
-  final String period;
-  final bool isPopular;
 
   const SubscriptionProduct({
     required this.id,
@@ -56,6 +50,12 @@ class SubscriptionProduct {
     required this.period,
     this.isPopular = false,
   });
+  final String id;
+  final String title;
+  final String description;
+  final String price;
+  final String period;
+  final bool isPopular;
 
   /// Monthly plan.
   static const monthly = SubscriptionProduct(

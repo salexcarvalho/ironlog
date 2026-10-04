@@ -1,8 +1,0 @@
-{
-  "ENABLE_CLOUD_SYNC": "true",
-  "API_BASE_URL": "http://10.0.2.2:9500",
-  "API_AUTH_TOKEN": "c2NhMEz7kMnWH3kU6QAABeFvuWZHu7wmy0XuatQARkj",
-  "API_SYNC_PREMIUM": "true",
-  "USE_REVENUECAT": "true",
-  "REVENUECAT_API_KEY": "rcQwHHZ3Xo457GOo7EP5f4P6a5r8oPOsaGKqbhh9abM"
-}

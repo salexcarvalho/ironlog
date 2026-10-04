@@ -1,9 +1,9 @@
 """IronLog API — Gym / multi-tenant models."""
 
 from datetime import datetime
-from typing import Optional
 
-from sqlmodel import SQLModel, Field, Relationship
+from sqlalchemy import UniqueConstraint
+from sqlmodel import Field, Relationship, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 
@@ -38,7 +38,7 @@ class GymMembershipModel(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utc_now_naive)
 
     # Relationships
-    gym: Optional[GymModel] = Relationship(back_populates="memberships")
+    gym: GymModel | None = Relationship(back_populates="memberships")
 
 
 class PermissionModel(SQLModel, table=True):
@@ -46,10 +46,14 @@ class PermissionModel(SQLModel, table=True):
 
     __tablename__ = "permissions"
 
+    # `class Config: unique_in_combination` não existe no SQLModel nem no
+    # Pydantic: era ignorado em silêncio. A unicidade só existia porque a
+    # migration 001 a criava, então banco nascido de `create_all` não tinha a
+    # restrição e banco nascido de migration tinha — a mesma aplicação com dois
+    # schemas. O nome é o mesmo da migration para os dois caminhos convergirem.
+    __table_args__ = (UniqueConstraint("role", "resource", "action", name="uq_permission_role_resource_action"),)
+
     id: str = Field(primary_key=True)
     role: str = Field(..., max_length=50, index=True)
     resource: str = Field(..., max_length=100, index=True)
     action: str = Field(..., max_length=50, index=True)  # read, write, delete, manage
-
-    class Config:
-        unique_in_combination = ["role", "resource", "action"]

@@ -1,12 +1,13 @@
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-import '../branding/runtime_branding.dart';
 import '../branding/iron_branding.dart';
-import 'tenant_mode.dart';
-import 'tenant_features.dart';
+import '../branding/runtime_branding.dart';
 import 'app_env.dart';
+import 'tenant_features.dart';
+import 'tenant_mode.dart';
 
 /// Centralized tenant configuration singleton.
 ///
@@ -16,6 +17,17 @@ import 'app_env.dart';
 ///   3. GET /branding/public/{slug} (runtime API)
 ///   4. Fallback → central mode with IronBranding defaults
 class TenantConfig {
+
+  const TenantConfig._internal({
+    required this.mode,
+    this.academyId,
+    this.academySlug,
+    required this.appName,
+    required this.displayName,
+    required this.primaryColorHex,
+    required this.secondaryColorHex,
+    required this.features,
+  });
   static TenantConfig? _instance;
 
   // ── Fields ──────────────────────────────────────────────────
@@ -28,17 +40,6 @@ class TenantConfig {
   final String primaryColorHex;
   final String secondaryColorHex;
   final TenantFeatures features;
-
-  const TenantConfig._internal({
-    required this.mode,
-    this.academyId,
-    this.academySlug,
-    required this.appName,
-    required this.displayName,
-    required this.primaryColorHex,
-    required this.secondaryColorHex,
-    required this.features,
-  });
 
   static TenantConfig get instance {
     final inst = _instance;

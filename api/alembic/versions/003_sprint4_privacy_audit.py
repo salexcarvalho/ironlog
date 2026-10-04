@@ -5,8 +5,9 @@ Revises: 002_sprint2_social_ranking
 Create Date: 2026-04-09
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "003_sprint4_privacy_audit"
 down_revision = "002_sprint2_social_ranking"

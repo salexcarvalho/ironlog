@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/branding/branding_view.dart';
 import '../../../../core/branding/iron_branding.dart';
 import '../../../../core/config/tenant_config.dart';
-import '../../../../shared/di/providers.dart';
 import '../../../../core/utils/local_storage.dart';
+import '../../../../shared/di/providers.dart';
 
 /// Onboarding screen — profile setup + disclaimer.
 /// Shown after first login/register: step 0 = profile, step 1 = disclaimer.
@@ -32,8 +32,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // Academy selector (central mode only)
   String? _selectedAcademyId;
   final List<_AcademyOption> _academies = [
-    _AcademyOption(id: null, name: 'Sem vínculo — Treino livre', slug: null),
-    _AcademyOption(
+    const _AcademyOption(name: 'Sem vínculo — Treino livre'),
+    const _AcademyOption(
         id: 'gym_ironlog_hq', name: 'IronLog HQ', slug: 'ironlog-hq'),
     // Add more academies here or fetch from API
   ];
@@ -103,7 +103,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
-                value: _selectedAcademyId,
+                initialValue: _selectedAcademyId,
                 items: _academies
                     .map((a) => DropdownMenuItem(
                           value: a.id,
@@ -256,9 +256,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _AcademyOption {
+
+  const _AcademyOption({this.id, required this.name, this.slug});
   final String? id;
   final String name;
   final String? slug;
-
-  const _AcademyOption({this.id, required this.name, this.slug});
 }

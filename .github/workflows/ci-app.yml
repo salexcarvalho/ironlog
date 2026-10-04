@@ -21,7 +21,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.x"
+          flutter-version: "3.44.x"
           channel: stable
 
       - name: Get dependencies
@@ -41,7 +41,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.x"
+          flutter-version: "3.44.x"
           channel: stable
 
       - name: Get dependencies
@@ -52,9 +52,14 @@ jobs:
         run: |
           cd app && flutter test --coverage
 
+      # O repositorio e privado, entao o Codecov exige CODECOV_TOKEN e nao ha
+      # secret configurado. Cobertura e medida no passo anterior; o envio e
+      # acessorio e nao pode reprovar um CI cujos testes passaram.
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
+        continue-on-error: true
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: ./app/coverage/lcov.info
           flags: app
           name: app-coverage
@@ -63,13 +68,36 @@ jobs:
     name: Build Android (AAB)
     runs-on: ubuntu-latest
     needs: [analyze, test]
+    # `bundleRelease` levava 15 a 19 minutos e foi morto com SIGTERM (exit 143)
+    # em duas de tres execucoes, sempre no meio do build e sem erro nenhum no
+    # log — uma delas com "The runner has received a shutdown signal". Nao e
+    # codigo: o rerun do mesmo commit passou. O teto evita que um build travado
+    # segure o runner por seis horas; o cache e a repeticao abaixo tratam a
+    # janela em que o runner pode sumir.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+
+      # O runner ficava sem disco. A evidencia apareceu no post-step do cache:
+      # "zstd: error 70 : Write error : cannot write block : No space left on
+      # device". E o que explica os SIGTERMs no meio do `bundleRelease` — o
+      # build morria sem erro proprio, e passava ou nao conforme o quanto o SDK
+      # tinha baixado naquela execucao.
+      #
+      # A imagem do runner traz .NET, Haskell, CodeQL e imagens Docker que este
+      # build nao usa. O Android SDK e o Flutter ficam onde estao. `df` antes e
+      # depois para a proxima pessoa nao ter que adivinhar.
+      - name: Liberar disco do runner
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"/CodeQL || true
+          docker image prune --all --force || true
+          df -h /
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.x"
+          flutter-version: "3.44.x"
           channel: stable
 
       - name: Get dependencies
@@ -79,12 +107,52 @@ jobs:
       - name: Setup Android environment
         uses: android-actions/setup-android@v2
 
-      - name: Build Android App Bundle
+      # So as dependencias resolvidas e o wrapper. `~/.gradle/caches` inteiro
+      # inclui `transforms-*` e o build cache, que sao grandes e foram parte do
+      # que encheu o disco na tentativa de salvar.
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # `app/android/gradle.properties` desliga daemon, paralelismo e cache do
+      # Gradle, e reserva 8G de heap com 4G de metaspace. O comentario no
+      # arquivo diz o porque: sao contornos para o Kotlin travar no Windows do
+      # ambiente de desenvolvimento. Sao contornos de uma maquina que foram
+      # parar no repositorio, e desde entao todo build em qualquer lugar paga
+      # por eles — aqui, `bundleRelease` de 13 a 19 minutos.
+      #
+      # O arquivo do desenvolvedor fica como esta. `GRADLE_USER_HOME` tem
+      # precedencia sobre o do projeto, entao o ajuste vale so no runner.
+      - name: Gradle do runner
         run: |
-          cd app && flutter build appbundle --release
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=1G -XX:+HeapDumpOnOutOfMemoryError
+          org.gradle.parallel=true
+          org.gradle.caching=true
+          org.gradle.daemon=false
+          org.gradle.configuration-cache=false
+          PROPS
+
+      - name: Build Android App Bundle
+        working-directory: app
+        run: |
+          # Uma repeticao para o caso de falha do proprio build. Nao cobre o
+          # cancelamento: quando o runner recebe SIGTERM, o passo inteiro morre
+          # e o `||` nem chega a rodar.
+          flutter build appbundle --release || {
+            echo "::warning::primeira tentativa terminou com $? — repetindo uma vez"
+            flutter build appbundle --release
+          }
 
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: app-release.aab
           path: app/build/app/outputs/bundle/release/app-release.aab
@@ -100,19 +168,39 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.x"
+          flutter-version: "3.44.x"
           channel: stable
 
       - name: Get dependencies
         run: |
           cd app && flutter pub get
 
+      # O projeto iOS nao esta no repositorio: de app/ios/ so existem arquivos
+      # gerados (Generated.xcconfig, GeneratedPluginRegistrant, Info.plist).
+      # Runner.xcodeproj, Podfile e AppDelegate nunca foram versionados, entao
+      # `flutter build ios` morre com "Expected ios/Runner.xcodeproj but this
+      # file is missing" -- em qualquer commit, nao por causa de mudanca
+      # nenhuma. O passo se declara pulado em vez de deixar o CI vermelho para
+      # sempre, e volta sozinho quando alguem rodar
+      # `flutter create --platforms=ios .` dentro de app/.
+      - name: Verificar projeto iOS
+        id: projeto_ios
+        run: |
+          if [ -d app/ios/Runner.xcodeproj ]; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::app/ios/Runner.xcodeproj nao existe no repositorio; build iOS pulado."
+          fi
+
       - name: Build iOS app
+        if: steps.projeto_ios.outputs.existe == 'true'
         run: |
           cd app && flutter build ios --release --no-codesign
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v3
+        if: steps.projeto_ios.outputs.existe == 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: app-ios.ipa
           path: app/build/ios/iphoneos/Runner.app

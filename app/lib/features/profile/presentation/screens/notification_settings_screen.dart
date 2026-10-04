@@ -47,7 +47,6 @@ class _NotificationSettingsScreenState
       );
       _workoutReminderMinute = LocalStorage.getInt(
         StorageKeys.notificationsWorkoutReminderMinute,
-        defaultValue: 0,
       );
 
       _streakWarningEnabled = LocalStorage.getBool(
@@ -60,7 +59,6 @@ class _NotificationSettingsScreenState
       );
       _streakWarningMinute = LocalStorage.getInt(
         StorageKeys.notificationsStreakWarningMinute,
-        defaultValue: 0,
       );
 
       _achievementNotificationsEnabled = LocalStorage.getBool(

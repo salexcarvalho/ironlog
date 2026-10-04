@@ -69,6 +69,55 @@
         "title": "AchievementCreate",
         "type": "object"
       },
+      "AchievementItem": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unlocked": {
+            "title": "Unlocked",
+            "type": "boolean"
+          },
+          "unlocked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlocked At"
+          },
+          "xp_reward": {
+            "title": "Xp Reward",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "xp_reward",
+          "category",
+          "unlocked"
+        ],
+        "title": "AchievementItem",
+        "type": "object"
+      },
       "AchievementResponse": {
         "properties": {
           "category": {
@@ -885,6 +934,358 @@
         "title": "BrandingUpdateRequest",
         "type": "object"
       },
+      "ChallengeCreate": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date-time",
+            "title": "End Date",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date-time",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "target": {
+            "default": 5,
+            "title": "Target",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "default": "weekly",
+            "title": "Type",
+            "type": "string"
+          },
+          "xp_bonus": {
+            "default": 200,
+            "title": "Xp Bonus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "start_date",
+          "end_date"
+        ],
+        "title": "ChallengeCreate",
+        "type": "object"
+      },
+      "ChallengeItem": {
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end_date": {
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "joined": {
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "participant_count": {
+            "title": "Participant Count",
+            "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "integer"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "xp_bonus": {
+            "title": "Xp Bonus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "type",
+          "target",
+          "xp_bonus",
+          "start_date",
+          "end_date",
+          "participant_count",
+          "joined",
+          "progress",
+          "completed"
+        ],
+        "title": "ChallengeItem",
+        "type": "object"
+      },
+      "ChallengeResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end_date": {
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "participant_count": {
+            "title": "Participant Count",
+            "type": "integer"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "xp_bonus": {
+            "title": "Xp Bonus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "type",
+          "target",
+          "xp_bonus",
+          "start_date",
+          "end_date",
+          "is_active",
+          "participant_count"
+        ],
+        "title": "ChallengeResponse",
+        "type": "object"
+      },
+      "ChallengeUpdate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "xp_bonus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xp Bonus"
+          }
+        },
+        "title": "ChallengeUpdate",
+        "type": "object"
+      },
+      "CheckoutRequest": {
+        "properties": {
+          "amount_cents": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "currency": {
+            "default": "BRL",
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Description",
+            "type": "string"
+          },
+          "method": {
+            "description": "pix | boleto | card",
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "amount_cents",
+          "description"
+        ],
+        "title": "CheckoutRequest",
+        "type": "object"
+      },
+      "CheckoutResponse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "provider",
+          "method",
+          "amount_cents",
+          "currency",
+          "status",
+          "checkout_url"
+        ],
+        "title": "CheckoutResponse",
+        "type": "object"
+      },
       "CommunityTemplateManagementResponse": {
         "properties": {
           "approval_status": {
@@ -1168,6 +1569,92 @@
           "created_at"
         ],
         "title": "ContentReportResponse",
+        "type": "object"
+      },
+      "ContractProfessionalRequest": {
+        "description": "Corpo de `POST .../contract`.\n\nA spec ilustra o corpo com `payment_method_id: \"pm_card_visa\"`, que\npressup\u00f5e cart\u00e3o salvo e tokenizado. N\u00e3o \u00e9 o fluxo desta API: a cobran\u00e7a\nnasce como sess\u00e3o de checkout, e quem paga vai \u00e0 URL devolvida. Aceitar um\n`payment_method_id` que o handler ignorasse seria pior que n\u00e3o aceit\u00e1-lo \u2014\no cliente acharia ter escolhido a forma de pagamento. Aqui se escolhe o\n**m\u00e9todo**, como em `POST /payments/checkout-session`.",
+        "properties": {
+          "method": {
+            "default": "pix",
+            "description": "pix | boleto | card",
+            "title": "Method",
+            "type": "string"
+          },
+          "plan": {
+            "description": "single_session | monthly_consultation | quarterly_consultation",
+            "title": "Plan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "ContractProfessionalRequest",
+        "type": "object"
+      },
+      "ContractProfessionalResponse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
+          },
+          "contract_id": {
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "ends_at": {
+            "title": "Ends At",
+            "type": "string"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "sessions_included": {
+            "title": "Sessions Included",
+            "type": "integer"
+          },
+          "starts_at": {
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_id",
+          "status",
+          "plan",
+          "sessions_included",
+          "starts_at",
+          "ends_at",
+          "amount_cents",
+          "currency",
+          "invoice_id",
+          "checkout_url"
+        ],
+        "title": "ContractProfessionalResponse",
         "type": "object"
       },
       "CreateConsultationRequest": {
@@ -1541,6 +2028,29 @@
         "title": "EnhancedOverviewResponse",
         "type": "object"
       },
+      "Estimated1RM": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "number"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "projected_next_month": {
+            "title": "Projected Next Month",
+            "type": "number"
+          }
+        },
+        "required": [
+          "current",
+          "projected_next_month",
+          "method"
+        ],
+        "title": "Estimated1RM",
+        "type": "object"
+      },
       "ExerciseCreate": {
         "properties": {
           "image_asset": {
@@ -1843,6 +2353,42 @@
         "title": "ExerciseUpdate",
         "type": "object"
       },
+      "ExportRequest": {
+        "properties": {
+          "format": {
+            "default": "csv",
+            "maxLength": 10,
+            "title": "Format",
+            "type": "string"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "ExportRequest",
+        "type": "object"
+      },
       "FilterPayload": {
         "description": "User-defined filter preset for Overview v2.\n\nValidated shape of the ``saved_filters.payload`` JSON column.",
         "properties": {
@@ -2095,49 +2641,140 @@
         "title": "HealthResponse",
         "type": "object"
       },
-      "LeaderboardEntry": {
+      "Insight": {
         "properties": {
-          "position": {
-            "title": "Position",
-            "type": "integer"
-          },
-          "score": {
-            "title": "Score",
-            "type": "number"
-          },
-          "session_count": {
-            "title": "Session Count",
-            "type": "integer"
-          },
-          "user_id": {
-            "title": "User Id",
+          "category": {
+            "title": "Category",
             "type": "string"
           },
-          "user_name": {
-            "title": "User Name",
+          "data_points": {
+            "additionalProperties": true,
+            "title": "Data Points",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
             "type": "string"
           },
-          "volume_kg": {
-            "title": "Volume Kg",
-            "type": "number"
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
-          "position",
-          "user_id",
-          "user_name",
-          "score",
-          "volume_kg",
-          "session_count"
+          "type",
+          "category",
+          "title",
+          "description",
+          "data_points"
         ],
-        "title": "LeaderboardEntry",
+        "title": "Insight",
+        "type": "object"
+      },
+      "InvoiceResponse": {
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "method",
+          "amount_cents",
+          "currency",
+          "status",
+          "description",
+          "checkout_url",
+          "created_at",
+          "paid_at"
+        ],
+        "title": "InvoiceResponse",
+        "type": "object"
+      },
+      "JoinResponse": {
+        "properties": {
+          "challenge_id": {
+            "title": "Challenge Id",
+            "type": "string"
+          },
+          "joined": {
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "participant_count": {
+            "title": "Participant Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "joined",
+          "participant_count"
+        ],
+        "title": "JoinResponse",
         "type": "object"
       },
       "LeaderboardResponse": {
         "properties": {
           "entries": {
             "items": {
-              "$ref": "#/components/schemas/LeaderboardEntry"
+              "$ref": "#/components/schemas/app__routers__management__LeaderboardEntry"
             },
             "title": "Entries",
             "type": "array"
@@ -2167,6 +2804,29 @@
           "generated_at"
         ],
         "title": "LeaderboardResponse",
+        "type": "object"
+      },
+      "LevelResponse": {
+        "properties": {
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "xp": {
+            "title": "Xp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "xp",
+          "title"
+        ],
+        "title": "LevelResponse",
         "type": "object"
       },
       "LevelRule": {
@@ -2264,6 +2924,40 @@
           "method"
         ],
         "title": "MCPRequest",
+        "type": "object"
+      },
+      "MemberCreateRequest": {
+        "description": "Quem entrar na academia, e com qual papel.\n\n`email` \u00e9 o caminho de quem opera pelo dashboard: quem matricula conhece o\ne-mail do aluno, n\u00e3o o id interno. `user_id` fica para integra\u00e7\u00e3o.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "default": "staff",
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "title": "MemberCreateRequest",
         "type": "object"
       },
       "MemberListResponse": {
@@ -2631,6 +3325,11 @@
       },
       "PermissionMeResponse": {
         "properties": {
+          "is_superuser": {
+            "default": false,
+            "title": "Is Superuser",
+            "type": "boolean"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -2676,6 +3375,224 @@
           "action"
         ],
         "title": "PermissionResponse",
+        "type": "object"
+      },
+      "PlateauRequest": {
+        "properties": {
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "period_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 7.0,
+            "title": "Period Days",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "exercise_id"
+        ],
+        "title": "PlateauRequest",
+        "type": "object"
+      },
+      "PlateauResponse": {
+        "properties": {
+          "analysis": {
+            "title": "Analysis",
+            "type": "string"
+          },
+          "contributing_factors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contributing Factors",
+            "type": "array"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "is_plateau": {
+            "title": "Is Plateau",
+            "type": "boolean"
+          },
+          "plateau_duration_days": {
+            "title": "Plateau Duration Days",
+            "type": "integer"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/PlateauSuggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_plateau",
+          "exercise_id",
+          "plateau_duration_days",
+          "severity",
+          "analysis",
+          "contributing_factors",
+          "suggestions"
+        ],
+        "title": "PlateauResponse",
+        "type": "object"
+      },
+      "PlateauSuggestion": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_outcome": {
+            "title": "Expected Outcome",
+            "type": "string"
+          },
+          "reasoning": {
+            "title": "Reasoning",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "action",
+          "reasoning",
+          "expected_outcome"
+        ],
+        "title": "PlateauSuggestion",
+        "type": "object"
+      },
+      "PrescricaoExercicioIn": {
+        "properties": {
+          "exercise_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "order_index": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Order Index",
+            "type": "integer"
+          },
+          "target_reps": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Reps"
+          },
+          "target_sets": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Sets"
+          },
+          "target_weight_kg": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Weight Kg"
+          }
+        },
+        "required": [
+          "exercise_id"
+        ],
+        "title": "PrescricaoExercicioIn",
+        "type": "object"
+      },
+      "PrescricaoIn": {
+        "properties": {
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/PrescricaoExercicioIn"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "student_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "name"
+        ],
+        "title": "PrescricaoIn",
         "type": "object"
       },
       "PrivacyExportResponse": {
@@ -2845,6 +3762,102 @@
           "action"
         ],
         "title": "ProcessPrivacyRequest",
+        "type": "object"
+      },
+      "ProgressionRequest": {
+        "properties": {
+          "current_reps": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Current Reps",
+            "type": "integer"
+          },
+          "current_sets": {
+            "default": 3,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Current Sets",
+            "type": "integer"
+          },
+          "current_weight": {
+            "minimum": 0.0,
+            "title": "Current Weight",
+            "type": "number"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "current_weight",
+          "current_reps"
+        ],
+        "title": "ProgressionRequest",
+        "type": "object"
+      },
+      "ProgressionResponse": {
+        "properties": {
+          "estimated_1rm": {
+            "$ref": "#/components/schemas/Estimated1RM"
+          },
+          "similar_users_progression": {
+            "$ref": "#/components/schemas/SimilarUsers"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Suggestion"
+          }
+        },
+        "required": [
+          "suggestion",
+          "estimated_1rm",
+          "similar_users_progression"
+        ],
+        "title": "ProgressionResponse",
+        "type": "object"
+      },
+      "ProgressoIn": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "progress_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Percent"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "ProgressoIn",
         "type": "object"
       },
       "PublicBrandingResponse": {
@@ -3325,6 +4338,41 @@
         "title": "SessionItem",
         "type": "object"
       },
+      "SimilarUsers": {
+        "properties": {
+          "avg_time_to_next_milestone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Time To Next Milestone"
+          },
+          "avg_weekly_progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Weekly Progress"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "SimilarUsers",
+        "type": "object"
+      },
       "SocialLoginRequest": {
         "properties": {
           "avatar_url": {
@@ -3469,6 +4517,88 @@
         "title": "SocialPreferenceUpdate",
         "type": "object"
       },
+      "StreakResponse": {
+        "properties": {
+          "current_streak": {
+            "title": "Current Streak",
+            "type": "integer"
+          },
+          "last_workout_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Workout Date"
+          },
+          "longest_streak": {
+            "title": "Longest Streak",
+            "type": "integer"
+          },
+          "weekly_goal": {
+            "title": "Weekly Goal",
+            "type": "integer"
+          },
+          "weekly_progress": {
+            "title": "Weekly Progress",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current_streak",
+          "longest_streak",
+          "weekly_goal",
+          "weekly_progress"
+        ],
+        "title": "StreakResponse",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "estimated_success_probability": {
+            "title": "Estimated Success Probability",
+            "type": "number"
+          },
+          "reasoning": {
+            "title": "Reasoning",
+            "type": "string"
+          },
+          "recommended_reps": {
+            "title": "Recommended Reps",
+            "type": "integer"
+          },
+          "recommended_sets": {
+            "title": "Recommended Sets",
+            "type": "integer"
+          },
+          "recommended_weight": {
+            "title": "Recommended Weight",
+            "type": "number"
+          },
+          "risk_level": {
+            "title": "Risk Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recommended_weight",
+          "recommended_reps",
+          "recommended_sets",
+          "confidence",
+          "reasoning",
+          "risk_level",
+          "estimated_success_probability"
+        ],
+        "title": "Suggestion",
+        "type": "object"
+      },
       "SyncConflict": {
         "properties": {
           "entity": {
@@ -3522,6 +4652,7 @@
               "workout_session",
               "workout_template",
               "streak",
+              "user_level",
               "achievement",
               "exercise"
             ],
@@ -3582,6 +4713,17 @@
               }
             ],
             "title": "Level"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "server_timestamp": {
             "title": "Server Timestamp",
@@ -3794,57 +4936,61 @@
         "title": "SyncedItem",
         "type": "object"
       },
-      "TemplateCreate": {
+      "TemplateExerciseIn": {
         "properties": {
-          "category": {
-            "default": "Hipertrofia",
-            "title": "Category",
-            "type": "string"
-          },
-          "description": {
+          "default_reps": {
             "anyOf": [
               {
-                "type": "string"
+                "minimum": 0.0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Description"
+            "title": "Default Reps"
           },
-          "exercises": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/TemplateExerciseItem"
-            },
-            "title": "Exercises",
-            "type": "array"
-          },
-          "illustration_image": {
+          "default_sets": {
             "anyOf": [
               {
-                "type": "string"
+                "minimum": 0.0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Illustration Image"
+            "title": "Default Sets"
           },
-          "intensity": {
-            "default": "Intermedi\u00e1rio",
-            "title": "Intensity",
+          "default_weight": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Weight"
+          },
+          "exercise_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Exercise Id",
             "type": "string"
           },
-          "name": {
-            "title": "Name",
-            "type": "string"
+          "order_index": {
+            "minimum": 0.0,
+            "title": "Order Index",
+            "type": "integer"
           }
         },
         "required": [
-          "name"
+          "exercise_id",
+          "order_index"
         ],
-        "title": "TemplateCreate",
+        "title": "TemplateExerciseIn",
         "type": "object"
       },
       "TemplateExerciseItem": {
@@ -4078,81 +5224,6 @@
           "created_at"
         ],
         "title": "TemplateResponse",
-        "type": "object"
-      },
-      "TemplateUpdate": {
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "exercises": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/TemplateExerciseItem"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exercises"
-          },
-          "illustration_image": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Illustration Image"
-          },
-          "intensity": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Intensity"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "TemplateUpdate",
         "type": "object"
       },
       "TokenResponse": {
@@ -4529,6 +5600,33 @@
         "title": "UpsertProfessionalProfileRequest",
         "type": "object"
       },
+      "UpsertReviewRequest": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "rating": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "UpsertReviewRequest",
+        "type": "object"
+      },
       "UserProfileResponse": {
         "properties": {
           "avatar_url": {
@@ -4783,6 +5881,80 @@
           "session_count"
         ],
         "title": "VolumeDataPoint",
+        "type": "object"
+      },
+      "WeeklyInsightsResponse": {
+        "properties": {
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/Insight"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "week": {
+            "title": "Week",
+            "type": "string"
+          },
+          "weekly_summary": {
+            "$ref": "#/components/schemas/WeeklySummary"
+          }
+        },
+        "required": [
+          "week",
+          "generated_at",
+          "insights",
+          "weekly_summary"
+        ],
+        "title": "WeeklyInsightsResponse",
+        "type": "object"
+      },
+      "WeeklySummary": {
+        "properties": {
+          "avg_duration_minutes": {
+            "title": "Avg Duration Minutes",
+            "type": "integer"
+          },
+          "balance_score": {
+            "title": "Balance Score",
+            "type": "number"
+          },
+          "muscle_groups_hit": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Muscle Groups Hit",
+            "type": "array"
+          },
+          "muscle_groups_missed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Muscle Groups Missed",
+            "type": "array"
+          },
+          "total_volume_kg": {
+            "title": "Total Volume Kg",
+            "type": "number"
+          },
+          "total_workouts": {
+            "title": "Total Workouts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_workouts",
+          "total_volume_kg",
+          "avg_duration_minutes",
+          "muscle_groups_hit",
+          "muscle_groups_missed",
+          "balance_score"
+        ],
+        "title": "WeeklySummary",
         "type": "object"
       },
       "WorkoutPlanGenerateRequest": {
@@ -5045,6 +6217,332 @@
         ],
         "title": "XPRuleUpdate",
         "type": "object"
+      },
+      "app__routers__challenges__LeaderboardEntry": {
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "user_id",
+          "user_name",
+          "progress",
+          "completed"
+        ],
+        "title": "LeaderboardEntry",
+        "type": "object"
+      },
+      "app__routers__management__LeaderboardEntry": {
+        "properties": {
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          },
+          "volume_kg": {
+            "title": "Volume Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "position",
+          "user_id",
+          "user_name",
+          "score",
+          "volume_kg",
+          "session_count"
+        ],
+        "title": "LeaderboardEntry",
+        "type": "object"
+      },
+      "app__routers__management__TemplateCreate": {
+        "properties": {
+          "category": {
+            "default": "Hipertrofia",
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "exercises": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TemplateExerciseItem"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "illustration_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Illustration Image"
+          },
+          "intensity": {
+            "default": "Intermedi\u00e1rio",
+            "title": "Intensity",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TemplateCreate",
+        "type": "object"
+      },
+      "app__routers__management__TemplateUpdate": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "exercises": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TemplateExerciseItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercises"
+          },
+          "illustration_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Illustration Image"
+          },
+          "intensity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "TemplateUpdate",
+        "type": "object"
+      },
+      "app__routers__workouts__TemplateCreate": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateExerciseIn"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "intensity": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TemplateCreate",
+        "type": "object"
+      },
+      "app__routers__workouts__TemplateUpdate": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "exercises": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TemplateExerciseIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercises"
+          },
+          "intensity": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "TemplateUpdate",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -5055,7 +6553,7 @@
     }
   },
   "info": {
-    "description": "\n## IronLog API \u2014 Backend para o app de treino\n\n### Autentica\u00e7\u00e3o\nEndpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.  \nQuando autenticar por cookie, m\u00e9todos mut\u00e1veis (`POST/PUT/PATCH/DELETE`) exigem header CSRF.\n\n### Resposta Padr\u00e3o\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"meta\": {\n    \"requestId\": \"req_abc123\",\n    \"timestamp\": \"2026-04-06T14:30:00Z\",\n    \"processTime\": \"0.123s\"\n  }\n}\n```\n\n### Status\n- \u2705 **Auth** \u2014 register, login, refresh, logout, forgot/reset password\n- \u2705 **Users** \u2014 profile CRUD, avatar upload, real stats\n- \u2705 **Exercises** \u2014 80 exercises seeded, muscle groups, search/filter\n- \u2705 **Sync** \u2014 push/pull/resolve with DB persistence\n- \u2705 **Admin** \u2014 user/exercise management, system metrics\n- \u2705 **Health** \u2014 DB connectivity check\n- \u2705 **Social** \u2014 feed, follow, share, community templates (MVP)\n- \u2705 **Referrals** \u2014 code generation and redeem reward flow\n- \ud83d\udea7 **Management** \u2014 multi-tenant gym management (Dashboard V1)\n        ",
+    "description": "\n## IronLog API \u2014 Backend para o app de treino\n\n### Autentica\u00e7\u00e3o\nEndpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.\nQuando autenticar por cookie, m\u00e9todos mut\u00e1veis (`POST/PUT/PATCH/DELETE`) exigem header CSRF.\n\n### Resposta Padr\u00e3o\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"meta\": {\n    \"requestId\": \"req_abc123\",\n    \"timestamp\": \"2026-04-06T14:30:00Z\",\n    \"processTime\": \"0.123s\"\n  }\n}\n```\n\n### Status\n- \u2705 **Auth** \u2014 register, login, refresh, logout, forgot/reset password\n- \u2705 **Users** \u2014 profile CRUD, avatar upload, real stats\n- \u2705 **Exercises** \u2014 80 exercises seeded, muscle groups, search/filter\n- \u2705 **Sync** \u2014 push/pull/resolve with DB persistence\n- \u2705 **Admin** \u2014 user/exercise management, system metrics\n- \u2705 **Health** \u2014 DB connectivity check\n- \u2705 **Social** \u2014 feed, follow, share, community templates (MVP)\n- \u2705 **Referrals** \u2014 code generation and redeem reward flow\n- \ud83d\udea7 **Management** \u2014 multi-tenant gym management (Dashboard V1)\n        ",
     "title": "IronLog API",
     "version": "0.1.0"
   },
@@ -5610,6 +7108,53 @@
         ]
       }
     },
+    "/api/v1/ai/detect-plateau": {
+      "post": {
+        "description": "Diz se a carga estagnou e o que costuma destravar.\n\nPlat\u00f4 \u00e9 carga que n\u00e3o sobe **com treino acontecendo**. Quem parou de treinar\nn\u00e3o est\u00e1 em plat\u00f4, est\u00e1 parado, e a resposta para os dois casos \u00e9 diferente.",
+        "operationId": "detect_plateau_api_v1_ai_detect_plateau_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlateauRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlateauResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detect Plateau",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/api/v1/ai/providers/config": {
       "get": {
         "operationId": "get_ai_provider_config_api_v1_ai_providers_config_get",
@@ -5631,6 +7176,80 @@
           }
         ],
         "summary": "Get Ai Provider Config",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/v1/ai/suggest-progression": {
+      "post": {
+        "description": "Sugere a carga do pr\u00f3ximo treino a partir do hist\u00f3rico do exerc\u00edcio.\n\nA regra tem tr\u00eas sa\u00eddas, e o `reasoning` diz qual delas foi usada e por qu\u00ea:\n\n1. **Sem hist\u00f3rico** \u2014 mant\u00e9m a carga. Sugerir aumento para quem o servidor\n   nunca viu treinar \u00e9 chute com apar\u00eancia de recomenda\u00e7\u00e3o.\n2. **Repeti\u00e7\u00f5es baixas** \u2014 mant\u00e9m a carga e sobe a meta de repeti\u00e7\u00f5es. Subir\n   peso de quem ainda n\u00e3o fecha a s\u00e9rie \u00e9 como se lesiona.\n3. **Tr\u00eas sess\u00f5es firmes na mesma carga** \u2014 sobe uma anilha.",
+        "operationId": "suggest_progression_api_v1_ai_suggest_progression_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Suggest Progression",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/v1/ai/weekly-insights": {
+      "get": {
+        "description": "Comparativo da semana com a anterior, por grupo muscular.\n\nA semana \u00e9 a ISO \u2014 segunda a domingo \u2014 e n\u00e3o \"os \u00faltimos sete dias\": \u00e9 a\nunidade em que as pessoas pensam o treino, e a que o r\u00f3tulo `2026-W15` da\nspec nomeia.",
+        "operationId": "weekly_insights_api_v1_ai_weekly_insights_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyInsightsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Weekly Insights",
         "tags": [
           "AI"
         ]
@@ -6352,6 +7971,137 @@
         ]
       }
     },
+    "/api/v1/challenges": {
+      "get": {
+        "description": "Desafios ativos da academia, com o progresso de quem pediu.",
+        "operationId": "list_challenges_api_v1_challenges_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChallengeItem"
+                  },
+                  "title": "Response List Challenges Api V1 Challenges Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Challenges",
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/join": {
+      "post": {
+        "description": "Inscreve quem pediu no desafio. Entrar de novo n\u00e3o duplica.",
+        "operationId": "join_challenge_api_v1_challenges__challenge_id__join_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "challenge_id",
+            "required": true,
+            "schema": {
+              "title": "Challenge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Join Challenge",
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
+    "/api/v1/challenges/{challenge_id}/leaderboard": {
+      "get": {
+        "description": "Participantes ordenados por progresso; empate resolve por inscri\u00e7\u00e3o.",
+        "operationId": "challenge_leaderboard_api_v1_challenges__challenge_id__leaderboard_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "challenge_id",
+            "required": true,
+            "schema": {
+              "title": "Challenge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/app__routers__challenges__LeaderboardEntry"
+                  },
+                  "title": "Response Challenge Leaderboard Api V1 Challenges  Challenge Id  Leaderboard Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Challenge Leaderboard",
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
     "/api/v1/community/templates": {
       "get": {
         "description": "List published community templates.",
@@ -6477,6 +8227,52 @@
           }
         ],
         "summary": "Publish Community Template",
+        "tags": [
+          "Social & Community"
+        ]
+      }
+    },
+    "/api/v1/community/templates/{template_id}": {
+      "get": {
+        "description": "Detalhe de um template da comunidade, com os exerc\u00edcios.\n\n`API_PLAN.md` \u00a77.2 especifica esta rota e ela n\u00e3o existia \u2014 dava para\nlistar, publicar e clonar, mas n\u00e3o para ver o conte\u00fado antes de clonar.",
+        "operationId": "get_community_template_api_v1_community_templates__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Community Template",
         "tags": [
           "Social & Community"
         ]
@@ -6969,7 +8765,7 @@
     },
     "/api/v1/exercises/muscle-groups": {
       "get": {
-        "description": "List all muscle groups.",
+        "description": "List the global muscle group catalog.\n\nEste router \u00e9 a superf\u00edcie de cat\u00e1logo do app: a rota irm\u00e3 `GET /exercises/`\nfiltra `is_default`, servindo s\u00f3 o cat\u00e1logo global. Esta n\u00e3o filtrava nada,\ne desde que `muscle_groups` ganhou `gym_id` isso passou a devolver os grupos\nde todas as academias para qualquer usu\u00e1rio autenticado \u2014 inclusive quem n\u00e3o\ntem v\u00ednculo nenhum com elas. Grupo de academia sai por\n`GET /management/muscle-groups`, que resolve o tenant.",
         "operationId": "list_muscle_groups_api_v1_exercises_muscle_groups_get",
         "responses": {
           "200": {
@@ -7048,6 +8844,91 @@
         ]
       }
     },
+    "/api/v1/gamification/achievements": {
+      "get": {
+        "description": "Conquistas da academia, marcando as que este usu\u00e1rio j\u00e1 desbloqueou.\n\n`API_PLAN.md` \u00a75.6 especifica a rota sem dizer de onde sai o cat\u00e1logo. Sai\nde `gym_achievements`, que j\u00e1 existia e \u00e9 o que a tela de gest\u00e3o do\ndashboard edita \u2014 n\u00e3o h\u00e1 segundo cat\u00e1logo a manter, e o que a academia\ncadastra \u00e9 o que o aluno v\u00ea.\n\nS\u00f3 as ativas: conquista desligada pela gest\u00e3o sai da lista de quem ainda n\u00e3o\na tem. Quem j\u00e1 desbloqueou continua vendo a sua, porque apag\u00e1-la da tela\napagaria um fato.",
+        "operationId": "list_achievements_api_v1_gamification_achievements_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AchievementItem"
+                  },
+                  "title": "Response List Achievements Api V1 Gamification Achievements Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Achievements",
+        "tags": [
+          "Gamification"
+        ]
+      }
+    },
+    "/api/v1/gamification/level": {
+      "get": {
+        "description": "N\u00edvel e XP do usu\u00e1rio.",
+        "operationId": "get_level_api_v1_gamification_level_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LevelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Level",
+        "tags": [
+          "Gamification"
+        ]
+      }
+    },
+    "/api/v1/gamification/streak": {
+      "get": {
+        "description": "Sequ\u00eancia atual do usu\u00e1rio e o andamento da meta da semana.",
+        "operationId": "get_streak_api_v1_gamification_streak_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreakResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Streak",
+        "tags": [
+          "Gamification"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "Health check endpoint with real database connectivity check.",
@@ -7072,7 +8953,7 @@
     },
     "/api/v1/health/metrics": {
       "get": {
-        "description": "Operational metrics snapshot for alerts/dashboards.",
+        "description": "Operational metrics snapshot for alerts/dashboards.\n\nExige superusu\u00e1rio. O endpoint era p\u00fablico e devolve volume de tr\u00e1fego,\nlat\u00eancia, contagem de 401/403/5xx e as rotas mais chamadas \u2014 reconhecimento\npronto para quem estivesse sondando a API.",
         "operationId": "health_metrics_api_v1_health_metrics_get",
         "responses": {
           "200": {
@@ -7086,6 +8967,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Health Metrics",
         "tags": [
           "Health"
@@ -8108,6 +9994,140 @@
         ]
       }
     },
+    "/api/v1/management/gamification/challenges": {
+      "get": {
+        "description": "Desafios da academia atual, do mais recente para o mais antigo.",
+        "operationId": "list_challenges_api_v1_management_gamification_challenges_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChallengeResponse"
+                  },
+                  "title": "Response List Challenges Api V1 Management Gamification Challenges Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Challenges",
+        "tags": [
+          "Management"
+        ]
+      },
+      "post": {
+        "description": "Cria desafio na academia atual.",
+        "operationId": "create_challenge_api_v1_management_gamification_challenges_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Challenge",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
+    "/api/v1/management/gamification/challenges/{challenge_id}": {
+      "patch": {
+        "description": "Atualiza desafio da academia atual.",
+        "operationId": "update_challenge_api_v1_management_gamification_challenges__challenge_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "challenge_id",
+            "required": true,
+            "schema": {
+              "title": "Challenge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Challenge",
+        "tags": [
+          "Management"
+        ]
+      }
+    },
     "/api/v1/management/gamification/levels": {
       "get": {
         "description": "Return level thresholds used by the app.",
@@ -8419,6 +10439,62 @@
         "tags": [
           "Management"
         ]
+      },
+      "post": {
+        "description": "Matricula um usu\u00e1rio existente na academia ativa.\n\nN\u00e3o havia como fazer isto. `POST /management/gyms` cria a associa\u00e7\u00e3o de quem\ncria a academia, e mais nada no sistema inseria linha em `gym_memberships` \u2014\neste caminho s\u00f3 tinha `GET` e `PATCH`, ent\u00e3o a tentativa voltava 405.\n\nSem v\u00ednculo, `get_tenant_context` recusa a requisi\u00e7\u00e3o inteira: o aluno\nrec\u00e9m-cadastrado no app white-label da academia levava 403 em ranking,\nprefer\u00eancias sociais e permiss\u00f5es, mandando o `X-Gym-Id` que o pr\u00f3prio app\ntraz embutido. E `PDR.md` FR-092 (\"profissional pode operar em m\u00faltiplas\nacademias\") ficava fora de alcance: o \u00fanico v\u00ednculo obten\u00edvel era o de dono\nde uma academia rec\u00e9m-criada.\n\nQuem j\u00e1 esteve na academia e saiu volta pelo mesmo v\u00ednculo, reativado. Criar\noutra linha deixaria duas para o mesmo par usu\u00e1rio/academia, e\n`get_tenant_context` l\u00ea uma s\u00f3 \u2014 qual delas vale passaria a depender da\nordem do banco.",
+        "operationId": "create_member_api_v1_management_gyms__gym_id__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gym_id",
+            "required": true,
+            "schema": {
+              "title": "Gym Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Member",
+        "tags": [
+          "Management"
+        ]
       }
     },
     "/api/v1/management/gyms/{gym_id}/members/{membership_id}": {
@@ -8540,7 +10616,7 @@
     },
     "/api/v1/management/muscle-groups": {
       "get": {
-        "description": "List all muscle groups (global + gym-custom).",
+        "description": "List muscle groups visible to the gym: global catalog + its own.",
         "operationId": "list_muscle_groups_api_v1_management_muscle_groups_get",
         "responses": {
           "200": {
@@ -8616,7 +10692,7 @@
     },
     "/api/v1/management/muscle-groups/{muscle_group_id}": {
       "patch": {
-        "description": "Update a muscle group.",
+        "description": "Update a muscle group owned by this gym.\n\nGrupo global do cat\u00e1logo \u00e9 somente leitura pela API: renome\u00e1-lo mudava o\nnome para toda academia da plataforma. Grupo de outra academia responde\n404, n\u00e3o 403 \u2014 a exist\u00eancia dele n\u00e3o \u00e9 assunto de quem perguntou.",
         "operationId": "update_muscle_group_api_v1_management_muscle_groups__muscle_group_id__patch",
         "parameters": [
           {
@@ -8758,7 +10834,7 @@
         ]
       },
       "post": {
-        "description": "Create a new permission.",
+        "description": "Create a new permission in the platform-wide catalog.",
         "operationId": "create_permission_api_v1_management_permissions_post",
         "requestBody": {
           "content": {
@@ -8830,7 +10906,7 @@
         ]
       },
       "put": {
-        "description": "Batch update permissions matrix for roles/resources/actions.",
+        "description": "Batch update the platform-wide permission matrix.\n\nEsta rota apaga as linhas dos pap\u00e9is tocados antes de recriar. Sendo a\ntabela de plataforma, um dono de academia conseguia esvaziar o papel\n`manager` para **todas** as academias de uma vez.",
         "operationId": "update_permissions_matrix_api_v1_management_permissions_matrix_put",
         "requestBody": {
           "content": {
@@ -8904,7 +10980,7 @@
     },
     "/api/v1/management/permissions/{permission_id}": {
       "delete": {
-        "description": "Delete a permission.",
+        "description": "Delete a permission from the platform-wide catalog.",
         "operationId": "delete_permission_api_v1_management_permissions__permission_id__delete",
         "parameters": [
           {
@@ -9425,7 +11501,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplateCreate"
+                "$ref": "#/components/schemas/app__routers__management__TemplateCreate"
               }
             }
           },
@@ -9573,7 +11649,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplateUpdate"
+                "$ref": "#/components/schemas/app__routers__management__TemplateUpdate"
               }
             }
           },
@@ -9943,9 +12019,185 @@
         ]
       }
     },
+    "/api/v1/marketplace/professionals/{professional_id}/contract": {
+      "post": {
+        "description": "Contrata um profissional: cria o contrato e a cobran\u00e7a que o ativa.\n\nTr\u00eas decis\u00f5es que valem mais que o resto do handler:\n\n**O contrato nasce `pending_payment`.** O exemplo da spec mostra\n`status: \"active\"` j\u00e1 na resposta da contrata\u00e7\u00e3o. Isso entregaria a\nconsultoria a quem apenas abriu a tela de pagamento. A ativa\u00e7\u00e3o \u00e9 do\nwebhook do provedor, no mesmo lugar onde a fatura vira `paid`.\n\n**O pre\u00e7o vem do perfil.** `session_price_brl` \u00e9 o que o profissional\ncadastra; o plano diz quantas sess\u00f5es. Profissional que n\u00e3o publicou pre\u00e7o\nn\u00e3o pode ser contratado \u2014 cobrar um valor arbitrado pela plataforma seria\ninventar o pre\u00e7o de outra pessoa.\n\n**Contrato vigente bloqueia um segundo.** Sem isso, dois toques no bot\u00e3o\nviram duas cobran\u00e7as.",
+        "operationId": "contract_professional_api_v1_marketplace_professionals__professional_id__contract_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "professional_id",
+            "required": true,
+            "schema": {
+              "title": "Professional Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractProfessionalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractProfessionalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contract Professional",
+        "tags": [
+          "Marketplace"
+        ]
+      }
+    },
+    "/api/v1/marketplace/professionals/{professional_id}/reviews": {
+      "get": {
+        "description": "Avalia\u00e7\u00f5es de um profissional. P\u00fablico: \u00e9 o sinal de confian\u00e7a da vitrine.",
+        "operationId": "list_professional_reviews_api_v1_marketplace_professionals__professional_id__reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "professional_id",
+            "required": true,
+            "schema": {
+              "title": "Professional Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Professional Reviews",
+        "tags": [
+          "Marketplace"
+        ]
+      },
+      "post": {
+        "description": "Avalia um profissional. Exige ter tido consultoria com ele.\n\nSem esse v\u00ednculo qualquer conta avaliaria qualquer profissional, e a nota\n\u2014 que ordena a vitrine \u2014 viraria alvo f\u00e1cil. Avaliar de novo substitui a\nnota anterior, em vez de somar outra linha.",
+        "operationId": "upsert_professional_review_api_v1_marketplace_professionals__professional_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "professional_id",
+            "required": true,
+            "schema": {
+              "title": "Professional Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upsert Professional Review",
+        "tags": [
+          "Marketplace"
+        ]
+      }
+    },
     "/api/v1/mcp": {
       "post": {
-        "description": "JSON-RPC 2.0 entry point for MCP tool calls.",
+        "description": "JSON-RPC 2.0 entry point for MCP tool calls.\n\nExige autentica\u00e7\u00e3o. O endpoint era aberto, e uma das ferramentas recebia\n`user_id` como argumento \u2014 qualquer um lia o hist\u00f3rico agregado de treino de\nqualquer pessoa sem apresentar credencial.",
         "operationId": "mcp_endpoint_api_v1_mcp_post",
         "requestBody": {
           "content": {
@@ -9981,6 +12233,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Mcp Endpoint",
         "tags": [
           "MCP"
@@ -10331,6 +12588,329 @@
         "summary": "Update Saved Filter",
         "tags": [
           "Overview v2"
+        ]
+      }
+    },
+    "/api/v1/payments/checkout-session": {
+      "post": {
+        "description": "Cria a cobran\u00e7a no provedor do m\u00e9todo e devolve a URL de checkout.\n\nA cobran\u00e7a nasce `pending` e s\u00f3 sai disso pelo webhook. Devolver `paid`\naqui liberaria o que foi comprado para quem apenas abriu a tela.",
+        "operationId": "create_checkout_session_api_v1_payments_checkout_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Checkout Session",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/payments/invoices": {
+      "get": {
+        "description": "Cobran\u00e7as de quem pediu, da mais recente para a mais antiga.",
+        "operationId": "list_invoices_api_v1_payments_invoices_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceResponse"
+                  },
+                  "title": "Response List Invoices Api V1 Payments Invoices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Invoices",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/payments/webhook": {
+      "post": {
+        "description": "Recebe eventos dos dois provedores na mesma rota.\n\nQual provedor mandou sai do header presente, n\u00e3o de um par\u00e2metro: quem\nchama \u00e9 o provedor, e ele n\u00e3o vai preencher um campo nosso. Requisi\u00e7\u00e3o sem\nnenhum dos dois headers \u00e9 recusada antes de o corpo ser lido como JSON.",
+        "operationId": "payments_webhook_api_v1_payments_webhook_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Stripe-Signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stripe-Signature"
+            }
+          },
+          {
+            "in": "header",
+            "name": "asaas-access-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asaas-Access-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Payments Webhook Api V1 Payments Webhook Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Payments Webhook",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/premium/export": {
+      "post": {
+        "description": "Request a data export (`API_PLAN.md` \u00a76.1).",
+        "operationId": "request_export_api_v1_premium_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Export",
+        "tags": [
+          "Premium & Analytics"
+        ]
+      }
+    },
+    "/api/v1/premium/export/{export_id}/download": {
+      "get": {
+        "description": "Download a completed export (`API_PLAN.md` \u00a76.1).",
+        "operationId": "download_export_api_v1_premium_export__export_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download Export",
+        "tags": [
+          "Premium & Analytics"
+        ]
+      }
+    },
+    "/api/v1/premium/export/{export_id}/status": {
+      "get": {
+        "description": "Check export status (`API_PLAN.md` \u00a76.1).",
+        "operationId": "get_export_status_api_v1_premium_export__export_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Export Status",
+        "tags": [
+          "Premium & Analytics"
         ]
       }
     },
@@ -10716,6 +13296,133 @@
         "summary": "Get Professional Dashboard",
         "tags": [
           "Consultations"
+        ]
+      }
+    },
+    "/api/v1/professional/students": {
+      "get": {
+        "description": "List the professional's students.",
+        "operationId": "list_students_api_v1_professional_students_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Students",
+        "tags": [
+          "Professional"
+        ]
+      }
+    },
+    "/api/v1/professional/students/{student_id}/progress": {
+      "get": {
+        "description": "Get a student's progress report, for their professional.",
+        "operationId": "get_student_progress_api_v1_professional_students__student_id__progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Student Progress",
+        "tags": [
+          "Professional"
+        ]
+      }
+    },
+    "/api/v1/professionals/{professional_id}/workouts": {
+      "post": {
+        "description": "Professional prescribes a workout for one of their students.",
+        "operationId": "create_assigned_workout_api_v1_professionals__professional_id__workouts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "professional_id",
+            "required": true,
+            "schema": {
+              "title": "Professional Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrescricaoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Assigned Workout",
+        "tags": [
+          "Professional"
         ]
       }
     },
@@ -11335,7 +14042,7 @@
     },
     "/api/v1/sync/pull": {
       "get": {
-        "description": "Pull server changes since last sync.\n\nReturns all entities modified on the server since `last_sync_at`.",
+        "description": "Pull server changes since last sync.\n\nReturns all entities modified on the server since `last_sync_at`.\n\n**Sobre `limit`.** Sem ele, a resposta traz o hist\u00f3rico inteiro \u2014 que era o\n\u00fanico comportamento poss\u00edvel antes e continua sendo o padr\u00e3o, para n\u00e3o\nencurtar em sil\u00eancio o restore de um app que ainda n\u00e3o sabe paginar. Quem\npassa `limit` recebe uma p\u00e1gina e um `next_cursor`, e `has_more` diz a\nverdade: ele era `False` fixo, um campo do contrato que sempre mentia.\n\n**Sobre as p\u00e1ginas seguintes.** Modelos, conquistas, sequ\u00eancia e n\u00edvel v\u00e3o\ns\u00f3 na primeira p\u00e1gina (a que vem sem `cursor`). Repeti-los a cada p\u00e1gina\nseria mandar o mesmo dado N vezes; o cliente j\u00e1 os gravou.",
         "operationId": "sync_pull_api_v1_sync_pull_get",
         "parameters": [
           {
@@ -11352,6 +14059,40 @@
                 }
               ],
               "title": "Last Sync At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
@@ -11579,6 +14320,116 @@
         ]
       }
     },
+    "/api/v1/users/me/assigned-workouts": {
+      "get": {
+        "description": "Get workouts assigned to the current user by a professional.",
+        "operationId": "list_my_assigned_workouts_api_v1_users_me_assigned_workouts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Assigned Workouts",
+        "tags": [
+          "Professional"
+        ]
+      }
+    },
+    "/api/v1/users/me/assigned-workouts/{assigned_workout_id}/progress": {
+      "patch": {
+        "description": "Student reports progress on an assigned workout.",
+        "operationId": "update_assigned_workout_progress_api_v1_users_me_assigned_workouts__assigned_workout_id__progress_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assigned_workout_id",
+            "required": true,
+            "schema": {
+              "title": "Assigned Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Assigned Workout Progress",
+        "tags": [
+          "Professional"
+        ]
+      }
+    },
     "/api/v1/users/me/avatar": {
       "post": {
         "description": "Upload user avatar to MinIO and update profile.",
@@ -11727,6 +14578,400 @@
         "summary": "Get Whitelabel Config By Slug",
         "tags": [
           "White-label"
+        ]
+      }
+    },
+    "/api/v1/workouts/sessions": {
+      "get": {
+        "description": "List the user's workout history, filtered by period.",
+        "operationId": "list_sessions_api_v1_workouts_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Sessions",
+        "tags": [
+          "Workouts"
+        ]
+      }
+    },
+    "/api/v1/workouts/sessions/{session_id}": {
+      "get": {
+        "description": "Get one workout session with its exercises.",
+        "operationId": "get_session_detail_api_v1_workouts_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Session Detail",
+        "tags": [
+          "Workouts"
+        ]
+      }
+    },
+    "/api/v1/workouts/templates": {
+      "get": {
+        "description": "List the user's templates plus the global ready-made catalog.",
+        "operationId": "list_templates_api_v1_workouts_templates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Templates",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "post": {
+        "description": "Create a template owned by the current user.",
+        "operationId": "create_template_api_v1_workouts_templates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__routers__workouts__TemplateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Template",
+        "tags": [
+          "Workouts"
+        ]
+      }
+    },
+    "/api/v1/workouts/templates/{template_id}": {
+      "delete": {
+        "description": "Delete a template owned by the current user.",
+        "operationId": "delete_template_api_v1_workouts_templates__template_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Template",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "get": {
+        "description": "Get one template with its exercises.",
+        "operationId": "get_template_api_v1_workouts_templates__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Template",
+        "tags": [
+          "Workouts"
+        ]
+      },
+      "patch": {
+        "description": "Update a template owned by the current user.",
+        "operationId": "update_template_api_v1_workouts_templates__template_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__routers__workouts__TemplateUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Template",
+        "tags": [
+          "Workouts"
         ]
       }
     }

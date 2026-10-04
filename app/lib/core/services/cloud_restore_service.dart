@@ -1,41 +1,79 @@
 import 'package:dartz/dartz.dart';
 import 'package:drift/drift.dart';
 
+import '../../features/gamification/data/repositories/gamification_repository_impl.dart';
+import '../../features/gamification/domain/repositories/gamification_repository.dart';
+import '../../features/workouts/domain/entities/workout_session.dart';
 import '../../shared/database/app_database.dart' as db;
 import '../errors/failures.dart';
 import 'cloud_sync_service.dart';
 
 class CloudRestoreResult {
-  final int restoredSessions;
-  final int restoredTemplates;
 
   const CloudRestoreResult({
     required this.restoredSessions,
     required this.restoredTemplates,
   });
+  final int restoredSessions;
+  final int restoredTemplates;
 }
 
 class CloudRestoreService {
-  final db.AppDatabase _db;
 
-  const CloudRestoreService(this._db);
+  // O banco entra por parâmetro comum, não por `this._db`: a lista de
+  // inicializadores precisa dele para montar o repositório padrão, e um campo
+  // de instância não pode ser lido lá.
+  CloudRestoreService(db.AppDatabase banco, {GamificationRepository? gamification})
+      : _db = banco,
+        _gamification = gamification ?? GamificationRepositoryImpl(banco);
+
+  final db.AppDatabase _db;
+  final GamificationRepository _gamification;
+
+  /// Quantos treinos por requisição. O servidor devolve o histórico inteiro
+  /// quando não recebe `limit`; para quem treina há anos isso é uma resposta
+  /// única de megabytes, montada de uma vez dos dois lados.
+  static const _porPagina = 200;
+
+  /// Teto de páginas. O laço termina por `has_more`; esta trava existe para o
+  /// caso de um servidor que responda `has_more: true` para sempre — sem ela,
+  /// o app ficaria preso no restore, sem tela e sem erro.
+  static const _maximoDePaginas = 100;
 
   Future<Either<Failure, CloudRestoreResult>> restoreFromCloud({
     required String userId,
   }) async {
-    final pullResult = await CloudSyncService().pull();
-    if (pullResult.isLeft()) {
-      return pullResult.fold((failure) => Left(failure), (_) {
-        return const Left(DatabaseFailure('Failed to pull cloud data'));
-      });
+    final sessions = <dynamic>[];
+    final templates = <dynamic>[];
+    var data = const <String, dynamic>{};
+
+    String? cursor;
+    var pagina = 0;
+    while (pagina < _maximoDePaginas) {
+      final pullResult = await CloudSyncService().pull(
+        limit: _porPagina,
+        cursor: cursor,
+        // Só a primeira página carimba o corte do próximo sync.
+        atualizarCorte: pagina == 0,
+      );
+      if (pullResult.isLeft()) {
+        return pullResult.fold((failure) => Left(failure), (_) {
+          return const Left(DatabaseFailure('Failed to pull cloud data'));
+        });
+      }
+
+      final corpo = pullResult.getOrElse(() => const <String, dynamic>{});
+      if (pagina == 0) data = corpo;
+
+      final sessionsRaw = corpo['workout_sessions'];
+      if (sessionsRaw is List) sessions.addAll(sessionsRaw);
+      final templatesRaw = corpo['workout_templates'];
+      if (templatesRaw is List) templates.addAll(templatesRaw);
+
+      pagina++;
+      cursor = corpo['next_cursor'] as String?;
+      if (corpo['has_more'] != true || cursor == null) break;
     }
-
-    final data = pullResult.getOrElse(() => const <String, dynamic>{});
-    final sessionsRaw = data['workout_sessions'];
-    final templatesRaw = data['workout_templates'];
-
-    final sessions = sessionsRaw is List ? sessionsRaw : const [];
-    final templates = templatesRaw is List ? templatesRaw : const [];
 
     try {
       await _db.transaction(() async {
@@ -48,7 +86,29 @@ class CloudRestoreService {
           if (raw is! Map<String, dynamic>) continue;
           await _upsertTemplate(raw, userId);
         }
+
+        // A restauração trazia treino e deixava a progressão para trás: o
+        // aparelho voltava com histórico completo e sequência e nível zerados.
+        // O servidor já guardava os dois; passou a devolvê-los no `pull`.
+        final streakRaw = data['streak'];
+        if (streakRaw is Map<String, dynamic>) {
+          await _upsertStreak(streakRaw, userId);
+        }
+
+        final levelRaw = data['level'];
+        if (levelRaw is Map<String, dynamic>) {
+          await _upsertLevel(levelRaw, userId);
+        }
       });
+
+      // Fora do que decide o resultado: o histórico já foi gravado, e uma
+      // falha ao recalcular conquistas não pode transformar um restore bem
+      // sucedido em erro na tela de quem acabou de entrar.
+      try {
+        await _reconstituirConquistas();
+      } catch (_) {
+        // Silêncio proposital: ver o comentário acima.
+      }
 
       return Right(
         CloudRestoreResult(
@@ -165,6 +225,40 @@ class CloudRestoreService {
     }
   }
 
+  /// As duas tabelas têm `UNIQUE(user_id)` mas a chave primária é o `id`, e o
+  /// id que vem do servidor não é necessariamente o que está gravado aqui.
+  /// `insertOnConflictUpdate` resolveria pelo `id` e esbarraria no UNIQUE, então
+  /// a linha do usuário sai antes de entrar a do servidor.
+  Future<void> _upsertStreak(Map<String, dynamic> row, String userId) async {
+    await (_db.delete(_db.streaks)..where((t) => t.userId.equals(userId))).go();
+
+    await _db.into(_db.streaks).insert(
+          db.StreaksCompanion.insert(
+            id: _asString(row['id'], fallback: 'st_$userId'),
+            userId: userId,
+            currentStreak: Value(_asInt(row['current_streak'], fallback: 0)),
+            longestStreak: Value(_asInt(row['longest_streak'], fallback: 0)),
+            lastWorkoutDate: Value(_parseDateTime(row['last_workout_date'])),
+            updatedAt: Value(_parseDateTime(row['updated_at']) ?? DateTime.now()),
+          ),
+        );
+  }
+
+  Future<void> _upsertLevel(Map<String, dynamic> row, String userId) async {
+    await (_db.delete(_db.userLevels)..where((t) => t.userId.equals(userId))).go();
+
+    await _db.into(_db.userLevels).insert(
+          db.UserLevelsCompanion.insert(
+            id: _asString(row['id'], fallback: 'lv_$userId'),
+            userId: userId,
+            level: Value(_asInt(row['level'], fallback: 1)),
+            xp: Value(_asInt(row['xp'], fallback: 0)),
+            title: Value(_asNullableString(row['title'])),
+            updatedAt: Value(_parseDateTime(row['updated_at']) ?? DateTime.now()),
+          ),
+        );
+  }
+
   DateTime? _parseDateTime(Object? value) {
     if (value is! String || value.isEmpty) return null;
     return DateTime.tryParse(value);
@@ -220,5 +314,46 @@ class CloudRestoreService {
     }
     if (value is num) return value != 0;
     return fallback;
+  }
+
+  /// Reacende as conquistas a partir do histórico que acabou de voltar.
+  ///
+  /// As conquistas não trafegam pelo sync, e não por esquecimento: a API só
+  /// aceita `entity: "achievement"` para conquistas cadastradas por uma
+  /// academia em `gym_achievements`, com `gym_id` obrigatório. O catálogo do
+  /// app é outro — fixo, com ids próprios (`ach_first_step`…) — então toda
+  /// conquista enviada volta com `status: "error"`. Testado: volta mesmo.
+  ///
+  /// Reconciliar os dois catálogos é decisão de produto e mexeria no
+  /// isolamento por academia. Enquanto isso não acontece, o que importa para
+  /// quem trocou de celular é resolvido aqui: as condições são derivadas de
+  /// treinos, sequência e volume, e todos os três voltam no restore. Recalcular
+  /// devolve as conquistas sem que elas precisem trafegar.
+  ///
+  /// O que não volta: a **data** original de desbloqueio, que passa a ser a do
+  /// restore, e as famílias que dependem de dado que o app não guarda.
+  Future<void> _reconstituirConquistas() async {
+    final linha = await (_db.select(_db.workoutSessions)
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.startedAt, mode: OrderingMode.desc),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+    if (linha == null) return;
+
+    await _gamification.checkAndUnlockAchievements(
+      WorkoutSession(
+        id: linha.id,
+        userId: linha.userId,
+        templateId: linha.templateId,
+        name: linha.name,
+        startedAt: linha.startedAt,
+        finishedAt: linha.finishedAt,
+        durationMinutes: linha.durationMinutes,
+        totalVolumeKg: linha.totalVolumeKg,
+        notes: linha.notes,
+        isSynced: linha.isSynced,
+      ),
+    );
   }
 }

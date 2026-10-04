@@ -1,15 +1,15 @@
 """IronLog API — Auth dependency (get current user)."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_session
 from app.core.config import settings
 from app.core.csrf import enforce_csrf
+from app.core.database import get_session
 from app.core.errors import premium_required_error
 from app.models.user import UserModel
 from app.services.auth_service import decode_token
@@ -85,8 +85,27 @@ async def require_premium(
         raise premium_required_error()
 
     # If expiration exists and is in the past, treat as non-premium.
-    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    now_utc = datetime.now(UTC).replace(tzinfo=None)
     if user.premium_expires_at and user.premium_expires_at < now_utc:
         raise premium_required_error("Premium subscription has expired")
 
+    return user
+
+
+async def require_superuser(user: UserModel = Depends(get_current_user)) -> UserModel:
+    """Exige superusuário da plataforma, não dono de academia.
+
+    Serve para o que é catálogo de plataforma e não de tenant. O caso que
+    motivou: `permissions` (SPECS.md §4.3) não tem `gym_id` de propósito — o
+    mapa papel → capacidade é o mesmo em toda academia, e a dimensão de tenant
+    vem de `gym_memberships.role` (§4.4). As rotas de escrita, porém, exigiam
+    apenas ser dono da academia ativa, e criar academia é aberto a qualquer
+    usuário autenticado. Ou seja: qualquer um se registrava, criava a própria
+    academia e reescrevia a matriz RBAC de todas as outras.
+    """
+    if not getattr(user, "is_superuser", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a platform superuser can change the permission matrix",
+        )
     return user

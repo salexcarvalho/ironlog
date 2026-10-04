@@ -96,6 +96,9 @@ dev_dependencies:
   json_serializable: ^6.8.0
   riverpod_generator: ^2.6.2
   drift_dev: ^2.22.0
+  # Importado direto em test/data/test_database.dart para escolher a
+  # biblioteca nativa do SQLite na VM de teste.
+  sqlite3: ^2.4.6
 
   # ── Testing ──
   mocktail: ^1.0.4

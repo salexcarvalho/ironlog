@@ -11,28 +11,27 @@ Handles:
 """
 
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from minio.error import S3Error
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.core.database import get_session
-from app.core.dependencies import get_current_user
+from app.core.datetime_utils import utc_now_naive
+from app.core.errors import ERROS_DE_STORAGE, storage_error
 from app.core.tenant import TenantContext, require_branding_read, require_branding_write
+from app.core.uploads import read_validated_image
 from app.models.whitelabel import GymBrandingModel
-from app.models.gym import GymModel
 from app.services.storage import storage as _storage
 
 router = APIRouter()
 
 # ── Constants ──────────────────────────────────────────────────
 
-MAX_LOGO_SIZE = 5 * 1024 * 1024        # 5 MB
-MAX_ICON_SIZE = 2 * 1024 * 1024        # 2 MB
-MAX_FAVICON_SIZE = 512 * 1024          # 512 KB
+MAX_LOGO_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_ICON_SIZE = 2 * 1024 * 1024  # 2 MB
+MAX_FAVICON_SIZE = 512 * 1024  # 512 KB
 LOGO_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ICON_ALLOWED_TYPES = {"image/png"}
 FAVICON_ALLOWED_TYPES = {"image/svg+xml", "image/png", "image/jpeg", "image/webp"}
@@ -42,6 +41,7 @@ FAVICON_ALLOWED_TYPES = {"image/svg+xml", "image/png", "image/jpeg", "image/webp
 
 class BrandingConfigResponse(BaseModel):
     """Full branding config — used by dashboard and app."""
+
     gym_name: str
     gym_slug: str
     app_name: str
@@ -71,6 +71,7 @@ class BrandingConfigResponse(BaseModel):
 
 class BrandingUpdateRequest(BaseModel):
     """Partial update — only sent fields are applied."""
+
     app_name: str | None = None
     primary_color_hex: str | None = None
     secondary_color_hex: str | None = None
@@ -91,6 +92,7 @@ class BatchAssetUploadResponse(BaseModel):
 
 class PublicBrandingResponse(BaseModel):
     """Public branding — no auth required, for app boot."""
+
     gym_slug: str
     gym_name: str
     app_name: str
@@ -116,35 +118,20 @@ class MessageResponse(BaseModel):
 
 # ── Helpers ────────────────────────────────────────────────────
 
-_HEX_COLOR_REGEX = r"^#[0-9A-Fa-f]{6}$"
 
+async def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> bytes:
+    """Valida e lê um arquivo de marca.
 
-def _validate_file(file: UploadFile, allowed_types: set[str], max_size: int) -> bytes:
-    """Validate and read an uploaded file."""
-    if file.content_type not in allowed_types:
-        ext = Path(file.filename or "").suffix.lower() if file.filename else ""
-        # Fallback: check extension for cases where content_type is wrong
-        type_from_ext = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".webp": "image/webp",
-            ".svg": "image/svg+xml",
-            ".svgz": "image/svg+xml",
-        }
-        if type_from_ext.get(ext) not in allowed_types:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Tipo de arquivo inválido. Permitidos: {', '.join(sorted(allowed_types))}",
-            )
+    Delega para `app.core.uploads.read_validated_image`, que concentra a regra
+    das cinco rotas de upload do projeto. Esta função sobrevive como fachada
+    porque os oito endpoints de marca a chamam com limites próprios.
 
-    data = file.read()
-    if len(data) > max_size:
-        max_mb = max_size / (1024 * 1024)
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Arquivo muito grande. Máximo: {max_mb:.0f} MB",
-        )
+    Histórico: `UploadFile.read()` do Starlette é assíncrono, e sem o `await` a
+    checagem de tamanho estourava com `TypeError: object of type 'coroutine'
+    has no len()`. Como esta é a primeira etapa dos oito uploads, nenhum
+    funcionava — todos respondiam 500.
+    """
+    data, _ = await read_validated_image(file, allowed_types=allowed_types, max_size=max_size)
     return data
 
 
@@ -173,19 +160,26 @@ def _serialize_branding(b: GymBrandingModel) -> BrandingConfigResponse:
     )
 
 
-def _get_or_create_branding(
+async def _get_or_create_branding(
     session, gym_slug: str, gym_name: str, owner_user_id: str | None = None
 ) -> GymBrandingModel:
-    """Fetch existing branding or create a new one with defaults."""
-    result = session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug)
-    )
+    """Fetch existing branding or create a new one with defaults.
+
+    A sessão é assíncrona: sem o `await` o `execute` devolve uma corrotina e a
+    linha seguinte estoura em AttributeError, derrubando todos os endpoints de
+    escrita de branding com 500.
+    """
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug))
     branding = result.scalar_one_or_none()
 
     if branding is None:
+        # `owner_user_id` deixou de ser UNIQUE (migration 013), mas continua
+        # sendo FK para `users.id` — gravar "" aqui violaria a FK. O
+        # `unknown_*` marca a marca criada sem dono identificado, o que
+        # acontece quando o tenant não traz membership.
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
-            owner_user_id=owner_user_id or "",
+            owner_user_id=owner_user_id or f"unknown_{uuid.uuid4().hex[:12]}",
             gym_name=gym_name,
             gym_slug=gym_slug,
             app_name=gym_name,
@@ -204,9 +198,7 @@ async def get_branding(
     session=Depends(get_session),
 ):
     """Get full branding config for the current gym."""
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
     if not branding:
         return None
@@ -220,8 +212,11 @@ async def update_branding(
     session=Depends(get_session),
 ):
     """Partial update of branding (colors, texts). Auto-increments version."""
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
 
     if body.app_name is not None:
@@ -235,7 +230,7 @@ async def update_branding(
     if body.onboarding_message is not None:
         branding.onboarding_message = body.onboarding_message.strip() or None
 
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -257,24 +252,27 @@ async def upload_dashboard_logo(
             detail="variant must be '1x' or '2x'",
         )
 
-    data = _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
+    data = await _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
 
     suffix = Path(logo.filename or "logo").suffix or ".png"
     object_name = f"brands/{tenant_ctx.gym_id}/dashboard/logo{suffix}"
 
     try:
         logo_url = _storage.upload_to(object_name, data, logo.content_type or "image/png")
-    except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}")
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("logo", exc) from exc
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
     if variant == "2x":
         branding.dashboard_logo_2x_url = logo_url
     else:
         branding.dashboard_logo_url = logo_url
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -297,21 +295,24 @@ async def upload_app_logo(
     session=Depends(get_session),
 ):
     """Upload app splash logo. Stored at brands/{gym_id}/app/logo.png."""
-    data = _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
+    data = await _validate_file(logo, LOGO_ALLOWED_TYPES, MAX_LOGO_SIZE)
 
     suffix = Path(logo.filename or "logo").suffix or ".png"
     object_name = f"brands/{tenant_ctx.gym_id}/app/logo{suffix}"
 
     try:
         logo_url = _storage.upload_to(object_name, data, logo.content_type or "image/png")
-    except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}")
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("logo", exc) from exc
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
     branding.app_logo_url = logo_url
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -337,20 +338,45 @@ async def upload_app_icons(
     session=Depends(get_session),
 ):
     """Batch upload app icons. icon_1024 auto-generates 192/512 if not provided."""
+    # Os cinco arquivos eram validados e enviados um a um, na ordem em que
+    # aparecem. Um arquivo inválido no meio da leva respondia 400 depois de os
+    # anteriores já terem ido para o storage — e os caminhos são fixos
+    # (`brands/{gym}/app/icon-1024.png`), então o ícone que estava no ar era
+    # substituído por uma requisição que devolveu erro. O banco nem chegava a
+    # commitar, o que deixava DB e storage discordando.
+    #
+    # Agora é em duas fases: valida tudo, depois grava. Um 400 não deixa rastro.
+    enviados = [
+        ("icon_1024", icon_1024),
+        ("icon_192", icon_192),
+        ("icon_512", icon_512),
+        ("adaptive_bg", adaptive_bg),
+        ("adaptive_fg", adaptive_fg),
+    ]
+    validados: dict[str, bytes] = {}
+    for campo, arquivo in enviados:
+        if arquivo is None:
+            continue
+        validados[campo] = await _validate_file(arquivo, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
+
+    if not validados:
+        raise HTTPException(status_code=400, detail="Envie ao menos um ícone.")
+
     uploads: list[AssetUploadResponse] = []
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
 
-    # icon_1024 — with auto-resize to 192 and 512
-    if icon_1024:
-        data = _validate_file(icon_1024, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
-        base_name = f"brands/{tenant_ctx.gym_id}/app/icon-1024.png"
-        try:
+    try:
+        # icon_1024 — gera 192 e 512 automaticamente
+        if "icon_1024" in validados:
             result_urls = _storage.upload_and_resize(
-                base_name,
-                data,
+                f"brands/{tenant_ctx.gym_id}/app/icon-1024.png",
+                validados["icon_1024"],
                 "image/png",
                 sizes=[(192, 192, "-192"), (512, 512, "-512")],
             )
@@ -359,78 +385,31 @@ async def upload_app_icons(
                 branding.app_icon_192_url = result_urls["-192"]
             if "-512" in result_urls:
                 branding.app_icon_512_url = result_urls["-512"]
-
-            uploads.append(AssetUploadResponse(
-                success=True, asset_type="app_icon_1024", url=result_urls.get("default", "")
-            ))
-        except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
-
-    # icon_192 (manual override)
-    if icon_192:
-        data = _validate_file(icon_192, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
-        obj_name = f"brands/{tenant_ctx.gym_id}/app/icon-192.png"
-        try:
-            branding.app_icon_192_url = _storage.upload_to(obj_name, data, "image/png")
             uploads.append(
-                AssetUploadResponse(
-                    success=True,
-                    asset_type="app_icon_192",
-                    url=branding.app_icon_192_url,
-                )
+                AssetUploadResponse(success=True, asset_type="app_icon_1024", url=result_urls.get("default", ""))
             )
-        except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
 
-    # icon_512 (manual override)
-    if icon_512:
-        data = _validate_file(icon_512, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
-        obj_name = f"brands/{tenant_ctx.gym_id}/app/icon-512.png"
-        try:
-            branding.app_icon_512_url = _storage.upload_to(obj_name, data, "image/png")
-            uploads.append(
-                AssetUploadResponse(
-                    success=True,
-                    asset_type="app_icon_512",
-                    url=branding.app_icon_512_url,
-                )
+        # Os demais são substituições diretas, um objeto cada.
+        simples = (
+            ("icon_192", "icon-192.png", "app_icon_192_url", "app_icon_192"),
+            ("icon_512", "icon-512.png", "app_icon_512_url", "app_icon_512"),
+            ("adaptive_bg", "adaptive-bg.png", "app_adaptive_bg_url", "app_adaptive_bg"),
+            ("adaptive_fg", "adaptive-fg.png", "app_adaptive_fg_url", "app_adaptive_fg"),
+        )
+        for campo, nome_do_objeto, atributo, asset_type in simples:
+            if campo not in validados:
+                continue
+            url = _storage.upload_to(
+                f"brands/{tenant_ctx.gym_id}/app/{nome_do_objeto}",
+                validados[campo],
+                "image/png",
             )
-        except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
+            setattr(branding, atributo, url)
+            uploads.append(AssetUploadResponse(success=True, asset_type=asset_type, url=url))
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("ícone", exc) from exc
 
-    # adaptive background
-    if adaptive_bg:
-        data = _validate_file(adaptive_bg, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
-        obj_name = f"brands/{tenant_ctx.gym_id}/app/adaptive-bg.png"
-        try:
-            branding.app_adaptive_bg_url = _storage.upload_to(obj_name, data, "image/png")
-            uploads.append(
-                AssetUploadResponse(
-                    success=True,
-                    asset_type="app_adaptive_bg",
-                    url=branding.app_adaptive_bg_url,
-                )
-            )
-        except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
-
-    # adaptive foreground
-    if adaptive_fg:
-        data = _validate_file(adaptive_fg, ICON_ALLOWED_TYPES, MAX_ICON_SIZE)
-        obj_name = f"brands/{tenant_ctx.gym_id}/app/adaptive-fg.png"
-        try:
-            branding.app_adaptive_fg_url = _storage.upload_to(obj_name, data, "image/png")
-            uploads.append(
-                AssetUploadResponse(
-                    success=True,
-                    asset_type="app_adaptive_fg",
-                    url=branding.app_adaptive_fg_url,
-                )
-            )
-        except S3Error as exc:
-            raise HTTPException(status_code=500, detail=f"Erro ao salvar ícone: {exc}")
-
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -452,7 +431,7 @@ async def upload_favicon(
     session=Depends(get_session),
 ):
     """Upload dashboard favicon. Stored at brands/{gym_id}/dashboard/favicon.svg|png."""
-    data = _validate_file(favicon, FAVICON_ALLOWED_TYPES, MAX_FAVICON_SIZE)
+    data = await _validate_file(favicon, FAVICON_ALLOWED_TYPES, MAX_FAVICON_SIZE)
 
     suffix = Path(favicon.filename or "favicon").suffix or ".svg"
     object_name = f"brands/{tenant_ctx.gym_id}/dashboard/favicon{suffix}"
@@ -463,14 +442,17 @@ async def upload_favicon(
 
     try:
         favicon_url = _storage.upload_to(object_name, data, content_type or "image/png")
-    except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar favicon: {exc}")
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("favicon", exc) from exc
 
-    branding = _get_or_create_branding(
-        session, tenant_ctx.gym.slug, tenant_ctx.gym.name
+    branding = await _get_or_create_branding(
+        session,
+        tenant_ctx.gym.slug,
+        tenant_ctx.gym.name,
+        owner_user_id=tenant_ctx.membership.user_id if tenant_ctx.membership else None,
     )
     branding.favicon_url = favicon_url
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -492,9 +474,7 @@ async def reset_assets(
     session=Depends(get_session),
 ):
     """Remove all custom branding assets and revert to defaults."""
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
 
     if not branding:
@@ -531,7 +511,7 @@ async def reset_assets(
             setattr(branding, field, None)
         message = "Branding assets reset to defaults"
 
-    branding.updated_at = datetime.utcnow()
+    branding.updated_at = utc_now_naive()
     branding.increment_version()
 
     await session.commit()
@@ -560,7 +540,7 @@ async def get_public_branding(
     result = await session.execute(
         select(GymBrandingModel).where(
             GymBrandingModel.gym_slug == slug,
-            GymBrandingModel.is_active == True,
+            GymBrandingModel.is_active.is_(True),
         )
     )
     branding = result.scalar_one_or_none()

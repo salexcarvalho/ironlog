@@ -72,8 +72,11 @@ export function MuscleGroupsModule() {
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 mb-6">
           <div className="flex gap-3 items-end">
             <div className="flex-1">
-              <label className="block text-xs text-zinc-500 mb-1">Nome</label>
+              <label htmlFor="muscle-group-name" className="block text-xs text-zinc-500 mb-1">
+                Nome
+              </label>
               <input
+                id="muscle-group-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -82,8 +85,11 @@ export function MuscleGroupsModule() {
               />
             </div>
             <div>
-              <label className="block text-xs text-zinc-500 mb-1">Cor</label>
+              <label htmlFor="muscle-group-color" className="block text-xs text-zinc-500 mb-1">
+                Cor
+              </label>
               <input
+                id="muscle-group-color"
                 type="color"
                 value={colorHex}
                 onChange={(e) => setColorHex(e.target.value)}
@@ -106,12 +112,14 @@ export function MuscleGroupsModule() {
           <div key={group.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex items-center gap-3">
             <input
               type="color"
+              aria-label={`Cor do grupo ${group.name}`}
               value={group.color_hex}
               onChange={(e) => updateGroup.mutate({ id: group.id, name: group.name, color_hex: e.target.value })}
               className="w-10 h-10 rounded-md border border-zinc-700"
             />
             <div className="flex-1">
               <input
+                aria-label={`Nome do grupo ${group.name}`}
                 defaultValue={group.name}
                 onBlur={(e) => {
                   const nextName = e.target.value.trim()

@@ -18,6 +18,13 @@ class StorageKeys {
   static const authIssuedAtEpoch = 'auth_issued_at_epoch';
   static const authExpiresInSeconds = 'auth_expires_in_seconds';
   static const authUserId = 'auth_user_id';
+
+  /// De quem são os dados que estão no banco local.
+  ///
+  /// Separada de [authUserId] de propósito: aquela é apagada no logout, e é
+  /// justamente depois do logout que precisamos saber de quem era o histórico
+  /// que ficou no aparelho.
+  static const localDataOwnerId = 'local_data_owner_id';
   static const authUserName = 'auth_user_name';
   static const authUserEmail = 'auth_user_email';
   static const authUserAvatarUrl = 'auth_user_avatar_url';

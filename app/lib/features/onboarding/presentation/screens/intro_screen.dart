@@ -194,7 +194,6 @@ class _HeroSlide extends StatelessWidget {
                     branding: branding,
                     width: logoWidth,
                     height: logoWidth * 0.26,
-                    fit: BoxFit.contain,
                   ),
                 ),
               ),

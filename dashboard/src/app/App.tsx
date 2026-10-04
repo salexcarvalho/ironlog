@@ -91,11 +91,19 @@ function RouteFallback() {
 }
 
 export function App() {
-  const { isAuthenticated, loadUser } = useAuthStore()
+  const { isAuthenticated, isRestoringSession, loadUser } = useAuthStore()
 
   useEffect(() => {
     loadUser()
   }, [loadUser])
+
+  // Enquanto a sessão não resolve, nenhuma rota pode ser decidida: renderizar
+  // o redirect para /login descarta o caminho pedido, e ao hidratar o /login
+  // manda para /overview. O efeito era um F5 em qualquer módulo cair no
+  // overview, e link direto nunca funcionar.
+  if (isRestoringSession) {
+    return <LoadingSpinner message="Restaurando sessão..." />
+  }
 
   return (
     <>

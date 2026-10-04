@@ -7,14 +7,6 @@ import '../../../../core/branding/runtime_branding.dart';
 /// Pre-designed share badge for a completed workout.
 /// Wrap with [RepaintBoundary] and use the [repaintKey] to capture as image.
 class WorkoutBadgeCard extends StatelessWidget {
-  final GlobalKey repaintKey;
-  final String workoutName;
-  final int durationMinutes;
-  final double totalVolumeKg;
-  final int xpGained;
-  final int currentStreak;
-  final String unitSystem;
-  final RuntimeBranding branding;
 
   const WorkoutBadgeCard({
     super.key,
@@ -27,6 +19,14 @@ class WorkoutBadgeCard extends StatelessWidget {
     required this.branding,
     this.unitSystem = 'kg',
   });
+  final GlobalKey repaintKey;
+  final String workoutName;
+  final int durationMinutes;
+  final double totalVolumeKg;
+  final int xpGained;
+  final int currentStreak;
+  final String unitSystem;
+  final RuntimeBranding branding;
 
   static const List<String> _phrases = [
     'Mais um treino conquistado! 💪',
@@ -86,7 +86,6 @@ class WorkoutBadgeCard extends StatelessWidget {
                         branding: branding,
                         width: 110,
                         height: 32,
-                        fit: BoxFit.contain,
                       ),
                     ),
                   ),

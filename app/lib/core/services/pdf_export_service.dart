@@ -1,12 +1,14 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'dart:io';
 
-import '../branding/iron_branding.dart';
 import '../../features/workouts/domain/entities/workout_session.dart';
+import '../branding/iron_branding.dart';
 
 /// PDF Export Service for workouts.
 class PdfExportService {
@@ -20,7 +22,13 @@ class PdfExportService {
   }
 
   /// Generate and share a PDF for a workout session.
-  static Future<void> exportWorkout(WorkoutSession session) async {
+  /// Monta o documento sem tocar em plugin nenhum.
+  ///
+  /// A montagem vivia dentro de `exportWorkout`, junto de
+  /// `getTemporaryDirectory()` e `Share.shareXFiles` — os dois exigem canal de
+  /// plataforma, o que deixava as 60 linhas de layout do relatório
+  /// inexercitáveis. Só o nome do arquivo tinha teste.
+  static pw.Document buildDocument(WorkoutSession session) {
     final pdf = pw.Document();
 
     pdf.addPage(
@@ -41,7 +49,7 @@ class PdfExportService {
                 children: [
                   pw.Text(
                     IronBranding.appName,
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 24,
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColors.white,
@@ -76,7 +84,7 @@ class PdfExportService {
             // Exercises
             pw.Text(
               'Exercícios',
-              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+              style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 10),
 
@@ -86,13 +94,28 @@ class PdfExportService {
 
             // Footer
             pw.Text(
-              'Gerado por ${IronBranding.appName} • ${DateTime.now().toString().split(' ').first}',
+              // Separador ASCII de propósito: a fonte embutida do dart_pdf
+              // (Helvetica) não tem o bullet U+2022, e ele saía como caractere
+              // faltante em TODO relatório exportado. Acentos passam — o
+              // alcance da Helvetica é Latin-1 —, mas o que estiver fora dele
+              // não desenha.
+              'Gerado por ${IronBranding.appName} - ${DateTime.now().toString().split(' ').first}',
               style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey),
             ),
           ],
         ),
       ),
     );
+
+    return pdf;
+  }
+
+  /// Bytes do relatório pronto — o que vai para o arquivo.
+  static Future<Uint8List> buildPdfBytes(WorkoutSession session) =>
+      buildDocument(session).save();
+
+  static Future<void> exportWorkout(WorkoutSession session) async {
+    final pdf = buildDocument(session);
 
     // Save and share
     final output = await getTemporaryDirectory();
@@ -157,9 +180,9 @@ class PdfExportService {
 
 /// Button to export workout as PDF.
 class ExportPdfButton extends StatelessWidget {
-  final WorkoutSession session;
 
   const ExportPdfButton({required this.session, super.key});
+  final WorkoutSession session;
 
   @override
   Widget build(BuildContext context) {

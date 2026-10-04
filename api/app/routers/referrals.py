@@ -27,9 +27,7 @@ async def _generate_unique_code(session: AsyncSession) -> str:
     """Generate a unique referral code."""
     for _ in range(10):
         candidate = f"IRON{uuid.uuid4().hex[:6]}".upper()
-        exists = await session.execute(
-            select(ReferralCodeModel.id).where(ReferralCodeModel.code == candidate)
-        )
+        exists = await session.execute(select(ReferralCodeModel.id).where(ReferralCodeModel.code == candidate))
         if exists.scalar_one_or_none() is None:
             return candidate
     raise HTTPException(
@@ -42,9 +40,7 @@ async def _get_or_create_user_code(
     user_id: str,
     session: AsyncSession,
 ) -> ReferralCodeModel:
-    code_result = await session.execute(
-        select(ReferralCodeModel).where(ReferralCodeModel.user_id == user_id)
-    )
+    code_result = await session.execute(select(ReferralCodeModel).where(ReferralCodeModel.user_id == user_id))
     code = code_result.scalar_one_or_none()
     if code is not None:
         return code
@@ -118,9 +114,7 @@ async def redeem_referral(
             detail="Referral code is required",
         )
 
-    code_result = await session.execute(
-        select(ReferralCodeModel).where(ReferralCodeModel.code == code_value)
-    )
+    code_result = await session.execute(select(ReferralCodeModel).where(ReferralCodeModel.code == code_value))
     code = code_result.scalar_one_or_none()
     if code is None:
         raise HTTPException(
@@ -143,9 +137,7 @@ async def redeem_referral(
             detail="Referral already redeemed for this account",
         )
 
-    referrer_result = await session.execute(
-        select(UserModel).where(UserModel.id == code.user_id)
-    )
+    referrer_result = await session.execute(select(UserModel).where(UserModel.id == code.user_id))
     referrer = referrer_result.scalar_one_or_none()
     if referrer is None:
         raise HTTPException(

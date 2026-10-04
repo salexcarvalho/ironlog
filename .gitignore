@@ -14,12 +14,19 @@ app/.packages
 app/pubspec.lock
 app/coverage/
 app/.env
+# Guarda token de sessão e chave de provedor; o modelo versionado é
+# `app/env/dev.example.json`.
+app/env/dev.json
 app/.env.local
 app/.env.*.local
 app/ios/Pods/
 app/ios/Podfile.lock
 app/android/.gradle/
 app/android/local.properties
+app/ios/Flutter/ephemeral/
+# Gerados pelo `flutter build`: carregam o caminho absoluto de quem gerou.
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
 app/windows/flutter/ephemeral/
 app/linux/flutter/ephemeral/
 app/macos/Flutter/Flutter-Release.xcconfig
@@ -73,12 +80,10 @@ dashboard/.cache/
 # ============================================================================
 # Docker & Data
 # ============================================================================
-data/
-data/postgres-data/
-data/redis/
-data/minio/
-data/logs/
-data/backups/
+# Todos ancorados na raiz: `data/` sem a barra inicial vale para qualquer pasta
+# `data` em qualquer profundidade, e o app Flutter usa `features/*/data/` como
+# camada de dados da Clean Architecture.
+/data/
 .docker/
 
 # ============================================================================
@@ -110,7 +115,7 @@ data/backups/
 Thumbs.db
 .DS_Store
 *.log
-logs/
+/logs/
 *.pid
 *.seed
 
@@ -119,9 +124,9 @@ logs/
 # ============================================================================
 *.tmp
 *.temp
-.tmp/
-temp/
-cache/
+/.tmp/
+/temp/
+/cache/
 *.cache
 .cache/
 
@@ -139,7 +144,13 @@ cache/
 # CI/CD
 # ============================================================================
 .github/workflows/*.log
-ci-results/
-test-results/
+/ci-results/
+/test-results/
 .agent/
-data/
+
+# rtk (Rust Token Killer) - local, nao versionar
+.rtk/
+
+# graphify — grafo local, regenerável (graphify update .)
+graphify-out/
+*.graphify-bak

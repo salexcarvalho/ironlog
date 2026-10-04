@@ -149,6 +149,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/detect-plateau": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Detect Plateau
+         * @description Diz se a carga estagnou e o que costuma destravar.
+         *
+         *     Platô é carga que não sobe **com treino acontecendo**. Quem parou de treinar
+         *     não está em platô, está parado, e a resposta para os dois casos é diferente.
+         */
+        post: operations["detect_plateau_api_v1_ai_detect_plateau_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/providers/config": {
         parameters: {
             query?: never;
@@ -158,6 +181,58 @@ export interface paths {
         };
         /** Get Ai Provider Config */
         get: operations["get_ai_provider_config_api_v1_ai_providers_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/suggest-progression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Progression
+         * @description Sugere a carga do próximo treino a partir do histórico do exercício.
+         *
+         *     A regra tem três saídas, e o `reasoning` diz qual delas foi usada e por quê:
+         *
+         *     1. **Sem histórico** — mantém a carga. Sugerir aumento para quem o servidor
+         *        nunca viu treinar é chute com aparência de recomendação.
+         *     2. **Repetições baixas** — mantém a carga e sobe a meta de repetições. Subir
+         *        peso de quem ainda não fecha a série é como se lesiona.
+         *     3. **Três sessões firmes na mesma carga** — sobe uma anilha.
+         */
+        post: operations["suggest_progression_api_v1_ai_suggest_progression_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/weekly-insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly Insights
+         * @description Comparativo da semana com a anterior, por grupo muscular.
+         *
+         *     A semana é a ISO — segunda a domingo — e não "os últimos sete dias": é a
+         *     unidade em que as pessoas pensam o treino, e a que o rótulo `2026-W15` da
+         *     spec nomeia.
+         */
+        get: operations["weekly_insights_api_v1_ai_weekly_insights_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -490,6 +565,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Challenges
+         * @description Desafios ativos da academia, com o progresso de quem pediu.
+         */
+        get: operations["list_challenges_api_v1_challenges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/challenges/{challenge_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Challenge
+         * @description Inscreve quem pediu no desafio. Entrar de novo não duplica.
+         */
+        post: operations["join_challenge_api_v1_challenges__challenge_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/challenges/{challenge_id}/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Challenge Leaderboard
+         * @description Participantes ordenados por progresso; empate resolve por inscrição.
+         */
+        get: operations["challenge_leaderboard_api_v1_challenges__challenge_id__leaderboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/community/templates": {
         parameters: {
             query?: never;
@@ -508,6 +643,29 @@ export interface paths {
          * @description Submit template to catalog (pending approval).
          */
         post: operations["publish_community_template_api_v1_community_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Community Template
+         * @description Detalhe de um template da comunidade, com os exercícios.
+         *
+         *     `API_PLAN.md` §7.2 especifica esta rota e ela não existia — dava para
+         *     listar, publicar e clonar, mas não para ver o conteúdo antes de clonar.
+         */
+        get: operations["get_community_template_api_v1_community_templates__template_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -637,7 +795,14 @@ export interface paths {
         };
         /**
          * List Muscle Groups
-         * @description List all muscle groups.
+         * @description List the global muscle group catalog.
+         *
+         *     Este router é a superfície de catálogo do app: a rota irmã `GET /exercises/`
+         *     filtra `is_default`, servindo só o catálogo global. Esta não filtrava nada,
+         *     e desde que `muscle_groups` ganhou `gym_id` isso passou a devolver os grupos
+         *     de todas as academias para qualquer usuário autenticado — inclusive quem não
+         *     tem vínculo nenhum com elas. Grupo de academia sai por
+         *     `GET /management/muscle-groups`, que resolve o tenant.
          */
         get: operations["list_muscle_groups_api_v1_exercises_muscle_groups_get"];
         put?: never;
@@ -666,6 +831,75 @@ export interface paths {
          * @description Update a custom exercise owned by current user.
          */
         patch: operations["update_custom_exercise_api_v1_exercises__exercise_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/gamification/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Achievements
+         * @description Conquistas da academia, marcando as que este usuário já desbloqueou.
+         *
+         *     `API_PLAN.md` §5.6 especifica a rota sem dizer de onde sai o catálogo. Sai
+         *     de `gym_achievements`, que já existia e é o que a tela de gestão do
+         *     dashboard edita — não há segundo catálogo a manter, e o que a academia
+         *     cadastra é o que o aluno vê.
+         *
+         *     Só as ativas: conquista desligada pela gestão sai da lista de quem ainda não
+         *     a tem. Quem já desbloqueou continua vendo a sua, porque apagá-la da tela
+         *     apagaria um fato.
+         */
+        get: operations["list_achievements_api_v1_gamification_achievements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Level
+         * @description Nível e XP do usuário.
+         */
+        get: operations["get_level_api_v1_gamification_level_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gamification/streak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Streak
+         * @description Sequência atual do usuário e o andamento da meta da semana.
+         */
+        get: operations["get_streak_api_v1_gamification_streak_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/health": {
@@ -698,6 +932,10 @@ export interface paths {
         /**
          * Health Metrics
          * @description Operational metrics snapshot for alerts/dashboards.
+         *
+         *     Exige superusuário. O endpoint era público e devolve volume de tráfego,
+         *     latência, contagem de 401/403/5xx e as rotas mais chamadas — reconhecimento
+         *     pronto para quem estivesse sondando a API.
          */
         get: operations["health_metrics_api_v1_health_metrics_get"];
         put?: never;
@@ -1041,6 +1279,50 @@ export interface paths {
         patch: operations["update_achievement_api_v1_management_gamification_achievements__achievement_id__patch"];
         trace?: never;
     };
+    "/api/v1/management/gamification/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Challenges
+         * @description Desafios da academia atual, do mais recente para o mais antigo.
+         */
+        get: operations["list_challenges_api_v1_management_gamification_challenges_get"];
+        put?: never;
+        /**
+         * Create Challenge
+         * @description Cria desafio na academia atual.
+         */
+        post: operations["create_challenge_api_v1_management_gamification_challenges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/gamification/challenges/{challenge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Challenge
+         * @description Atualiza desafio da academia atual.
+         */
+        patch: operations["update_challenge_api_v1_management_gamification_challenges__challenge_id__patch"];
+        trace?: never;
+    };
     "/api/v1/management/gamification/levels": {
         parameters: {
             query?: never;
@@ -1142,7 +1424,27 @@ export interface paths {
          */
         get: operations["list_members_api_v1_management_gyms__gym_id__members_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Member
+         * @description Matricula um usuário existente na academia ativa.
+         *
+         *     Não havia como fazer isto. `POST /management/gyms` cria a associação de quem
+         *     cria a academia, e mais nada no sistema inseria linha em `gym_memberships` —
+         *     este caminho só tinha `GET` e `PATCH`, então a tentativa voltava 405.
+         *
+         *     Sem vínculo, `get_tenant_context` recusa a requisição inteira: o aluno
+         *     recém-cadastrado no app white-label da academia levava 403 em ranking,
+         *     preferências sociais e permissões, mandando o `X-Gym-Id` que o próprio app
+         *     traz embutido. E `PDR.md` FR-092 ("profissional pode operar em múltiplas
+         *     academias") ficava fora de alcance: o único vínculo obtenível era o de dono
+         *     de uma academia recém-criada.
+         *
+         *     Quem já esteve na academia e saiu volta pelo mesmo vínculo, reativado. Criar
+         *     outra linha deixaria duas para o mesmo par usuário/academia, e
+         *     `get_tenant_context` lê uma só — qual delas vale passaria a depender da
+         *     ordem do banco.
+         */
+        post: operations["create_member_api_v1_management_gyms__gym_id__members_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1218,7 +1520,7 @@ export interface paths {
         };
         /**
          * List Muscle Groups
-         * @description List all muscle groups (global + gym-custom).
+         * @description List muscle groups visible to the gym: global catalog + its own.
          */
         get: operations["list_muscle_groups_api_v1_management_muscle_groups_get"];
         put?: never;
@@ -1248,7 +1550,11 @@ export interface paths {
         head?: never;
         /**
          * Update Muscle Group
-         * @description Update a muscle group.
+         * @description Update a muscle group owned by this gym.
+         *
+         *     Grupo global do catálogo é somente leitura pela API: renomeá-lo mudava o
+         *     nome para toda academia da plataforma. Grupo de outra academia responde
+         *     404, não 403 — a existência dele não é assunto de quem perguntou.
          */
         patch: operations["update_muscle_group_api_v1_management_muscle_groups__muscle_group_id__patch"];
         trace?: never;
@@ -1288,7 +1594,7 @@ export interface paths {
         put?: never;
         /**
          * Create Permission
-         * @description Create a new permission.
+         * @description Create a new permission in the platform-wide catalog.
          */
         post: operations["create_permission_api_v1_management_permissions_post"];
         delete?: never;
@@ -1311,7 +1617,11 @@ export interface paths {
         get: operations["get_permissions_matrix_api_v1_management_permissions_matrix_get"];
         /**
          * Update Permissions Matrix
-         * @description Batch update permissions matrix for roles/resources/actions.
+         * @description Batch update the platform-wide permission matrix.
+         *
+         *     Esta rota apaga as linhas dos papéis tocados antes de recriar. Sendo a
+         *     tabela de plataforma, um dono de academia conseguia esvaziar o papel
+         *     `manager` para **todas** as academias de uma vez.
          */
         put: operations["update_permissions_matrix_api_v1_management_permissions_matrix_put"];
         post?: never;
@@ -1353,7 +1663,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Permission
-         * @description Delete a permission.
+         * @description Delete a permission from the platform-wide catalog.
          */
         delete: operations["delete_permission_api_v1_management_permissions__permission_id__delete"];
         options?: never;
@@ -1653,6 +1963,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/marketplace/professionals/{professional_id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contract Professional
+         * @description Contrata um profissional: cria o contrato e a cobrança que o ativa.
+         *
+         *     Três decisões que valem mais que o resto do handler:
+         *
+         *     **O contrato nasce `pending_payment`.** O exemplo da spec mostra
+         *     `status: "active"` já na resposta da contratação. Isso entregaria a
+         *     consultoria a quem apenas abriu a tela de pagamento. A ativação é do
+         *     webhook do provedor, no mesmo lugar onde a fatura vira `paid`.
+         *
+         *     **O preço vem do perfil.** `session_price_brl` é o que o profissional
+         *     cadastra; o plano diz quantas sessões. Profissional que não publicou preço
+         *     não pode ser contratado — cobrar um valor arbitrado pela plataforma seria
+         *     inventar o preço de outra pessoa.
+         *
+         *     **Contrato vigente bloqueia um segundo.** Sem isso, dois toques no botão
+         *     viram duas cobranças.
+         */
+        post: operations["contract_professional_api_v1_marketplace_professionals__professional_id__contract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/professionals/{professional_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Professional Reviews
+         * @description Avaliações de um profissional. Público: é o sinal de confiança da vitrine.
+         */
+        get: operations["list_professional_reviews_api_v1_marketplace_professionals__professional_id__reviews_get"];
+        put?: never;
+        /**
+         * Upsert Professional Review
+         * @description Avalia um profissional. Exige ter tido consultoria com ele.
+         *
+         *     Sem esse vínculo qualquer conta avaliaria qualquer profissional, e a nota
+         *     — que ordena a vitrine — viraria alvo fácil. Avaliar de novo substitui a
+         *     nota anterior, em vez de somar outra linha.
+         */
+        post: operations["upsert_professional_review_api_v1_marketplace_professionals__professional_id__reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mcp": {
         parameters: {
             query?: never;
@@ -1665,6 +2038,10 @@ export interface paths {
         /**
          * Mcp Endpoint
          * @description JSON-RPC 2.0 entry point for MCP tool calls.
+         *
+         *     Exige autenticação. O endpoint era aberto, e uma das ferramentas recebia
+         *     `user_id` como argumento — qualquer um lia o histórico agregado de treino de
+         *     qualquer pessoa sem apresentar credencial.
          */
         post: operations["mcp_endpoint_api_v1_mcp_post"];
         delete?: never;
@@ -1741,6 +2118,133 @@ export interface paths {
         head?: never;
         /** Update Saved Filter */
         patch: operations["update_saved_filter_api_v1_overview_v2_saved_filters__filter_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/payments/checkout-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Checkout Session
+         * @description Cria a cobrança no provedor do método e devolve a URL de checkout.
+         *
+         *     A cobrança nasce `pending` e só sai disso pelo webhook. Devolver `paid`
+         *     aqui liberaria o que foi comprado para quem apenas abriu a tela.
+         */
+        post: operations["create_checkout_session_api_v1_payments_checkout_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invoices
+         * @description Cobranças de quem pediu, da mais recente para a mais antiga.
+         */
+        get: operations["list_invoices_api_v1_payments_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payments Webhook
+         * @description Recebe eventos dos dois provedores na mesma rota.
+         *
+         *     Qual provedor mandou sai do header presente, não de um parâmetro: quem
+         *     chama é o provedor, e ele não vai preencher um campo nosso. Requisição sem
+         *     nenhum dos dois headers é recusada antes de o corpo ser lido como JSON.
+         */
+        post: operations["payments_webhook_api_v1_payments_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/premium/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Export
+         * @description Request a data export (`API_PLAN.md` §6.1).
+         */
+        post: operations["request_export_api_v1_premium_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/premium/export/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Export
+         * @description Download a completed export (`API_PLAN.md` §6.1).
+         */
+        get: operations["download_export_api_v1_premium_export__export_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/premium/export/{export_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Export Status
+         * @description Check export status (`API_PLAN.md` §6.1).
+         */
+        get: operations["get_export_status_api_v1_premium_export__export_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/premium/status": {
@@ -1884,6 +2388,66 @@ export interface paths {
         get: operations["get_professional_dashboard_api_v1_professional_dashboard_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/professional/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Students
+         * @description List the professional's students.
+         */
+        get: operations["list_students_api_v1_professional_students_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/professional/students/{student_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Student Progress
+         * @description Get a student's progress report, for their professional.
+         */
+        get: operations["get_student_progress_api_v1_professional_students__student_id__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/professionals/{professional_id}/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Assigned Workout
+         * @description Professional prescribes a workout for one of their students.
+         */
+        post: operations["create_assigned_workout_api_v1_professionals__professional_id__workouts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2132,6 +2696,16 @@ export interface paths {
          * @description Pull server changes since last sync.
          *
          *     Returns all entities modified on the server since `last_sync_at`.
+         *
+         *     **Sobre `limit`.** Sem ele, a resposta traz o histórico inteiro — que era o
+         *     único comportamento possível antes e continua sendo o padrão, para não
+         *     encurtar em silêncio o restore de um app que ainda não sabe paginar. Quem
+         *     passa `limit` recebe uma página e um `next_cursor`, e `has_more` diz a
+         *     verdade: ele era `False` fixo, um campo do contrato que sempre mentia.
+         *
+         *     **Sobre as páginas seguintes.** Modelos, conquistas, sequência e nível vão
+         *     só na primeira página (a que vem sem `cursor`). Repeti-los a cada página
+         *     seria mandar o mesmo dado N vezes; o cliente já os gravou.
          */
         get: operations["sync_pull_api_v1_sync_pull_get"];
         put?: never;
@@ -2229,6 +2803,46 @@ export interface paths {
         patch: operations["update_profile_api_v1_users_me_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/assigned-workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Assigned Workouts
+         * @description Get workouts assigned to the current user by a professional.
+         */
+        get: operations["list_my_assigned_workouts_api_v1_users_me_assigned_workouts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/assigned-workouts/{assigned_workout_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Assigned Workout Progress
+         * @description Student reports progress on an assigned workout.
+         */
+        patch: operations["update_assigned_workout_progress_api_v1_users_me_assigned_workouts__assigned_workout_id__progress_patch"];
+        trace?: never;
+    };
     "/api/v1/users/me/avatar": {
         parameters: {
             query?: never;
@@ -2284,6 +2898,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workouts/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description List the user's workout history, filtered by period.
+         */
+        get: operations["list_sessions_api_v1_workouts_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session Detail
+         * @description Get one workout session with its exercises.
+         */
+        get: operations["get_session_detail_api_v1_workouts_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Templates
+         * @description List the user's templates plus the global ready-made catalog.
+         */
+        get: operations["list_templates_api_v1_workouts_templates_get"];
+        put?: never;
+        /**
+         * Create Template
+         * @description Create a template owned by the current user.
+         */
+        post: operations["create_template_api_v1_workouts_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Template
+         * @description Get one template with its exercises.
+         */
+        get: operations["get_template_api_v1_workouts_templates__template_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Template
+         * @description Delete a template owned by the current user.
+         */
+        delete: operations["delete_template_api_v1_workouts_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Template
+         * @description Update a template owned by the current user.
+         */
+        patch: operations["update_template_api_v1_workouts_templates__template_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2314,6 +3020,23 @@ export interface components {
              * Xp Reward
              * @default 50
              */
+            xp_reward: number;
+        };
+        /** AchievementItem */
+        AchievementItem: {
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Unlocked */
+            unlocked: boolean;
+            /** Unlocked At */
+            unlocked_at?: string | null;
+            /** Xp Reward */
             xp_reward: number;
         };
         /** AchievementResponse */
@@ -2552,6 +3275,141 @@ export interface components {
             /** Support Url */
             support_url?: string | null;
         };
+        /** ChallengeCreate */
+        ChallengeCreate: {
+            /** Description */
+            description: string;
+            /**
+             * End Date
+             * Format: date-time
+             */
+            end_date: string;
+            /**
+             * Start Date
+             * Format: date-time
+             */
+            start_date: string;
+            /**
+             * Target
+             * @default 5
+             */
+            target: number;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @default weekly
+             */
+            type: string;
+            /**
+             * Xp Bonus
+             * @default 200
+             */
+            xp_bonus: number;
+        };
+        /** ChallengeItem */
+        ChallengeItem: {
+            /** Completed */
+            completed: boolean;
+            /** Description */
+            description: string;
+            /** End Date */
+            end_date: string;
+            /** Id */
+            id: string;
+            /** Joined */
+            joined: boolean;
+            /** Participant Count */
+            participant_count: number;
+            /** Progress */
+            progress: number;
+            /** Start Date */
+            start_date: string;
+            /** Target */
+            target: number;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+            /** Xp Bonus */
+            xp_bonus: number;
+        };
+        /** ChallengeResponse */
+        ChallengeResponse: {
+            /** Description */
+            description: string;
+            /** End Date */
+            end_date: string;
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Participant Count */
+            participant_count: number;
+            /** Start Date */
+            start_date: string;
+            /** Target */
+            target: number;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+            /** Xp Bonus */
+            xp_bonus: number;
+        };
+        /** ChallengeUpdate */
+        ChallengeUpdate: {
+            /** Description */
+            description?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Target */
+            target?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Type */
+            type?: string | null;
+            /** Xp Bonus */
+            xp_bonus?: number | null;
+        };
+        /** CheckoutRequest */
+        CheckoutRequest: {
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Currency
+             * @default BRL
+             */
+            currency: string;
+            /** Description */
+            description: string;
+            /**
+             * Method
+             * @description pix | boleto | card
+             */
+            method: string;
+        };
+        /** CheckoutResponse */
+        CheckoutResponse: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Checkout Url */
+            checkout_url: string | null;
+            /** Currency */
+            currency: string;
+            /** Invoice Id */
+            invoice_id: string;
+            /** Method */
+            method: string;
+            /** Provider */
+            provider: string;
+            /** Status */
+            status: string;
+        };
         /** CommunityTemplateManagementResponse */
         CommunityTemplateManagementResponse: {
             /** Approval Status */
@@ -2644,6 +3502,53 @@ export interface components {
             reported_user_id: string;
             /** Reporter User Id */
             reporter_user_id: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * ContractProfessionalRequest
+         * @description Corpo de `POST .../contract`.
+         *
+         *     A spec ilustra o corpo com `payment_method_id: "pm_card_visa"`, que
+         *     pressupõe cartão salvo e tokenizado. Não é o fluxo desta API: a cobrança
+         *     nasce como sessão de checkout, e quem paga vai à URL devolvida. Aceitar um
+         *     `payment_method_id` que o handler ignorasse seria pior que não aceitá-lo —
+         *     o cliente acharia ter escolhido a forma de pagamento. Aqui se escolhe o
+         *     **método**, como em `POST /payments/checkout-session`.
+         */
+        ContractProfessionalRequest: {
+            /**
+             * Method
+             * @description pix | boleto | card
+             * @default pix
+             */
+            method: string;
+            /**
+             * Plan
+             * @description single_session | monthly_consultation | quarterly_consultation
+             */
+            plan: string;
+        };
+        /** ContractProfessionalResponse */
+        ContractProfessionalResponse: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Checkout Url */
+            checkout_url: string | null;
+            /** Contract Id */
+            contract_id: string;
+            /** Currency */
+            currency: string;
+            /** Ends At */
+            ends_at: string;
+            /** Invoice Id */
+            invoice_id: string;
+            /** Plan */
+            plan: string;
+            /** Sessions Included */
+            sessions_included: number;
+            /** Starts At */
+            starts_at: string;
             /** Status */
             status: string;
         };
@@ -2747,6 +3652,15 @@ export interface components {
             /** Weekly Volume */
             weekly_volume: components["schemas"]["VolumeDataPoint"][];
         };
+        /** Estimated1RM */
+        Estimated1RM: {
+            /** Current */
+            current: number;
+            /** Method */
+            method: string;
+            /** Projected Next Month */
+            projected_next_month: number;
+        };
         /** ExerciseCreate */
         ExerciseCreate: {
             /** Image Asset */
@@ -2834,6 +3748,18 @@ export interface components {
             name?: string | null;
             /** Tracking Type */
             tracking_type?: string | null;
+        };
+        /** ExportRequest */
+        ExportRequest: {
+            /**
+             * Format
+             * @default csv
+             */
+            format: string;
+            /** From */
+            from?: string | null;
+            /** To */
+            to?: string | null;
         };
         /**
          * FilterPayload
@@ -2950,25 +3876,57 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** LeaderboardEntry */
-        LeaderboardEntry: {
-            /** Position */
-            position: number;
-            /** Score */
-            score: number;
-            /** Session Count */
-            session_count: number;
-            /** User Id */
-            user_id: string;
-            /** User Name */
-            user_name: string;
-            /** Volume Kg */
-            volume_kg: number;
+        /** Insight */
+        Insight: {
+            /** Category */
+            category: string;
+            /** Data Points */
+            data_points: {
+                [key: string]: unknown;
+            };
+            /** Description */
+            description: string;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** InvoiceResponse */
+        InvoiceResponse: {
+            /** Amount Cents */
+            amount_cents: number;
+            /** Checkout Url */
+            checkout_url: string | null;
+            /** Created At */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Method */
+            method: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Provider */
+            provider: string;
+            /** Status */
+            status: string;
+        };
+        /** JoinResponse */
+        JoinResponse: {
+            /** Challenge Id */
+            challenge_id: string;
+            /** Joined */
+            joined: boolean;
+            /** Participant Count */
+            participant_count: number;
         };
         /** LeaderboardResponse */
         LeaderboardResponse: {
             /** Entries */
-            entries: components["schemas"]["LeaderboardEntry"][];
+            entries: components["schemas"]["app__routers__management__LeaderboardEntry"][];
             /** Generated At */
             generated_at: string;
             /** Gym Id */
@@ -2980,6 +3938,15 @@ export interface components {
              * @default gym
              */
             scope: string;
+        };
+        /** LevelResponse */
+        LevelResponse: {
+            /** Level */
+            level: number;
+            /** Title */
+            title: string;
+            /** Xp */
+            xp: number;
         };
         /** LevelRule */
         LevelRule: {
@@ -3017,6 +3984,24 @@ export interface components {
             params?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * MemberCreateRequest
+         * @description Quem entrar na academia, e com qual papel.
+         *
+         *     `email` é o caminho de quem opera pelo dashboard: quem matricula conhece o
+         *     e-mail do aluno, não o id interno. `user_id` fica para integração.
+         */
+        MemberCreateRequest: {
+            /** Email */
+            email?: string | null;
+            /**
+             * Role
+             * @default staff
+             */
+            role: string;
+            /** User Id */
+            user_id?: string | null;
         };
         /** MemberListResponse */
         MemberListResponse: {
@@ -3164,6 +4149,11 @@ export interface components {
         };
         /** PermissionMeResponse */
         PermissionMeResponse: {
+            /**
+             * Is Superuser
+             * @default false
+             */
+            is_superuser: boolean;
             /** Permissions */
             permissions: string[];
             /** Role */
@@ -3179,6 +4169,75 @@ export interface components {
             resource: string;
             /** Role */
             role: string;
+        };
+        /** PlateauRequest */
+        PlateauRequest: {
+            /** Exercise Id */
+            exercise_id: string;
+            /**
+             * Period Days
+             * @default 30
+             */
+            period_days: number;
+            /** User Id */
+            user_id?: string | null;
+        };
+        /** PlateauResponse */
+        PlateauResponse: {
+            /** Analysis */
+            analysis: string;
+            /** Contributing Factors */
+            contributing_factors: string[];
+            /** Exercise Id */
+            exercise_id: string;
+            /** Is Plateau */
+            is_plateau: boolean;
+            /** Plateau Duration Days */
+            plateau_duration_days: number;
+            /** Severity */
+            severity: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["PlateauSuggestion"][];
+        };
+        /** PlateauSuggestion */
+        PlateauSuggestion: {
+            /** Action */
+            action: string;
+            /** Expected Outcome */
+            expected_outcome: string;
+            /** Reasoning */
+            reasoning: string;
+            /** Type */
+            type: string;
+        };
+        /** PrescricaoExercicioIn */
+        PrescricaoExercicioIn: {
+            /** Exercise Id */
+            exercise_id: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Order Index
+             * @default 0
+             */
+            order_index: number;
+            /** Target Reps */
+            target_reps?: number | null;
+            /** Target Sets */
+            target_sets?: number | null;
+            /** Target Weight Kg */
+            target_weight_kg?: number | null;
+        };
+        /** PrescricaoIn */
+        PrescricaoIn: {
+            /** Exercises */
+            exercises?: components["schemas"]["PrescricaoExercicioIn"][];
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Student Id */
+            student_id: string;
         };
         /** PrivacyExportResponse */
         PrivacyExportResponse: {
@@ -3238,6 +4297,35 @@ export interface components {
             data_payload?: string | null;
             /** Rejection Reason */
             rejection_reason?: string | null;
+        };
+        /** ProgressionRequest */
+        ProgressionRequest: {
+            /** Current Reps */
+            current_reps: number;
+            /**
+             * Current Sets
+             * @default 3
+             */
+            current_sets: number;
+            /** Current Weight */
+            current_weight: number;
+            /** Exercise Id */
+            exercise_id: string;
+        };
+        /** ProgressionResponse */
+        ProgressionResponse: {
+            estimated_1rm: components["schemas"]["Estimated1RM"];
+            similar_users_progression: components["schemas"]["SimilarUsers"];
+            suggestion: components["schemas"]["Suggestion"];
+        };
+        /** ProgressoIn */
+        ProgressoIn: {
+            /** Notes */
+            notes?: string | null;
+            /** Progress Percent */
+            progress_percent?: number | null;
+            /** Status */
+            status?: string | null;
         };
         /**
          * PublicBrandingResponse
@@ -3388,6 +4476,15 @@ export interface components {
             /** Focus */
             focus: string;
         };
+        /** SimilarUsers */
+        SimilarUsers: {
+            /** Avg Time To Next Milestone */
+            avg_time_to_next_milestone?: number | null;
+            /** Avg Weekly Progress */
+            avg_weekly_progress?: number | null;
+            /** Count */
+            count: number;
+        };
         /** SocialLoginRequest */
         SocialLoginRequest: {
             /** Avatar Url */
@@ -3428,6 +4525,36 @@ export interface components {
             /** Share Opt In */
             share_opt_in?: boolean | null;
         };
+        /** StreakResponse */
+        StreakResponse: {
+            /** Current Streak */
+            current_streak: number;
+            /** Last Workout Date */
+            last_workout_date?: string | null;
+            /** Longest Streak */
+            longest_streak: number;
+            /** Weekly Goal */
+            weekly_goal: number;
+            /** Weekly Progress */
+            weekly_progress: number;
+        };
+        /** Suggestion */
+        Suggestion: {
+            /** Confidence */
+            confidence: number;
+            /** Estimated Success Probability */
+            estimated_success_probability: number;
+            /** Reasoning */
+            reasoning: string;
+            /** Recommended Reps */
+            recommended_reps: number;
+            /** Recommended Sets */
+            recommended_sets: number;
+            /** Recommended Weight */
+            recommended_weight: number;
+            /** Risk Level */
+            risk_level: string;
+        };
         /** SyncConflict */
         SyncConflict: {
             /** Entity */
@@ -3460,7 +4587,7 @@ export interface components {
              * Entity
              * @enum {string}
              */
-            entity: "workout_session" | "workout_template" | "streak" | "achievement" | "exercise";
+            entity: "workout_session" | "workout_template" | "streak" | "user_level" | "achievement" | "exercise";
             /** Id */
             id: string;
             /** Local Timestamp */
@@ -3487,6 +4614,8 @@ export interface components {
             level?: {
                 [key: string]: unknown;
             } | null;
+            /** Next Cursor */
+            next_cursor?: string | null;
             /** Server Timestamp */
             server_timestamp: string;
             /** Streak */
@@ -3588,29 +4717,18 @@ export interface components {
              */
             status: "ok" | "conflict" | "error";
         };
-        /** TemplateCreate */
-        TemplateCreate: {
-            /**
-             * Category
-             * @default Hipertrofia
-             */
-            category: string;
-            /** Description */
-            description?: string | null;
-            /**
-             * Exercises
-             * @default []
-             */
-            exercises: components["schemas"]["TemplateExerciseItem"][];
-            /** Illustration Image */
-            illustration_image?: string | null;
-            /**
-             * Intensity
-             * @default Intermediário
-             */
-            intensity: string;
-            /** Name */
-            name: string;
+        /** TemplateExerciseIn */
+        TemplateExerciseIn: {
+            /** Default Reps */
+            default_reps?: number | null;
+            /** Default Sets */
+            default_sets?: number | null;
+            /** Default Weight */
+            default_weight?: number | null;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Order Index */
+            order_index: number;
         };
         /** TemplateExerciseItem */
         TemplateExerciseItem: {
@@ -3683,21 +4801,6 @@ export interface components {
             name: string;
             /** Origin */
             origin: string;
-        };
-        /** TemplateUpdate */
-        TemplateUpdate: {
-            /** Category */
-            category?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Exercises */
-            exercises?: components["schemas"]["TemplateExerciseItem"][] | null;
-            /** Illustration Image */
-            illustration_image?: string | null;
-            /** Intensity */
-            intensity?: string | null;
-            /** Name */
-            name?: string | null;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -3817,6 +4920,13 @@ export interface components {
             /** Years Experience */
             years_experience?: number | null;
         };
+        /** UpsertReviewRequest */
+        UpsertReviewRequest: {
+            /** Comment */
+            comment?: string | null;
+            /** Rating */
+            rating: number;
+        };
         /** UserProfileResponse */
         UserProfileResponse: {
             /** Avatar Url */
@@ -3908,6 +5018,31 @@ export interface components {
             session_count: number;
             /** Total Volume Kg */
             total_volume_kg: number;
+        };
+        /** WeeklyInsightsResponse */
+        WeeklyInsightsResponse: {
+            /** Generated At */
+            generated_at: string;
+            /** Insights */
+            insights: components["schemas"]["Insight"][];
+            /** Week */
+            week: string;
+            weekly_summary: components["schemas"]["WeeklySummary"];
+        };
+        /** WeeklySummary */
+        WeeklySummary: {
+            /** Avg Duration Minutes */
+            avg_duration_minutes: number;
+            /** Balance Score */
+            balance_score: number;
+            /** Muscle Groups Hit */
+            muscle_groups_hit: string[];
+            /** Muscle Groups Missed */
+            muscle_groups_missed: string[];
+            /** Total Volume Kg */
+            total_volume_kg: number;
+            /** Total Workouts */
+            total_workouts: number;
         };
         /** WorkoutPlanGenerateRequest */
         WorkoutPlanGenerateRequest: {
@@ -4019,6 +5154,99 @@ export interface components {
         XPRuleUpdate: {
             /** Rules */
             rules: components["schemas"]["XPRule"][];
+        };
+        /** LeaderboardEntry */
+        app__routers__challenges__LeaderboardEntry: {
+            /** Completed */
+            completed: boolean;
+            /** Position */
+            position: number;
+            /** Progress */
+            progress: number;
+            /** User Id */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+        };
+        /** LeaderboardEntry */
+        app__routers__management__LeaderboardEntry: {
+            /** Position */
+            position: number;
+            /** Score */
+            score: number;
+            /** Session Count */
+            session_count: number;
+            /** User Id */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+            /** Volume Kg */
+            volume_kg: number;
+        };
+        /** TemplateCreate */
+        app__routers__management__TemplateCreate: {
+            /**
+             * Category
+             * @default Hipertrofia
+             */
+            category: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Exercises
+             * @default []
+             */
+            exercises: components["schemas"]["TemplateExerciseItem"][];
+            /** Illustration Image */
+            illustration_image?: string | null;
+            /**
+             * Intensity
+             * @default Intermediário
+             */
+            intensity: string;
+            /** Name */
+            name: string;
+        };
+        /** TemplateUpdate */
+        app__routers__management__TemplateUpdate: {
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Exercises */
+            exercises?: components["schemas"]["TemplateExerciseItem"][] | null;
+            /** Illustration Image */
+            illustration_image?: string | null;
+            /** Intensity */
+            intensity?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** TemplateCreate */
+        app__routers__workouts__TemplateCreate: {
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Exercises */
+            exercises?: components["schemas"]["TemplateExerciseIn"][];
+            /** Intensity */
+            intensity?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** TemplateUpdate */
+        app__routers__workouts__TemplateUpdate: {
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Exercises */
+            exercises?: components["schemas"]["TemplateExerciseIn"][] | null;
+            /** Intensity */
+            intensity?: string | null;
+            /** Name */
+            name?: string | null;
         };
     };
     responses: never;
@@ -4313,6 +5541,39 @@ export interface operations {
             };
         };
     };
+    detect_plateau_api_v1_ai_detect_plateau_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlateauRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateauResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_ai_provider_config_api_v1_ai_providers_config_get: {
         parameters: {
             query?: never;
@@ -4329,6 +5590,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIProviderConfigResponse"];
+                };
+            };
+        };
+    };
+    suggest_progression_api_v1_ai_suggest_progression_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    weekly_insights_api_v1_ai_weekly_insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyInsightsResponse"];
                 };
             };
         };
@@ -4823,6 +6137,88 @@ export interface operations {
             };
         };
     };
+    list_challenges_api_v1_challenges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeItem"][];
+                };
+            };
+        };
+    };
+    join_challenge_api_v1_challenges__challenge_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challenge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    challenge_leaderboard_api_v1_challenges__challenge_id__leaderboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challenge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__routers__challenges__LeaderboardEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_community_templates_api_v1_community_templates_get: {
         parameters: {
             query?: {
@@ -4869,6 +6265,37 @@ export interface operations {
                 "application/json": components["schemas"]["PublishCommunityTemplateRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_community_template_api_v1_community_templates__template_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -5233,6 +6660,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_achievements_api_v1_gamification_achievements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AchievementItem"][];
+                };
+            };
+        };
+    };
+    get_level_api_v1_gamification_level_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelResponse"];
+                };
+            };
+        };
+    };
+    get_streak_api_v1_gamification_streak_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakResponse"];
                 };
             };
         };
@@ -5895,6 +7382,94 @@ export interface operations {
             };
         };
     };
+    list_challenges_api_v1_management_gamification_challenges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResponse"][];
+                };
+            };
+        };
+    };
+    create_challenge_api_v1_management_gamification_challenges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_challenge_api_v1_management_gamification_challenges__challenge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                challenge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_gamification_levels_api_v1_management_gamification_levels_get: {
         parameters: {
             query?: never;
@@ -6063,6 +7638,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_member_api_v1_management_gyms__gym_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6716,7 +8326,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TemplateCreate"];
+                "application/json": components["schemas"]["app__routers__management__TemplateCreate"];
             };
         };
         responses: {
@@ -6813,7 +8423,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TemplateUpdate"];
+                "application/json": components["schemas"]["app__routers__management__TemplateUpdate"];
             };
         };
         responses: {
@@ -7001,6 +8611,110 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contract_professional_api_v1_marketplace_professionals__professional_id__contract_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                professional_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractProfessionalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractProfessionalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_professional_reviews_api_v1_marketplace_professionals__professional_id__reviews_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                professional_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_professional_review_api_v1_marketplace_professionals__professional_id__reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                professional_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertReviewRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7229,6 +8943,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedFilterRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_checkout_session_api_v1_payments_checkout_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invoices_api_v1_payments_invoices_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payments_webhook_api_v1_payments_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Stripe-Signature"?: string | null;
+                "asaas-access-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_export_api_v1_premium_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_export_api_v1_premium_export__export_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_export_status_api_v1_premium_export__export_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -7473,6 +9381,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_students_api_v1_professional_students_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_student_progress_api_v1_professional_students__student_id__progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_assigned_workout_api_v1_professionals__professional_id__workouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                professional_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescricaoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7879,6 +9873,8 @@ export interface operations {
         parameters: {
             query?: {
                 last_sync_at?: string | null;
+                limit?: number | null;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -8045,6 +10041,72 @@ export interface operations {
             };
         };
     };
+    list_my_assigned_workouts_api_v1_users_me_assigned_workouts_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_assigned_workout_progress_api_v1_users_me_assigned_workouts__assigned_workout_id__progress_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assigned_workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_avatar_api_v1_users_me_avatar_post: {
         parameters: {
             query?: never;
@@ -8141,6 +10203,231 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_v1_workouts_sessions_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_detail_api_v1_workouts_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_workouts_templates_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_template_api_v1_workouts_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routers__workouts__TemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_template_api_v1_workouts_templates__template_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_api_v1_workouts_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_api_v1_workouts_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routers__workouts__TemplateUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

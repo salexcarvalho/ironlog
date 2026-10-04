@@ -2,9 +2,16 @@
 
 These tests verify that the MCP endpoint correctly implements the JSON-RPC 2.0
 protocol for the initialize, tools/list, and tools/call methods.
+
+O endpoint exige autenticação desde que se descobriu que `ironlog_get_workout_summary`
+servia o histórico agregado de qualquer usuário para um POST anônimo — ver
+`tests/test_mcp_auth.py`. Estes testes, que eram anônimos, passaram a apresentar
+credencial; o protocolo em si não mudou.
 """
 
 from __future__ import annotations
+
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,12 +27,30 @@ def client():
         yield test_client
 
 
+_CREDENCIAL: dict[str, str] = {}
+
+
+def _headers(client: TestClient) -> dict[str, str]:
+    """Registra um usuário uma vez e reaproveita o token no módulo."""
+    if not _CREDENCIAL:
+        email = f"mcp-{uuid.uuid4().hex[:8]}@example.com"
+        resposta = client.post(
+            "/api/v1/auth/register",
+            json={"name": "MCP", "email": email, "password": "securePassword123!"},
+        )
+        assert resposta.status_code in (200, 201), resposta.text
+        body = resposta.json()
+        dados = body.get("data", body)
+        _CREDENCIAL["Authorization"] = f"Bearer {dados['tokens']['access_token']}"
+    return dict(_CREDENCIAL)
+
+
 def _mcp(client: TestClient, method: str, params: dict | None = None, req_id: int = 1) -> dict:
     """Send a JSON-RPC 2.0 request to the MCP endpoint and unwrap the response envelope."""
     payload: dict = {"jsonrpc": "2.0", "method": method, "id": req_id}
     if params is not None:
         payload["params"] = params
-    response = client.post("/api/v1/mcp", json=payload)
+    response = client.post("/api/v1/mcp", json=payload, headers=_headers(client))
     assert response.status_code == 200
     body = response.json()
     # Unwrap ResponseEnvelopeMiddleware envelope: {success, data, meta}
@@ -191,7 +216,8 @@ class TestMCPCallGetExercise:
 class TestMCPCallGetWorkoutSummary:
     """Tests for the ironlog_get_workout_summary tool."""
 
-    def test_workout_summary_unknown_user_returns_zeros(self, client: TestClient):
+    def test_workout_summary_de_outro_usuario_e_recusado(self, client: TestClient):
+        """Antes devolvia os números de quem fosse apontado no argumento."""
         body = _mcp(
             client,
             "tools/call",
@@ -200,6 +226,10 @@ class TestMCPCallGetWorkoutSummary:
                 "arguments": {"user_id": "usr_nonexistent_xyz"},
             },
         )
+        assert body["result"].get("isError") is True
+
+    def test_workout_summary_do_proprio_usuario_sem_treino_devolve_zeros(self, client: TestClient):
+        body = _mcp(client, "tools/call", {"name": "ironlog_get_workout_summary", "arguments": {}})
         assert "result" in body
         content_text = body["result"]["content"][0]["text"]
         import ast

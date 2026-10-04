@@ -1,4 +1,5 @@
 /// Weight unit conversion utilities.
+library;
 
 /// Convert kg to lbs.
 double kgToLbs(double kg) => kg * 2.20462;

@@ -1,11 +1,11 @@
 import asyncio
-import os
 import sys
 
 from sqlalchemy import select
+
 from app.core.database import async_session_factory
 from app.models.user import UserModel
-from app.core.logger import logger
+
 
 async def main():
     if len(sys.argv) < 2:
@@ -15,9 +15,7 @@ async def main():
     email = sys.argv[1].strip()
 
     async with async_session_factory() as session:
-        result = await session.execute(
-            select(UserModel).where(UserModel.email == email)
-        )
+        result = await session.execute(select(UserModel).where(UserModel.email == email))
         user = result.scalar_one_or_none()
 
         if not user:
@@ -27,6 +25,7 @@ async def main():
         user.is_superuser = True
         await session.commit()
         print(f"Success: User {email} is now a superuser.")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ironlog/core/utils/local_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../../lib/core/utils/local_storage.dart';
 
 void main() {
   group('Notification preferences storage', () {

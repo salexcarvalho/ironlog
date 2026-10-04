@@ -8,6 +8,12 @@ services:
     environment:
       - DEBUG=false
       - APP_ENV=production
+      # Sem isto a API subia com o SECRET_KEY default, que está no repositório
+      # — qualquer um forjaria JWT de qualquer papel. Mesmo estilo `:?` já
+      # usado em POSTGRES_PASSWORD: falha no compose, antes de subir.
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set (>= 32 chars)}
+      - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set (no localhost, no '*')}
+      - AUTH_COOKIE_SECURE=true
     deploy:
       replicas: 2
       resources:
@@ -17,6 +23,44 @@ services:
         reservations:
           cpus: "0.25"
           memory: 128M
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Sem o `beat` no ar, a agenda de retenção do FR-097 não dispara. Uma réplica
+  # só: dois relógios publicariam a mesma execução duas vezes.
+  celery-beat:
+    build:
+      target: production
+    environment:
+      - DEBUG=false
+      - APP_ENV=production
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set (>= 32 chars)}
+    deploy:
+      replicas: 1
+    restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  celery-worker:
+    build:
+      target: production
+    environment:
+      - DEBUG=false
+      - APP_ENV=production
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set (>= 32 chars)}
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
     restart: always
     logging:
       driver: json-file

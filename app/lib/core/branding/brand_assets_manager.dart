@@ -1,21 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../utils/local_storage.dart';
 
 class BrandAssetSnapshot {
-  final String? appLogoPath;
-  final String? appLogo2xPath;
-  final String? appIcon1024Path;
-  final String? appIcon192Path;
-  final String? appIcon512Path;
-  final String? appAdaptiveBgPath;
-  final String? appAdaptiveFgPath;
-  final String? dashboardLogoPath;
-  final String? dashboardLogo2xPath;
-  final String? faviconPath;
 
   const BrandAssetSnapshot({
     this.appLogoPath,
@@ -29,12 +20,44 @@ class BrandAssetSnapshot {
     this.dashboardLogo2xPath,
     this.faviconPath,
   });
+  final String? appLogoPath;
+  final String? appLogo2xPath;
+  final String? appIcon1024Path;
+  final String? appIcon192Path;
+  final String? appIcon512Path;
+  final String? appAdaptiveBgPath;
+  final String? appAdaptiveFgPath;
+  final String? dashboardLogoPath;
+  final String? dashboardLogo2xPath;
+  final String? faviconPath;
 }
 
 /// Syncs brand assets locally and keeps only the active brand_version folder.
 class BrandAssetsManager {
   BrandAssetsManager._();
   static final BrandAssetsManager instance = BrandAssetsManager._();
+
+  /// Cliente HTTP e raiz do cache, ambos substituíveis em teste.
+  ///
+  /// As chamadas eram `http.get` estático e `getApplicationSupportDirectory()`
+  /// direto, o que deixava este arquivo — 228 linhas que baixam e apagam
+  /// arquivos do usuário — impossível de exercitar.
+  http.Client _client = http.Client();
+  Directory? _rootOverride;
+
+  @visibleForTesting
+  void configureForTesting({http.Client? client, Directory? root}) {
+    // Cada campo só é trocado quando informado: chamar com um deles não pode
+    // zerar o outro. Use `resetForTesting` para limpar os dois.
+    if (client != null) _client = client;
+    if (root != null) _rootOverride = root;
+  }
+
+  @visibleForTesting
+  void resetForTesting() {
+    _client = http.Client();
+    _rootOverride = null;
+  }
 
   static const _versionKey = 'branding_assets_version';
   static const _keyAppLogo = 'branding_asset_app_logo';
@@ -177,7 +200,7 @@ class BrandAssetsManager {
   }
 
   Future<Directory> _getVersionDir(String version) async {
-    final root = await getApplicationSupportDirectory();
+    final root = _rootOverride ?? await getApplicationSupportDirectory();
     return Directory('${root.path}/branding_assets/$version');
   }
 
@@ -198,7 +221,7 @@ class BrandAssetsManager {
 
     try {
       final uri = Uri.parse(source);
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      final response = await _client.get(uri).timeout(const Duration(seconds: 8));
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       if (response.bodyBytes.isEmpty) return null;
 

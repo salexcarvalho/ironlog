@@ -2,23 +2,27 @@
 
 import json
 import uuid
-from datetime import datetime
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel
 
-from app.core.config import settings
 import app.models  # noqa: F401  # registers all tables on SQLModel.metadata before create_all()
+from app.core.config import settings
+from app.core.datetime_utils import utc_now_naive
+from app.core.logger import logger
 
 # ── Async Engine ──
 
-engine = create_async_engine(
-    settings.database_url,
-    echo=settings.debug,
-    pool_pre_ping=True,
-)
+_engine_kwargs: dict = {"echo": settings.debug, "pool_pre_ping": True}
+if settings.database_use_null_pool:
+    # Sem pool não há conexão reaproveitada entre loops — ver a nota em
+    # `Settings.database_use_null_pool`.
+    _engine_kwargs = {"echo": settings.debug, "poolclass": NullPool}
+
+engine = create_async_engine(settings.database_url, **_engine_kwargs)
 
 async_session_factory = async_sessionmaker(
     engine,
@@ -55,6 +59,7 @@ async def ensure_runtime_schema() -> None:
     """Ensure all runtime tables/columns exist for environments without migrations."""
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(_reconciliar_colunas_faltantes)
         await conn.run_sync(_ensure_exercise_columns)
         await conn.run_sync(_ensure_community_template_columns)
         await conn.run_sync(_migrate_consultation_statuses)
@@ -79,6 +84,63 @@ async def seed_global_community_templates() -> None:
     await _seed_training_templates()
 
 
+def _reconciliar_colunas_faltantes(connection) -> None:
+    """Adiciona as colunas que o modelo tem e a tabela existente não.
+
+    `create_all` cria tabela que falta e ignora tabela que já existe — inclusive
+    quando o modelo ganhou coluna nova. Quem sustentava isso eram funções
+    escritas à mão, uma por tabela (`_ensure_exercise_columns`,
+    `_ensure_community_template_columns`), então toda coluna nova dependia de
+    alguém lembrar de vir aqui.
+
+    Ninguém lembrou quando `muscle_groups.gym_id` entrou: em qualquer banco
+    criado antes dessa mudança, `GET /management/muscle-groups` respondia 500
+    com `no such column`. A suíte não pegava porque teste cria banco do zero, e
+    banco do zero nunca tem tabela velha. Foi o E2E contra a API real que
+    mostrou.
+
+    Escopo deliberadamente estreito: só adiciona coluna que dá para adicionar
+    sem inventar dado — nula, ou com default no servidor. Coluna obrigatória sem
+    default fica registrada em log e continua faltando, porque preencher as
+    linhas existentes é decisão de migration, não de boot.
+    """
+    inspector = inspect(connection)
+    tabelas_no_banco = set(inspector.get_table_names())
+
+    for tabela in SQLModel.metadata.sorted_tables:
+        if tabela.name not in tabelas_no_banco:
+            continue
+        colunas_no_banco = {c["name"] for c in inspector.get_columns(tabela.name)}
+
+        for coluna in tabela.columns:
+            if coluna.name in colunas_no_banco:
+                continue
+
+            if not coluna.nullable and coluna.server_default is None:
+                logger.error(
+                    "Coluna %s.%s falta no banco e é obrigatória sem default: "
+                    "só uma migration pode preencher as linhas existentes.",
+                    tabela.name,
+                    coluna.name,
+                )
+                continue
+
+            tipo = coluna.type.compile(connection.dialect)
+            ddl = f"ALTER TABLE {tabela.name} ADD COLUMN {coluna.name} {tipo}"
+            if coluna.server_default is not None:
+                ddl += f" DEFAULT {coluna.server_default.arg}"
+            if not coluna.nullable:
+                ddl += " NOT NULL"
+
+            connection.execute(text(ddl))
+            logger.warning(
+                "Coluna %s.%s criada no boot. O lugar dela é uma migration — "
+                "este caminho existe só para ambiente sem alembic.",
+                tabela.name,
+                coluna.name,
+            )
+
+
 def _ensure_exercise_columns(connection) -> None:
     """Add exercise columns introduced after table creation (dev fallback)."""
     inspector = inspect(connection)
@@ -86,13 +148,9 @@ def _ensure_exercise_columns(connection) -> None:
     statements: list[str] = []
 
     if "modality" not in columns:
-        statements.append(
-            "ALTER TABLE exercises ADD COLUMN modality VARCHAR NOT NULL DEFAULT 'strength'"
-        )
+        statements.append("ALTER TABLE exercises ADD COLUMN modality VARCHAR NOT NULL DEFAULT 'strength'")
     if "tracking_type" not in columns:
-        statements.append(
-            "ALTER TABLE exercises ADD COLUMN tracking_type VARCHAR NOT NULL DEFAULT 'strength'"
-        )
+        statements.append("ALTER TABLE exercises ADD COLUMN tracking_type VARCHAR NOT NULL DEFAULT 'strength'")
     if "image_asset" not in columns:
         statements.append("ALTER TABLE exercises ADD COLUMN image_asset VARCHAR")
 
@@ -100,17 +158,9 @@ def _ensure_exercise_columns(connection) -> None:
         connection.execute(text(statement))
 
     # Backfill for existing rows.
+    connection.execute(text("UPDATE exercises SET modality = 'strength' WHERE modality IS NULL OR modality = ''"))
     connection.execute(
-        text(
-            "UPDATE exercises SET modality = 'strength' "
-            "WHERE modality IS NULL OR modality = ''"
-        )
-    )
-    connection.execute(
-        text(
-            "UPDATE exercises SET tracking_type = 'strength' "
-            "WHERE tracking_type IS NULL OR tracking_type = ''"
-        )
+        text("UPDATE exercises SET tracking_type = 'strength' WHERE tracking_type IS NULL OR tracking_type = ''")
     )
     connection.execute(
         text(
@@ -119,17 +169,9 @@ def _ensure_exercise_columns(connection) -> None:
         )
     )
     connection.execute(
-        text(
-            "UPDATE exercises SET modality = 'cardio', tracking_type = 'time' "
-            "WHERE id = 'ex_jump_rope'"
-        )
+        text("UPDATE exercises SET modality = 'cardio', tracking_type = 'time' WHERE id = 'ex_jump_rope'")
     )
-    connection.execute(
-        text(
-            "UPDATE exercises SET modality = 'hiit', tracking_type = 'interval' "
-            "WHERE id = 'ex_hiit'"
-        )
-    )
+    connection.execute(text("UPDATE exercises SET modality = 'hiit', tracking_type = 'interval' WHERE id = 'ex_hiit'"))
     connection.execute(
         text(
             "UPDATE exercises SET modality = 'mobility', tracking_type = 'time' "
@@ -179,18 +221,13 @@ def _ensure_community_template_columns(connection) -> None:
     if "approved_at" not in columns:
         statements.append("ALTER TABLE community_templates ADD COLUMN approved_at TIMESTAMP")
     if "source" not in columns:
-        statements.append(
-            "ALTER TABLE community_templates ADD COLUMN source VARCHAR NOT NULL DEFAULT 'global'"
-        )
+        statements.append("ALTER TABLE community_templates ADD COLUMN source VARCHAR NOT NULL DEFAULT 'global'")
 
     for statement in statements:
         connection.execute(text(statement))
 
     connection.execute(
-        text(
-            "UPDATE community_templates "
-            "SET approval_status = COALESCE(NULLIF(approval_status, ''), 'approved')"
-        )
+        text("UPDATE community_templates SET approval_status = COALESCE(NULLIF(approval_status, ''), 'approved')")
     )
     connection.execute(
         text(
@@ -206,53 +243,26 @@ def _ensure_community_template_columns(connection) -> None:
 def _migrate_consultation_statuses(connection) -> None:
     """Normalize legacy consultation statuses to canonical values."""
     connection.execute(
-        text(
-            "UPDATE consultations SET status = 'confirmed' "
-            "WHERE status IN ('active', 'accepted', 'in_progress')"
-        )
+        text("UPDATE consultations SET status = 'confirmed' WHERE status IN ('active', 'accepted', 'in_progress')")
     )
-    connection.execute(
-        text(
-            "UPDATE consultations SET status = 'pending' "
-            "WHERE status IN ('requested', 'new')"
-        )
-    )
-    connection.execute(
-        text(
-            "UPDATE consultations SET status = 'cancelled' "
-            "WHERE status IN ('canceled', 'declined')"
-        )
-    )
-    connection.execute(
-        text(
-            "UPDATE consultations SET status = 'completed' "
-            "WHERE status IN ('done', 'closed')"
-        )
-    )
+    connection.execute(text("UPDATE consultations SET status = 'pending' WHERE status IN ('requested', 'new')"))
+    connection.execute(text("UPDATE consultations SET status = 'cancelled' WHERE status IN ('canceled', 'declined')"))
+    connection.execute(text("UPDATE consultations SET status = 'completed' WHERE status IN ('done', 'closed')"))
 
 
 async def _seed_exercises() -> None:
     """Seed missing muscle groups/exercises without duplicating existing rows."""
     from sqlalchemy import select
-    from app.models.exercise import MuscleGroupModel, ExerciseModel
-    from app.core.seed_data import MUSCLE_GROUPS, EXERCISES, resolve_exercise_profile
+
+    from app.core.seed_data import EXERCISES, MUSCLE_GROUPS, resolve_exercise_profile
+    from app.models.exercise import ExerciseModel, MuscleGroupModel
 
     async with async_session_factory() as session:
-        existing_mg_ids = set(
-            (
-                await session.execute(select(MuscleGroupModel.id))
-            ).scalars().all()
-        )
-        existing_ex_ids = set(
-            (
-                await session.execute(select(ExerciseModel.id))
-            ).scalars().all()
-        )
+        existing_mg_ids = set((await session.execute(select(MuscleGroupModel.id))).scalars().all())
+        existing_ex_ids = set((await session.execute(select(ExerciseModel.id))).scalars().all())
 
         missing_muscle_groups = [
-            (mg_id, mg_name, mg_color)
-            for mg_id, mg_name, mg_color in MUSCLE_GROUPS
-            if mg_id not in existing_mg_ids
+            (mg_id, mg_name, mg_color) for mg_id, mg_name, mg_color in MUSCLE_GROUPS if mg_id not in existing_mg_ids
         ]
         for mg_id, mg_name, mg_color in missing_muscle_groups:
             session.add(MuscleGroupModel(id=mg_id, name=mg_name, color_hex=mg_color))
@@ -293,9 +303,7 @@ async def _seed_training_templates() -> None:
 
     seed_author_email = settings.seed_dashboard_admin_email.strip().lower()
     async with async_session_factory() as session:
-        user_result = await session.execute(
-            select(UserModel).where(UserModel.email == seed_author_email)
-        )
+        user_result = await session.execute(select(UserModel).where(UserModel.email == seed_author_email))
         author = user_result.scalar_one_or_none()
         if author is None:
             return
@@ -310,7 +318,10 @@ async def _seed_training_templates() -> None:
                 "payload": {
                     "blocks": [
                         {"name": "Upper A", "exercises": ["ex_bench_barbell", "ex_barbell_row", "ex_ohp_barbell"]},
-                        {"name": "Lower A", "exercises": ["ex_squat_barbell", "ex_leg_press", "ex_calf_raise_standing"]},
+                        {
+                            "name": "Lower A",
+                            "exercises": ["ex_squat_barbell", "ex_leg_press", "ex_calf_raise_standing"],
+                        },
                     ]
                 },
             },
@@ -335,8 +346,14 @@ async def _seed_training_templates() -> None:
                 "total_exercises": 10,
                 "payload": {
                     "blocks": [
-                        {"name": "Flow A", "exercises": ["ex_dynamic_stretch", "ex_cat_cow", "ex_worlds_greatest_stretch"]},
-                        {"name": "Flow B", "exercises": ["ex_hip_mobility_flow", "ex_thoracic_rotation", "ex_bird_dog"]},
+                        {
+                            "name": "Flow A",
+                            "exercises": ["ex_dynamic_stretch", "ex_cat_cow", "ex_worlds_greatest_stretch"],
+                        },
+                        {
+                            "name": "Flow B",
+                            "exercises": ["ex_hip_mobility_flow", "ex_thoracic_rotation", "ex_bird_dog"],
+                        },
                     ]
                 },
             },
@@ -371,8 +388,8 @@ async def _seed_training_templates() -> None:
                 existing.source = template["source"]
                 existing.approval_status = "approved"
                 existing.approved_by_user_id = author.id
-                existing.approved_at = existing.approved_at or datetime.utcnow()
-                existing.updated_at = datetime.utcnow()
+                existing.approved_at = existing.approved_at or utc_now_naive()
+                existing.updated_at = utc_now_naive()
             else:
                 session.add(
                     CommunityTemplateModel(
@@ -387,7 +404,7 @@ async def _seed_training_templates() -> None:
                         source=template["source"],
                         approval_status="approved",
                         approved_by_user_id=author.id,
-                        approved_at=datetime.utcnow(),
+                        approved_at=utc_now_naive(),
                     )
                 )
             changed = True

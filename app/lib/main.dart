@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'shared/router/app_router.dart';
-import 'core/theme/app_theme.dart';
-import 'shared/database/app_database.dart';
-import 'shared/di/providers.dart';
+import 'core/branding/iron_branding.dart';
 import 'core/config/app_env.dart';
 import 'core/config/tenant_config.dart';
 import 'core/i18n/app_i18n.dart';
-import 'core/utils/local_storage.dart';
 import 'core/services/cloud_sync_service.dart';
 import 'core/services/notification_service.dart';
-import 'core/branding/iron_branding.dart';
+import 'core/theme/app_theme.dart';
+import 'core/utils/local_storage.dart';
 import 'features/auth/data/session_storage.dart';
 import 'features/auth/domain/entities/auth_session.dart';
+import 'shared/database/app_database.dart';
+import 'shared/di/providers.dart';
+import 'shared/router/app_router.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

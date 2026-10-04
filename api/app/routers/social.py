@@ -3,7 +3,7 @@
 import json
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.errors import ERROS_DE_STORAGE, storage_error
+from app.core.uploads import read_validated_image
 from app.models.social import (
     CommunityTemplateModel,
     SharedWorkoutLikeModel,
@@ -20,8 +22,8 @@ from app.models.social import (
 from app.models.user import UserModel
 from app.models.workout import (
     WorkoutSessionModel,
-    WorkoutTemplateModel,
     WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
 )
 
 router = APIRouter()
@@ -81,9 +83,7 @@ async def get_social_feed(
     else:
         shared_query = shared_query.order_by(SharedWorkoutModel.created_at.desc())
 
-    shared_rows = (
-        await session.execute(shared_query.limit(limit))
-    ).scalars().all()
+    shared_rows = (await session.execute(shared_query.limit(limit))).scalars().all()
 
     if not shared_rows:
         return {"success": True, "data": []}
@@ -92,14 +92,10 @@ async def get_social_feed(
     session_ids = {row.workout_session_id for row in shared_rows}
     shared_ids = [row.id for row in shared_rows]
 
-    users_result = await session.execute(
-        select(UserModel).where(UserModel.id.in_(user_ids))
-    )
+    users_result = await session.execute(select(UserModel).where(UserModel.id.in_(user_ids)))
     users_by_id = {u.id: u for u in users_result.scalars().all()}
 
-    workouts_result = await session.execute(
-        select(WorkoutSessionModel).where(WorkoutSessionModel.id.in_(session_ids))
-    )
+    workouts_result = await session.execute(select(WorkoutSessionModel).where(WorkoutSessionModel.id.in_(session_ids)))
     workouts_by_id = {w.id: w for w in workouts_result.scalars().all()}
 
     likes_result = await session.execute(
@@ -174,10 +170,25 @@ async def share_workout(
 
     image_url = None
     if image:
-        content = await image.read()
+        # Esta rota não validava nada: aceitava qualquer arquivo, de qualquer
+        # tamanho, e o mandava para o storage. É a única das cinco de upload
+        # que recebe conteúdo de usuário final para um feed público.
+        content, tipo_da_imagem = await read_validated_image(image)
         if content:
             from app.services.storage import storage
-            image_url = storage.upload_file(content, image.filename or "workout.jpg", image.content_type or "image/jpeg")
+
+            # Sem `try` aqui, qualquer falha do storage — servidor recusando ou
+            # servidor fora do ar — escapava como 500 cru, sem envelope e com a
+            # mensagem do MinIO no corpo. É a rota de upload que recebe conteúdo
+            # de usuário final.
+            try:
+                image_url = storage.upload_file(
+                    content,
+                    image.filename or "workout.jpg",
+                    tipo_da_imagem,
+                )
+            except ERROS_DE_STORAGE as exc:
+                raise storage_error("imagem do treino", exc) from exc
 
     if shared is None:
         shared = SharedWorkoutModel(
@@ -217,9 +228,7 @@ async def like_shared_workout(
 ):
     """Like or unlike a shared workout by workout session id."""
     shared_result = await session.execute(
-        select(SharedWorkoutModel).where(
-            SharedWorkoutModel.workout_session_id == workout_session_id
-        )
+        select(SharedWorkoutModel).where(SharedWorkoutModel.workout_session_id == workout_session_id)
     )
     shared = shared_result.scalar_one_or_none()
     if shared is None:
@@ -276,9 +285,7 @@ async def follow_user(
             detail="You cannot follow yourself",
         )
 
-    target_result = await session.execute(
-        select(UserModel).where(UserModel.id == target_user_id)
-    )
+    target_result = await session.execute(select(UserModel).where(UserModel.id == target_user_id))
     target_user = target_result.scalar_one_or_none()
     if target_user is None:
         raise HTTPException(
@@ -319,9 +326,7 @@ async def get_social_user_profile(
     session: AsyncSession = Depends(get_session),
 ):
     """Get public social profile for a user."""
-    target_result = await session.execute(
-        select(UserModel).where(UserModel.id == target_user_id)
-    )
+    target_result = await session.execute(select(UserModel).where(UserModel.id == target_user_id))
     target_user = target_result.scalar_one_or_none()
     if target_user is None:
         raise HTTPException(
@@ -330,19 +335,13 @@ async def get_social_user_profile(
         )
 
     followers = await session.execute(
-        select(func.count(UserFollowModel.id)).where(
-            UserFollowModel.followed_user_id == target_user_id
-        )
+        select(func.count(UserFollowModel.id)).where(UserFollowModel.followed_user_id == target_user_id)
     )
     following = await session.execute(
-        select(func.count(UserFollowModel.id)).where(
-            UserFollowModel.follower_user_id == target_user_id
-        )
+        select(func.count(UserFollowModel.id)).where(UserFollowModel.follower_user_id == target_user_id)
     )
     shared = await session.execute(
-        select(func.count(SharedWorkoutModel.id)).where(
-            SharedWorkoutModel.user_id == target_user_id
-        )
+        select(func.count(SharedWorkoutModel.id)).where(SharedWorkoutModel.user_id == target_user_id)
     )
 
     is_following_result = await session.execute(
@@ -364,6 +363,45 @@ async def get_social_user_profile(
             "shared_workouts_count": int(shared.scalar() or 0),
             "is_following": is_following,
         },
+    }
+
+
+def _pode_ver_template(template: CommunityTemplateModel, user_id: str) -> bool:
+    """Visibilidade de um template da comunidade.
+
+    A comunidade é pública: `API_PLAN.md` §7.2 não tem noção de escopo por
+    academia, e a listagem entrega os templates de qualquer academia a quem
+    passar o `gym_id`. O `gym_id` aqui é etiqueta de origem, não controle de
+    acesso — clonar template de outra academia é comportamento coberto por
+    teste desde antes.
+
+    O que a moderação de fato restringe é o não aprovado. O autor enxerga o
+    próprio mesmo pendente, senão não acompanharia o que publicou.
+    """
+    return template.approval_status == "approved" or template.author_user_id == user_id
+
+
+def _serializar_template_comunidade(template: CommunityTemplateModel, author: UserModel | None) -> dict:
+    return {
+        "id": template.id,
+        "name": template.name,
+        "description": template.description,
+        "workouts_count": template.workouts_count,
+        "total_exercises": template.total_exercises,
+        "illustration_image": template.illustration_image,
+        "uses_count": template.uses_count,
+        "rating": template.rating,
+        "created_at": template.created_at.isoformat(),
+        "author": {
+            "id": author.id,
+            "name": author.name,
+            "avatar_url": author.avatar_url,
+            "is_professional": template.is_professional,
+        }
+        if author is not None
+        else None,
+        "gym_id": template.gym_id,
+        "source": template.source,
     }
 
 
@@ -390,10 +428,7 @@ async def list_community_templates(
         query = query.where(CommunityTemplateModel.gym_id == gym_id)
     else:
         if gym_id:
-            query = query.where(
-                (CommunityTemplateModel.gym_id.is_(None))
-                | (CommunityTemplateModel.gym_id == gym_id)
-            )
+            query = query.where((CommunityTemplateModel.gym_id.is_(None)) | (CommunityTemplateModel.gym_id == gym_id))
         else:
             query = query.where(CommunityTemplateModel.gym_id.is_(None))
 
@@ -412,31 +447,10 @@ async def list_community_templates(
 
     rows = (await session.execute(query.limit(limit))).all()
 
-    templates = []
-    for template, author in rows:
-        templates.append(
-            {
-                "id": template.id,
-                "name": template.name,
-                "description": template.description,
-                "workouts_count": template.workouts_count,
-                "total_exercises": template.total_exercises,
-                "illustration_image": template.illustration_image,
-                "uses_count": template.uses_count,
-                "rating": template.rating,
-                "created_at": template.created_at.isoformat(),
-                "author": {
-                    "id": author.id,
-                    "name": author.name,
-                    "avatar_url": author.avatar_url,
-                    "is_professional": template.is_professional,
-                },
-                "gym_id": template.gym_id,
-                "source": template.source,
-            }
-        )
-
-    return {"success": True, "data": templates}
+    return {
+        "success": True,
+        "data": [_serializar_template_comunidade(template, author) for template, author in rows],
+    }
 
 
 @router.post("/community/templates")
@@ -467,6 +481,48 @@ async def publish_community_template(
         "data": {
             "id": template.id,
             "name": template.name,
+            "approval_status": template.approval_status,
+        },
+    }
+
+
+@router.get("/community/templates/{template_id}")
+async def get_community_template(
+    template_id: str,
+    user: UserModel = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Detalhe de um template da comunidade, com os exercícios.
+
+    `API_PLAN.md` §7.2 especifica esta rota e ela não existia — dava para
+    listar, publicar e clonar, mas não para ver o conteúdo antes de clonar.
+    """
+    linha = (
+        await session.execute(
+            select(CommunityTemplateModel, UserModel)
+            .join(UserModel, CommunityTemplateModel.author_user_id == UserModel.id, isouter=True)
+            .where(CommunityTemplateModel.id == template_id)
+        )
+    ).first()
+    if linha is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+
+    template, author = linha
+    # 404 e não 403: responder 403 confirmaria que o id existe, o que já é
+    # informação sobre o acervo de outra academia.
+    if not _pode_ver_template(template, user.id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+
+    payload = _safe_json_load(template.payload_json)
+    exercicios = payload.get("exercises") if isinstance(payload.get("exercises"), list) else []
+
+    return {
+        "success": True,
+        "data": {
+            **_serializar_template_comunidade(template, author),
+            "category": payload.get("category"),
+            "intensity": payload.get("intensity"),
+            "exercises": exercicios,
             "approval_status": template.approval_status,
         },
     }
@@ -504,9 +560,7 @@ async def clone_community_template(
         category=str(payload.get("category") or "Hipertrofia"),
         intensity=str(payload.get("intensity") or "Intermediário"),
         illustration_image=(
-            str(payload.get("illustration_image"))
-            if payload.get("illustration_image")
-            else template.illustration_image
+            str(payload.get("illustration_image")) if payload.get("illustration_image") else template.illustration_image
         ),
     )
     session.add(workout_template)
@@ -516,13 +570,15 @@ async def clone_community_template(
     if isinstance(payload.get("exercises"), list):
         for idx, raw in enumerate(payload["exercises"]):
             if isinstance(raw, dict):
-                exercise_rows.append({
-                    "exercise_id": raw.get("exercise_id"),
-                    "order_index": raw.get("order_index", idx),
-                    "default_weight": raw.get("default_weight"),
-                    "default_reps": raw.get("default_reps"),
-                    "default_sets": raw.get("default_sets"),
-                })
+                exercise_rows.append(
+                    {
+                        "exercise_id": raw.get("exercise_id"),
+                        "order_index": raw.get("order_index", idx),
+                        "default_weight": raw.get("default_weight"),
+                        "default_reps": raw.get("default_reps"),
+                        "default_sets": raw.get("default_sets"),
+                    }
+                )
     elif isinstance(payload.get("blocks"), list):
         idx = 0
         for block in payload["blocks"]:

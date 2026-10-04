@@ -5,8 +5,9 @@ Revises: 003_sprint4_privacy_audit
 Create Date: 2026-04-10
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "004_sprint7_templates"
 down_revision = "003_sprint4_privacy_audit"
@@ -45,7 +46,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["template_id"], ["workout_templates.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(op.f("ix_workout_template_exercises_template_id"), "workout_template_exercises", ["template_id"], unique=False)
+    op.create_index(
+        op.f("ix_workout_template_exercises_template_id"), "workout_template_exercises", ["template_id"], unique=False
+    )
 
 
 def downgrade() -> None:

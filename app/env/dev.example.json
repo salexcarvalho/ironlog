@@ -1,0 +1,12 @@
+{
+  "_comment": "Copie para dev.json e preencha. dev.json é ignorado pelo git: ele guarda token de sessão e chave de provedor.",
+  "ENABLE_CLOUD_SYNC": "true",
+  "API_BASE_URL": "http://10.0.2.2:9500",
+  "API_AUTH_TOKEN": "",
+  "API_SYNC_PREMIUM": "true",
+  "USE_REVENUECAT": "false",
+  "REVENUECAT_API_KEY": "",
+  "ACADEMY_SLUG": "",
+  "PRIVACY_POLICY_URL": "",
+  "TERMS_OF_USE_URL": ""
+}

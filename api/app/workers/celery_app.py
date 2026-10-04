@@ -9,6 +9,7 @@ discover it via the package re-export.
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import settings
 
@@ -37,6 +38,21 @@ def _build_celery_app() -> Celery:
         timezone="UTC",
         enable_utc=True,
     )
+
+    # `PDR.md` FR-097 pede a retenção **programada**. Sem esta agenda, a rotina
+    # existia e ninguém a chamava: rodava só por `make`, à mão. `celery beat`
+    # precisa estar no ar para que ela dispare — é o processo que lê esta
+    # configuração.
+    if settings.privacy_maintenance_enabled:
+        app.conf.beat_schedule = {
+            "privacy-maintenance-diario": {
+                "task": "ironlog.privacy_maintenance",
+                "schedule": crontab(
+                    hour=settings.privacy_maintenance_hour_utc,
+                    minute=settings.privacy_maintenance_minute_utc,
+                ),
+            }
+        }
 
     return app
 

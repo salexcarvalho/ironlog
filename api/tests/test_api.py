@@ -2,15 +2,15 @@
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
-from app.main import app
 from app.core.config import settings
+from app.main import app
 from app.routers import auth as auth_router
 
 
@@ -64,7 +64,7 @@ def _create_authenticated_user(client: TestClient, prefix: str):
 
 def _create_workout_session(client: TestClient, headers: dict[str, str]) -> str:
     session_id = f"ws_{uuid.uuid4().hex[:12]}"
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     response = client.post(
         "/api/v1/sync/push",
         headers=headers,
@@ -137,9 +137,7 @@ def _create_owner_gym_context(
 
 
 def _grant_premium(client: TestClient, user_id: str) -> None:
-    expires_at_ms = int(
-        ((datetime.now(timezone.utc) + timedelta(days=30)).timestamp()) * 1000
-    )
+    expires_at_ms = int(((datetime.now(UTC) + timedelta(days=30)).timestamp()) * 1000)
     response = client.post(
         "/api/v1/premium/webhook/revenuecat",
         json={
@@ -425,7 +423,7 @@ def test_social_login_creates_and_reuses_account(client: TestClient, monkeypatch
     """Social login should create account once and then reuse existing user."""
     provider_user_id = f"google-{uuid.uuid4().hex[:8]}"
     email = f"social-{uuid.uuid4().hex[:8]}@example.com"
-    expires_at = int((datetime.now(timezone.utc) + timedelta(minutes=30)).timestamp())
+    expires_at = int((datetime.now(UTC) + timedelta(minutes=30)).timestamp())
 
     async def _fake_verify_google_id_token(_: str) -> dict:
         return {
@@ -591,7 +589,10 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
         headers=owner_headers,
     )
     assert exercises_response.status_code == 200
-    exercises = _response_data(exercises_response)
+    payload = _response_data(exercises_response)
+    # /management/exercises is paginated ({items, total, page, page_size}),
+    # matching what the dashboard sends (page/page_size query params).
+    exercises = payload["items"] if isinstance(payload, dict) else payload
     assert isinstance(exercises, list) and exercises
     exercise_id = exercises[0]["id"]
 
@@ -632,8 +633,7 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
     assert any(item.get("id") == community_template_id for item in pending_templates)
 
     list_response = client.get(
-        "/api/v1/community/templates?sort=popular&scope=gym"
-        f"&gym_id={gym_id}&limit=10",
+        f"/api/v1/community/templates?sort=popular&scope=gym&gym_id={gym_id}&limit=10",
         headers=headers_consumer,
     )
     assert list_response.status_code == 200
@@ -660,6 +660,9 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
 
 def test_marketplace_list_requires_auth(client: TestClient):
     """Marketplace listing must require authenticated user."""
+    # The module-scoped TestClient keeps cookies from earlier login tests;
+    # an "unauthenticated" assertion is only meaningful without them.
+    client.cookies.clear()
     response = client.get("/api/v1/marketplace/professionals")
     assert response.status_code in [401, 403]
 
@@ -783,28 +786,45 @@ def test_consultations_flow_create_list_chat_video(client: TestClient):
 
 def test_ai_workout_plan_generate_with_provider_stub(client: TestClient, monkeypatch):
     """AI endpoint should return a structured plan without external network dependency."""
-    headers, _ = _create_authenticated_user(client, "ai-user")
+    headers, user_id = _create_authenticated_user(client, "ai-user")
+    # A geração de plano passou a exigir assinatura ativa: o app já a tratava
+    # como paga e o endpoint irmão de IA também exige.
+    _grant_premium(client, user_id)
 
-    async def _fake_provider_call(prompt: str, model: str) -> str:
-        return json.dumps(
-            {
-                "title": "Plano Teste IA",
-                "rationale": "Plano gerado por stub de teste.",
-                "sessions": [
-                    {
-                        "day": "Segunda",
-                        "focus": "Força",
-                        "exercises": [
-                            {"name": "Agachamento", "sets": 4, "reps": "8-10"},
-                            {"name": "Supino", "sets": 4, "reps": "8-10"},
-                        ],
-                    }
-                ],
-            }
-        )
+    # O stub passou a ser no POST do `LlmClient`: `_call_openrouter` e
+    # `_call_openai` saíram quando a instrumentação de custo entrou, e todo o
+    # tráfego de LLM passa por um único ponto. Assim o teste continua sem
+    # rede e ainda exercita a captura de uso.
+    from app.core.config import settings
+    from app.services.llm_client import LlmClient
 
-    monkeypatch.setattr("app.routers.ai._call_openrouter", _fake_provider_call)
-    monkeypatch.setattr("app.routers.ai._call_openai", _fake_provider_call)
+    monkeypatch.setattr(settings, "openrouter_api_key", "chave-de-teste")
+    monkeypatch.setattr(settings, "openai_api_key", "chave-de-teste")
+
+    conteudo = json.dumps(
+        {
+            "title": "Plano Teste IA",
+            "rationale": "Plano gerado por stub de teste.",
+            "sessions": [
+                {
+                    "day": "Segunda",
+                    "focus": "Força",
+                    "exercises": [
+                        {"name": "Agachamento", "sets": 4, "reps": "8-10"},
+                        {"name": "Supino", "sets": 4, "reps": "8-10"},
+                    ],
+                }
+            ],
+        }
+    )
+
+    async def _fake_post(self, url, payload, headers_):
+        return {
+            "choices": [{"message": {"content": conteudo}}],
+            "usage": {"prompt_tokens": 800, "completion_tokens": 200, "total_tokens": 1000},
+        }
+
+    monkeypatch.setattr(LlmClient, "_post", _fake_post)
 
     provider_response = client.get("/api/v1/ai/providers/config", headers=headers)
     assert provider_response.status_code == 200
@@ -899,18 +919,27 @@ def test_referral_dashboard_and_redeem_flow(client: TestClient):
 
 def test_premium_status_requires_auth(client: TestClient):
     """Premium status should require authenticated user."""
+    # The module-scoped TestClient keeps cookies from earlier login tests;
+    # an "unauthenticated" assertion is only meaningful without them.
+    client.cookies.clear()
     response = client.get("/api/v1/premium/status")
     assert response.status_code in [401, 403]
 
 
 def test_analytics_summary_requires_auth(client: TestClient):
     """Premium analytics endpoints should require authenticated user."""
+    # The module-scoped TestClient keeps cookies from earlier login tests;
+    # an "unauthenticated" assertion is only meaningful without them.
+    client.cookies.clear()
     response = client.get("/api/v1/analytics/summary")
     assert response.status_code in [401, 403]
 
 
 def test_plateau_detection_requires_auth(client: TestClient):
     """Plateau detection endpoint should require authenticated user."""
+    # The module-scoped TestClient keeps cookies from earlier login tests;
+    # an "unauthenticated" assertion is only meaningful without them.
+    client.cookies.clear()
     response = client.get("/api/v1/analytics/plateau-detection")
     assert response.status_code in [401, 403]
 
@@ -920,7 +949,7 @@ def test_plateau_detection_identifies_flat_strength_progress(client: TestClient)
     headers, user_id = _create_authenticated_user(client, "plateau")
     _grant_premium(client, user_id)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     _create_strength_session(
         client,
         headers,

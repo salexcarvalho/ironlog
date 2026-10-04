@@ -1,11 +1,9 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../shared/di/providers.dart';
-import '../../../workouts/domain/entities/workout_session.dart';
-import '../../../workouts/domain/entities/exercise.dart';
 
 /// Weekly volume chart showing total kg lifted per week.
 class WeeklyVolumeChart extends ConsumerStatefulWidget {
@@ -63,7 +61,7 @@ class _WeeklyVolumeChartState extends ConsumerState<WeeklyVolumeChart> {
   }
 
   int _getWeekNumber(DateTime date) {
-    final firstDayOfYear = DateTime(date.year, 1, 1);
+    final firstDayOfYear = DateTime(date.year);
     final daysSinceFirstDay = date.difference(firstDayOfYear).inDays;
     return (daysSinceFirstDay / 7).floor();
   }
@@ -109,9 +107,8 @@ class _WeeklyVolumeChartState extends ConsumerState<WeeklyVolumeChart> {
               height: 200,
               child: BarChart(
                 BarChartData(
-                  gridData: FlGridData(show: false),
+                  gridData: const FlGridData(show: false),
                   titlesData: FlTitlesData(
-                    show: true,
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
@@ -145,10 +142,10 @@ class _WeeklyVolumeChartState extends ConsumerState<WeeklyVolumeChart> {
                       ),
                     ),
                     topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+                      
                     ),
                     rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+                      
                     ),
                   ),
                   borderData: FlBorderData(show: false),
@@ -184,8 +181,8 @@ class _WeeklyVolumeChartState extends ConsumerState<WeeklyVolumeChart> {
 }
 
 class _WeeklyData {
-  final String weekLabel;
-  final double volume;
 
   const _WeeklyData({required this.weekLabel, required this.volume});
+  final String weekLabel;
+  final double volume;
 }

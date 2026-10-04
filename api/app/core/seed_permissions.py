@@ -54,7 +54,6 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str]] = [
     ("owner", "permissions", "read"),
     ("owner", "permissions", "write"),
     ("owner", "permissions", "delete"),
-
     # ── Manager: operational control (no permissions delete) ──
     ("manager", "overview", "read"),
     ("manager", "members", "read"),
@@ -103,7 +102,6 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str]] = [
     ("manager", "data-quality", "read"),
     ("manager", "permissions", "read"),
     ("manager", "permissions", "write"),
-
     # ── Professional: own operation + social/agenda ──
     ("professional", "overview", "read"),
     ("professional", "members", "read"),
@@ -135,7 +133,6 @@ DEFAULT_PERMISSIONS: list[tuple[str, str, str]] = [
     ("professional", "social-ops", "read"),
     ("professional", "compliance", "read"),
     ("professional", "data-quality", "read"),
-
     # ── Staff: read-only baseline ──
     ("staff", "overview", "read"),
     ("staff", "members", "read"),
@@ -173,3 +170,9 @@ ROLE_HIERARCHY = {
     "professional": 2,
     "staff": 1,
 }
+
+
+# Papéis reconhecidos pelo RBAC, derivados do próprio seed: gravar um papel fora
+# desta lista não dá erro no banco, mas nenhuma permissão casa com ele — o
+# membro fica silenciosamente sem acesso a nada.
+VALID_ROLES: frozenset[str] = frozenset(role for role, _, _ in DEFAULT_PERMISSIONS)

@@ -6,79 +6,87 @@ Sprint 3: Social preferences, leaderboard, moderation
 """
 
 import json
-import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, and_, or_
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.branding_values import normalize_hex_color, normalize_http_url
+from app.core.consultation_status import (
+    normalize_consultation_status,
+    raw_consultation_statuses,
+)
 from app.core.database import get_session
-from app.core.dependencies import get_current_user
+from app.core.datetime_utils import utc_now_naive
+from app.core.dependencies import get_current_user, require_superuser
+from app.core.errors import ERROS_DE_STORAGE, not_found_error, storage_error, validation_error
+from app.core.logger import logger
+from app.core.seed_permissions import DEFAULT_PERMISSIONS, VALID_ROLES
 from app.core.tenant import (
     TenantContext,
     get_tenant_context,
-    require_overview_read,
-    require_members_read,
-    require_members_write,
-    require_exercises_read,
-    require_exercises_write,
-    require_exercises_delete,
-    require_muscle_groups_read,
-    require_muscle_groups_write,
-    require_templates_read,
-    require_templates_write,
-    require_templates_delete,
-    require_social_read,
-    require_social_write,
-    require_ranking_write,
-    require_moderation_write,
-    require_privacy_read,
-    require_privacy_write,
-    require_agenda_read,
-    require_agenda_write,
-    require_consultations_read,
-    require_consultations_write,
     require_branding_read,
     require_branding_write,
-    require_referrals_read,
-    require_premium_read,
+    require_consultations_read,
+    require_exercises_delete,
+    require_exercises_read,
+    require_exercises_write,
+    require_members_read,
+    require_members_write,
     require_metrics_read,
+    require_moderation_write,
+    require_muscle_groups_read,
+    require_muscle_groups_write,
+    require_overview_read,
+    require_permissions_delete,
     require_permissions_read,
     require_permissions_write,
-    require_permissions_delete,
+    require_premium_read,
+    require_privacy_read,
+    require_privacy_write,
+    require_ranking_write,
+    require_referrals_read,
+    require_social_read,
+    require_social_write,
+    require_templates_delete,
+    require_templates_read,
+    require_templates_write,
 )
-from app.core.errors import not_found_error
-from app.core.logger import logger
-from app.models.user import UserModel
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
+from app.core.uploads import IMAGE_TYPES, read_validated_image
+from app.models.consultation import ConsultationMessageModel, ConsultationModel
 from app.models.exercise import ExerciseModel, MuscleGroupModel
-from app.models.workout import (
-    WorkoutSessionModel,
-    WorkoutSessionExerciseModel,
-    WorkoutTemplateModel,
-    WorkoutTemplateExerciseModel,
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
+from app.models.management import (
+    ChallengeParticipantModel,
+    GymAchievementModel,
+    GymChallengeModel,
+    GymSettingsModel,
+    GymXPRuleModel,
 )
+from app.models.marketplace import ProfessionalProfileModel
+from app.models.payment import InvoiceModel
+from app.models.privacy import AuditLogModel, PrivacyRequestModel
+from app.models.referral import ReferralClaimModel, ReferralCodeModel
 from app.models.social import CommunityTemplateModel
 from app.models.social_ranking import (
-    SocialPreferenceModel,
-    LeaderboardSnapshotModel,
     ContentReportModel,
+    LeaderboardSnapshotModel,
+    SocialPreferenceModel,
 )
-from app.models.privacy import PrivacyRequestModel, AuditLogModel
+from app.models.user import UserModel
 from app.models.user_level import UserLevelModel
-from app.models.management import GymAchievementModel, GymSettingsModel, GymXPRuleModel
-from app.models.consultation import ConsultationModel, ConsultationMessageModel
-from app.models.marketplace import ProfessionalProfileModel
-from app.models.referral import ReferralCodeModel, ReferralClaimModel
-from app.core.seed_permissions import DEFAULT_PERMISSIONS
+from app.models.workout import (
+    WorkoutSessionExerciseModel,
+    WorkoutSessionModel,
+    WorkoutTemplateExerciseModel,
+    WorkoutTemplateModel,
+)
 
 router = APIRouter()
-HEX_COLOR_REGEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 # ── Pydantic Schemas ──
@@ -110,6 +118,18 @@ class MemberResponse(BaseModel):
 class MemberUpdateRequest(BaseModel):
     role: str | None = None
     is_active: bool | None = None
+
+
+class MemberCreateRequest(BaseModel):
+    """Quem entrar na academia, e com qual papel.
+
+    `email` é o caminho de quem opera pelo dashboard: quem matricula conhece o
+    e-mail do aluno, não o id interno. `user_id` fica para integração.
+    """
+
+    email: str | None = None
+    user_id: str | None = None
+    role: str = "staff"
 
 
 class MemberListResponse(BaseModel):
@@ -224,28 +244,20 @@ async def list_user_gyms(
 ):
     """List all gyms the current user has access to."""
     if user.is_superuser:
-        result = await session.execute(
-            select(GymModel).where(GymModel.status == "active").order_by(GymModel.name)
-        )
+        result = await session.execute(select(GymModel).where(GymModel.status == "active").order_by(GymModel.name))
         gym_rows = result.scalars().all()
-        gyms = [
-            GymResponse(id=gym.id, name=gym.name, slug=gym.slug, status=gym.status)
-            for gym in gym_rows
-        ]
+        gyms = [GymResponse(id=gym.id, name=gym.name, slug=gym.slug, status=gym.status) for gym in gym_rows]
     else:
         result = await session.execute(
             select(GymMembershipModel, GymModel)
             .join(GymModel, GymMembershipModel.gym_id == GymModel.id)
             .where(GymMembershipModel.user_id == user.id)
-            .where(GymMembershipModel.is_active == True)
+            .where(GymMembershipModel.is_active.is_(True))
             .where(GymModel.status == "active")
             .order_by(GymModel.name)
         )
         rows = result.all()
-        gyms = [
-            GymResponse(id=gym.id, name=gym.name, slug=gym.slug, status=gym.status)
-            for _, gym in rows
-        ]
+        gyms = [GymResponse(id=gym.id, name=gym.name, slug=gym.slug, status=gym.status) for _, gym in rows]
     return {"gyms": gyms}
 
 
@@ -293,7 +305,7 @@ async def get_overview(
     session: AsyncSession = Depends(get_session),
 ):
     """Get enhanced dashboard overview with chart data for the current gym."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     # Monday of current week — using timedelta to avoid negative day values
     # when the week spans across month boundaries (the previous implementation
@@ -306,7 +318,7 @@ async def get_overview(
     members_result = await session.execute(
         select(
             func.count(GymMembershipModel.id),
-            func.count(GymMembershipModel.id).filter(GymMembershipModel.is_active == True),
+            func.count(GymMembershipModel.id).filter(GymMembershipModel.is_active.is_(True)),
         ).where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
     )
     total_members, active_members = members_result.one()
@@ -319,9 +331,7 @@ async def get_overview(
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
     )
 
-    workouts_week_result = await session.execute(
-        base_workout_query.where(WorkoutSessionModel.started_at >= week_start)
-    )
+    workouts_week_result = await session.execute(base_workout_query.where(WorkoutSessionModel.started_at >= week_start))
     workouts_week = workouts_week_result.scalar() or 0
 
     workouts_month_result = await session.execute(
@@ -335,7 +345,7 @@ async def get_overview(
         .join(UserModel, WorkoutSessionModel.user_id == UserModel.id)
         .join(GymMembershipModel, UserModel.id == GymMembershipModel.user_id)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
         .where(WorkoutSessionModel.started_at >= week_start)
     )
     active_with_workout_count = active_with_workout.scalar() or 0
@@ -364,11 +374,13 @@ async def get_overview(
     for i in range(7, 0, -1):
         day = (now - timedelta(days=i - 1)).date()
         row = volume_map.get(str(day))
-        weekly_volume.append(VolumeDataPoint(
-            date=str(day),
-            total_volume_kg=round(float(row.total_volume), 1) if row else 0.0,
-            session_count=row.session_count if row else 0,
-        ))
+        weekly_volume.append(
+            VolumeDataPoint(
+                date=str(day),
+                total_volume_kg=round(float(row.total_volume), 1) if row else 0.0,
+                session_count=row.session_count if row else 0,
+            )
+        )
 
     # S2: Top exercises this week (by frequency across sessions)
     top_exercises_result = await session.execute(
@@ -393,10 +405,7 @@ async def get_overview(
         .limit(5)
     )
 
-    top_exercises = [
-        {"label": row.label, "value": int(row.value)}
-        for row in top_exercises_result.all()
-    ]
+    top_exercises = [{"label": row.label, "value": int(row.value)} for row in top_exercises_result.all()]
 
     return EnhancedOverviewResponse(
         gym=GymResponse(
@@ -444,18 +453,11 @@ async def list_members(
     if role:
         base_query = base_query.where(GymMembershipModel.role == role)
 
-    total_result = await session.execute(
-        select(func.count()).select_from(base_query.subquery())
-    )
+    total_result = await session.execute(select(func.count()).select_from(base_query.subquery()))
     total = int(total_result.scalar() or 0)
 
     offset = (page - 1) * page_size
-    paged_query = (
-        base_query
-        .order_by(GymMembershipModel.created_at.desc())
-        .offset(offset)
-        .limit(page_size)
-    )
+    paged_query = base_query.order_by(GymMembershipModel.created_at.desc()).offset(offset).limit(page_size)
     result = await session.execute(paged_query)
     rows = result.all()
 
@@ -471,26 +473,25 @@ async def list_members(
             .where(WorkoutSessionModel.user_id.in_(user_ids))
             .group_by(WorkoutSessionModel.user_id)
         )
-        stats_by_user = {
-            row[0]: (int(row[1] or 0), row[2])
-            for row in stats_result.all()
-        }
+        stats_by_user = {row[0]: (int(row[1] or 0), row[2]) for row in stats_result.all()}
 
     members = []
     for m, name, email in rows:
         total_workouts, last_workout = stats_by_user.get(m.user_id, (0, None))
 
-        members.append(MemberResponse(
-            id=m.id,
-            user_id=m.user_id,
-            user_name=name or "Unknown",
-            email=email,
-            role=m.role,
-            is_active=m.is_active,
-            total_workouts=total_workouts,
-            last_workout_at=last_workout.isoformat() if last_workout else None,
-            created_at=m.created_at.isoformat(),
-        ))
+        members.append(
+            MemberResponse(
+                id=m.id,
+                user_id=m.user_id,
+                user_name=name or "Unknown",
+                email=email,
+                role=m.role,
+                is_active=m.is_active,
+                total_workouts=total_workouts,
+                last_workout_at=last_workout.isoformat() if last_workout else None,
+                created_at=m.created_at.isoformat(),
+            )
+        )
 
     total_pages = max(1, (total + page_size - 1) // page_size)
     return MemberListResponse(
@@ -528,10 +529,12 @@ async def update_member(
         raise not_found_error("Membership")
 
     if body.role is not None:
+        if body.role not in VALID_ROLES:
+            raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
         membership.role = body.role
     if body.is_active is not None:
         membership.is_active = body.is_active
-    membership.updated_at = datetime.utcnow()
+    membership.updated_at = utc_now_naive()
 
     await session.commit()
     await session.refresh(membership)
@@ -552,12 +555,113 @@ async def update_member(
     )
 
 
+@router.post(
+    "/management/gyms/{gym_id}/members",
+    response_model=MemberResponse,
+    status_code=201,
+)
+async def create_member(
+    gym_id: str,
+    body: MemberCreateRequest,
+    tenant_ctx: TenantContext = Depends(require_members_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Matricula um usuário existente na academia ativa.
+
+    Não havia como fazer isto. `POST /management/gyms` cria a associação de quem
+    cria a academia, e mais nada no sistema inseria linha em `gym_memberships` —
+    este caminho só tinha `GET` e `PATCH`, então a tentativa voltava 405.
+
+    Sem vínculo, `get_tenant_context` recusa a requisição inteira: o aluno
+    recém-cadastrado no app white-label da academia levava 403 em ranking,
+    preferências sociais e permissões, mandando o `X-Gym-Id` que o próprio app
+    traz embutido. E `PDR.md` FR-092 ("profissional pode operar em múltiplas
+    academias") ficava fora de alcance: o único vínculo obtenível era o de dono
+    de uma academia recém-criada.
+
+    Quem já esteve na academia e saiu volta pelo mesmo vínculo, reativado. Criar
+    outra linha deixaria duas para o mesmo par usuário/academia, e
+    `get_tenant_context` lê uma só — qual delas vale passaria a depender da
+    ordem do banco.
+    """
+    if gym_id != tenant_ctx.gym_id:
+        raise HTTPException(status_code=403, detail="Gym ID mismatch")
+
+    if body.role not in VALID_ROLES:
+        raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
+
+    email = (body.email or "").strip().lower()
+    user_id = (body.user_id or "").strip()
+    if not email and not user_id:
+        raise validation_error("Informe `email` ou `user_id` de quem será matriculado.")
+
+    consulta = select(UserModel)
+    consulta = consulta.where(UserModel.id == user_id) if user_id else consulta.where(UserModel.email == email)
+    usuario = (await session.execute(consulta)).scalar_one_or_none()
+    if not usuario:
+        raise not_found_error("User")
+
+    existente = (
+        await session.execute(
+            select(GymMembershipModel).where(
+                GymMembershipModel.user_id == usuario.id,
+                GymMembershipModel.gym_id == gym_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existente is not None and existente.is_active:
+        raise HTTPException(status_code=409, detail="User is already a member of this gym")
+
+    reativado = existente is not None
+    if existente is not None:
+        existente.is_active = True
+        existente.role = body.role
+        existente.updated_at = utc_now_naive()
+        membership = existente
+    else:
+        membership = GymMembershipModel(
+            id=f"mb_{uuid.uuid4().hex[:12]}",
+            user_id=usuario.id,
+            gym_id=gym_id,
+            role=body.role,
+        )
+        session.add(membership)
+
+    # Dar acesso ao dado de uma academia é ação crítica de gestão (FR-096).
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=gym_id,
+        resource_type="gym_membership",
+        action="create",
+        resource_id=membership.id,
+        payload={"user_id": usuario.id, "role": body.role, "reativado": reativado},
+    )
+
+    await session.commit()
+    await session.refresh(membership)
+
+    return MemberResponse(
+        id=membership.id,
+        user_id=membership.user_id,
+        user_name=usuario.name or "Unknown",
+        email=usuario.email,
+        role=membership.role,
+        is_active=membership.is_active,
+        created_at=membership.created_at.isoformat(),
+    )
+
+
 # ── Social Preferences (S3) ──
 
 
 @router.get("/social/preferences", response_model=SocialPreferenceResponse)
 async def get_social_preferences(
-    tenant_ctx: TenantContext = Depends(require_social_read),
+    # Basta ser membro da academia: a linha lida é a do próprio usuário, e o
+    # `social:read` que estava aqui é permissão de gestão. Ver a nota em
+    # `update_social_preferences`.
+    tenant_ctx: TenantContext = Depends(get_tenant_context),
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -577,7 +681,7 @@ async def get_social_preferences(
             gym_id=tenant_ctx.gym_id,
             ranking_opt_in=False,
             share_opt_in=False,
-            updated_at=datetime.utcnow().isoformat(),
+            updated_at=utc_now_naive().isoformat(),
         )
 
     return SocialPreferenceResponse(
@@ -592,7 +696,18 @@ async def get_social_preferences(
 @router.put("/social/preferences", response_model=SocialPreferenceResponse)
 async def update_social_preferences(
     body: SocialPreferenceUpdate,
-    tenant_ctx: TenantContext = Depends(require_social_write),
+    # Esta rota grava o consentimento **do próprio** usuário (`user_id ==
+    # user.id`, logo abaixo), e estava atrás de `social:write` — permissão de
+    # gestão que só `owner`, `manager` e `professional` têm. Na prática o membro
+    # comum da academia (`staff`) enxergava a própria preferência e não podia
+    # mudá-la: não conseguia entrar no ranking nem, o que é pior, sair dele.
+    # `PDR.md` FR-093 exige consentimento explícito do usuário, e a LGPD exige
+    # que retirar seja tão fácil quanto dar.
+    #
+    # Trocar por `get_tenant_context` não abre nada: continua sendo preciso ser
+    # membro da academia ativa, e ninguém alcança a linha de outra pessoa. Mesmo
+    # desenho de `get_my_permissions`, que também responde sobre quem chama.
+    tenant_ctx: TenantContext = Depends(get_tenant_context),
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
@@ -610,7 +725,7 @@ async def update_social_preferences(
             prefs.ranking_opt_in = body.ranking_opt_in
         if body.share_opt_in is not None:
             prefs.share_opt_in = body.share_opt_in
-        prefs.updated_at = datetime.utcnow()
+        prefs.updated_at = utc_now_naive()
     else:
         prefs = SocialPreferenceModel(
             id=f"sp_{uuid.uuid4().hex[:12]}",
@@ -639,6 +754,36 @@ async def update_social_preferences(
 LEADERBOARD_CAP_KG = 50_000  # Volume cap to prevent score distortion
 
 
+def _leaderboard_score(total_volume_column):
+    """Volume limitado pelo teto do ranking, como coluna rotulada `score`.
+
+    Estava duplicado no ranking e no gerador de snapshots, e as duas cópias
+    carregavam os mesmos dois defeitos: `func.least()` não existe em SQLite —
+    o banco de desenvolvimento e de teste, o que escondia o problema — e
+    `subquery.c.score` levanta KeyError, porque `score` é rótulo do SELECT
+    externo e não coluna da subquery. `CASE` é portável nos três bancos, e ter
+    um helper só impede as cópias de divergirem de novo.
+    """
+    return case(
+        (total_volume_column > LEADERBOARD_CAP_KG, LEADERBOARD_CAP_KG),
+        else_=total_volume_column,
+    ).label("score")
+
+
+def _period_start(period: str, now: datetime) -> datetime:
+    """Início do período de ranking: segunda-feira ou dia 1, sempre à meia-noite.
+
+    O reset de hora não é detalhe. Sem ele o corte semanal virava "hoje neste
+    horário, N dias atrás": na segunda-feira `weekday()` é 0 e o corte caía no
+    instante da consulta, deixando o ranking vazio o dia inteiro; nos demais
+    dias, os treinos da manhã de segunda ficavam de fora. O corte mensal já
+    fazia o reset, e a divergência entre os dois passou despercebida porque
+    estavam em funções diferentes.
+    """
+    start = now - timedelta(days=now.weekday()) if period == "weekly" else now.replace(day=1)
+    return start.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 @router.get("/social/leaderboard", response_model=LeaderboardResponse)
 async def get_leaderboard(
     period: str = Query("weekly", pattern="^(weekly|monthly)$"),
@@ -650,11 +795,8 @@ async def get_leaderboard(
 
     V1 formula: score = min(total_volume_kg, CAP) for the period.
     """
-    now = datetime.utcnow()
-    if period == "weekly":
-        cutoff = now - timedelta(days=now.weekday())  # Monday
-    else:
-        cutoff = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    now = utc_now_naive()
+    cutoff = _period_start(period, now)
 
     # Check for existing snapshot first
     _ = await session.execute(
@@ -669,14 +811,11 @@ async def get_leaderboard(
 
     if scope == "global":
         active_users = (
-            select(GymMembershipModel.user_id)
-            .where(GymMembershipModel.is_active == True)
-            .distinct()
-            .subquery()
+            select(GymMembershipModel.user_id).where(GymMembershipModel.is_active.is_(True)).distinct().subquery()
         )
         opt_in_users = (
             select(SocialPreferenceModel.user_id)
-            .where(SocialPreferenceModel.ranking_opt_in == True)
+            .where(SocialPreferenceModel.ranking_opt_in.is_(True))
             .distinct()
             .subquery()
         )
@@ -684,9 +823,7 @@ async def get_leaderboard(
             select(
                 UserModel.id.label("user_id"),
                 UserModel.name.label("user_name"),
-                func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0).label(
-                    "total_volume"
-                ),
+                func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0).label("total_volume"),
                 func.count(WorkoutSessionModel.id).label("session_count"),
             )
             .join(active_users, active_users.c.user_id == UserModel.id)
@@ -707,9 +844,7 @@ async def get_leaderboard(
             select(
                 UserModel.id.label("user_id"),
                 UserModel.name.label("user_name"),
-                func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0).label(
-                    "total_volume"
-                ),
+                func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0).label("total_volume"),
                 func.count(WorkoutSessionModel.id).label("session_count"),
             )
             .join(GymMembershipModel, UserModel.id == GymMembershipModel.user_id)
@@ -728,21 +863,22 @@ async def get_leaderboard(
                 ),
             )
             .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-            .where(GymMembershipModel.is_active == True)
-            .where(SocialPreferenceModel.ranking_opt_in == True)
+            .where(GymMembershipModel.is_active.is_(True))
+            .where(SocialPreferenceModel.ranking_opt_in.is_(True))
             .group_by(UserModel.id, UserModel.name)
             .subquery()
         )
 
+    score_column = _leaderboard_score(subquery.c.total_volume)
     result = await session.execute(
         select(
             subquery.c.user_id,
             subquery.c.user_name,
-            func.least(subquery.c.total_volume, LEADERBOARD_CAP_KG).label("score"),
+            score_column,
             subquery.c.total_volume.label("volume_kg"),
             subquery.c.session_count,
         )
-        .order_by(subquery.c.score.desc())
+        .order_by(score_column.desc())
         .limit(10)
     )
     rows = result.all()
@@ -827,24 +963,22 @@ async def list_reports(
     # Enrich with user names
     items = []
     for r in reports:
-        reporter_result = await session.execute(
-            select(UserModel.name).where(UserModel.id == r.reporter_user_id)
-        )
-        reported_result = await session.execute(
-            select(UserModel.name).where(UserModel.id == r.reported_user_id)
-        )
+        reporter_result = await session.execute(select(UserModel.name).where(UserModel.id == r.reporter_user_id))
+        reported_result = await session.execute(select(UserModel.name).where(UserModel.id == r.reported_user_id))
         reporter_name = reporter_result.scalar_one_or_none() or "Unknown"
         reported_name = reported_result.scalar_one_or_none() or "Unknown"
 
-        items.append(ContentReportListItem(
-            id=r.id,
-            reported_user_name=reported_name,
-            reporter_user_name=reporter_name,
-            content_type=r.content_type,
-            reason=r.reason,
-            status=r.status,
-            created_at=r.created_at.isoformat(),
-        ))
+        items.append(
+            ContentReportListItem(
+                id=r.id,
+                reported_user_name=reported_name,
+                reporter_user_name=reporter_name,
+                content_type=r.content_type,
+                reason=r.reason,
+                status=r.status,
+                created_at=r.created_at.isoformat(),
+            )
+        )
 
     # Count pending
     pending_result = await session.execute(
@@ -866,9 +1000,7 @@ async def resolve_report(
     session: AsyncSession = Depends(get_session),
 ):
     """Resolve a moderation report."""
-    result = await session.execute(
-        select(ContentReportModel).where(ContentReportModel.id == report_id)
-    )
+    result = await session.execute(select(ContentReportModel).where(ContentReportModel.id == report_id))
     report = result.scalar_one_or_none()
     if not report:
         raise not_found_error("Report")
@@ -879,7 +1011,7 @@ async def resolve_report(
     report.status = body.action
     report.resolution_notes = body.notes
     report.resolved_by = user.id
-    report.resolved_at = datetime.utcnow()
+    report.resolved_at = utc_now_naive()
 
     await session.commit()
 
@@ -890,7 +1022,7 @@ async def resolve_report(
 
 
 SLA_DAYS_STANDARD = 15  # Standard SLA for privacy requests
-SLA_DAYS_COMPLEX = 30   # Extended SLA for complex cases
+SLA_DAYS_COMPLEX = 30  # Extended SLA for complex cases
 
 
 class PrivacyRequestCreate(BaseModel):
@@ -956,6 +1088,7 @@ async def _write_audit_log(
 ) -> None:
     """Write an immutable audit log entry."""
     import json
+
     log = AuditLogModel(
         id=f"audit_{uuid.uuid4().hex[:12]}",
         actor_user_id=actor_user_id,
@@ -970,20 +1103,23 @@ async def _write_audit_log(
     session.add(log)
 
 
+def _ator(tenant_ctx: TenantContext) -> str | None:
+    """Quem está por trás da requisição, para o log de auditoria (`PDR.md` FR-096)."""
+    return tenant_ctx.membership.user_id if tenant_ctx.membership else None
+
+
 async def _build_privacy_export_payload(
     session: AsyncSession,
     request: PrivacyRequestModel,
 ) -> dict:
     """Build user data payload for access/portability requests."""
-    user_result = await session.execute(
-        select(UserModel).where(UserModel.id == request.user_id)
-    )
+    user_result = await session.execute(select(UserModel).where(UserModel.id == request.user_id))
     user = user_result.scalar_one_or_none()
     if not user:
         return {
             "user": {"id": request.user_id, "status": "not_found"},
             "workouts": {"total_sessions": 0, "total_volume_kg": 0.0},
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": utc_now_naive().isoformat(),
         }
 
     workouts_result = await session.execute(
@@ -1017,7 +1153,7 @@ async def _build_privacy_export_payload(
             "created_at": request.created_at.isoformat(),
             "processed_at": request.processed_at.isoformat() if request.processed_at else None,
         },
-        "generated_at": datetime.utcnow().isoformat(),
+        "generated_at": utc_now_naive().isoformat(),
     }
 
 
@@ -1032,7 +1168,7 @@ async def create_privacy_request(
     if body.request_type not in ("access", "correction", "deletion", "portability", "anonymization"):
         raise HTTPException(status_code=400, detail="Invalid request type")
 
-    sla_due = datetime.utcnow() + timedelta(days=SLA_DAYS_STANDARD)
+    sla_due = utc_now_naive() + timedelta(days=SLA_DAYS_STANDARD)
 
     gym_id = http_request.headers.get("X-Gym-Id")
     if gym_id:
@@ -1040,7 +1176,7 @@ async def create_privacy_request(
             select(GymMembershipModel).where(
                 GymMembershipModel.user_id == user.id,
                 GymMembershipModel.gym_id == gym_id,
-                GymMembershipModel.is_active == True,
+                GymMembershipModel.is_active.is_(True),
             )
         )
         if membership_result.scalar_one_or_none() is None:
@@ -1058,7 +1194,12 @@ async def create_privacy_request(
 
     # Audit
     await _write_audit_log(
-        session, user.id, gym_id, "privacy_request", "create", privacy_request.id,
+        session,
+        user.id,
+        gym_id,
+        "privacy_request",
+        "create",
+        privacy_request.id,
         {"request_type": body.request_type, "details": body.details},
     )
 
@@ -1083,9 +1224,7 @@ async def list_privacy_requests(
     session: AsyncSession = Depends(get_session),
 ):
     """List privacy requests for the active gym."""
-    query = select(PrivacyRequestModel).where(
-        PrivacyRequestModel.gym_id == tenant_ctx.gym_id
-    )
+    query = select(PrivacyRequestModel).where(PrivacyRequestModel.gym_id == tenant_ctx.gym_id)
 
     if status_filter:
         query = query.where(PrivacyRequestModel.status == status_filter)
@@ -1094,29 +1233,26 @@ async def list_privacy_requests(
     result = await session.execute(query)
     requests = result.scalars().all()
 
-    now = datetime.utcnow()
-    overdue_count = sum(
-        1 for r in requests
-        if r.status not in ("completed", "rejected") and r.sla_due_at < now
-    )
+    now = utc_now_naive()
+    overdue_count = sum(1 for r in requests if r.status not in ("completed", "rejected") and r.sla_due_at < now)
     pending_count = sum(1 for r in requests if r.status == "pending")
 
     items = []
     for r in requests:
-        user_result = await session.execute(
-            select(UserModel.name).where(UserModel.id == r.user_id)
-        )
+        user_result = await session.execute(select(UserModel.name).where(UserModel.id == r.user_id))
         user_name = user_result.scalar_one_or_none() or "Unknown"
-        items.append({
-            "id": r.id,
-            "user_id": r.user_id,
-            "user_name": user_name,
-            "request_type": r.request_type,
-            "status": r.status,
-            "sla_due_at": r.sla_due_at.isoformat(),
-            "created_at": r.created_at.isoformat(),
-            "is_overdue": r.sla_due_at < now and r.status not in ("completed", "rejected"),
-        })
+        items.append(
+            {
+                "id": r.id,
+                "user_id": r.user_id,
+                "user_name": user_name,
+                "request_type": r.request_type,
+                "status": r.status,
+                "sla_due_at": r.sla_due_at.isoformat(),
+                "created_at": r.created_at.isoformat(),
+                "is_overdue": r.sla_due_at < now and r.status not in ("completed", "rejected"),
+            }
+        )
 
     return PrivacyRequestListResponse(
         requests=items,
@@ -1138,9 +1274,7 @@ async def process_privacy_request(
     if body.action not in ("processing", "completed", "rejected"):
         raise HTTPException(status_code=400, detail="Invalid action")
 
-    result = await session.execute(
-        select(PrivacyRequestModel).where(PrivacyRequestModel.id == request_id)
-    )
+    result = await session.execute(select(PrivacyRequestModel).where(PrivacyRequestModel.id == request_id))
     pr = result.scalar_one_or_none()
     if not pr:
         raise not_found_error("Privacy request")
@@ -1149,25 +1283,25 @@ async def process_privacy_request(
 
     pr.status = body.action
     pr.processed_by = user.id
-    pr.processed_at = datetime.utcnow()
-    pr.updated_at = datetime.utcnow()
+    pr.processed_at = utc_now_naive()
+    pr.updated_at = utc_now_naive()
 
     if body.data_payload:
         pr.data_payload = body.data_payload
     if body.rejection_reason:
         pr.rejection_reason = body.rejection_reason
-    if (
-        body.action == "completed"
-        and pr.request_type in ("access", "portability")
-        and not pr.data_payload
-    ):
+    if body.action == "completed" and pr.request_type in ("access", "portability") and not pr.data_payload:
         payload = await _build_privacy_export_payload(session, pr)
         pr.data_payload = json.dumps(payload, ensure_ascii=False)
 
     # Audit
     await _write_audit_log(
-        session, user.id, tenant_ctx.gym_id,
-        "privacy_request", f"process_{body.action}", request_id,
+        session,
+        user.id,
+        tenant_ctx.gym_id,
+        "privacy_request",
+        f"process_{body.action}",
+        request_id,
         {"rejection_reason": body.rejection_reason},
     )
 
@@ -1184,9 +1318,7 @@ async def export_privacy_request(
     session: AsyncSession = Depends(get_session),
 ):
     """Export payload for a completed access/portability privacy request."""
-    result = await session.execute(
-        select(PrivacyRequestModel).where(PrivacyRequestModel.id == request_id)
-    )
+    result = await session.execute(select(PrivacyRequestModel).where(PrivacyRequestModel.id == request_id))
     pr = result.scalar_one_or_none()
     if not pr:
         raise not_found_error("Privacy request")
@@ -1205,7 +1337,7 @@ async def export_privacy_request(
     else:
         payload = await _build_privacy_export_payload(session, pr)
         pr.data_payload = json.dumps(payload, ensure_ascii=False)
-        pr.updated_at = datetime.utcnow()
+        pr.updated_at = utc_now_naive()
 
     await _write_audit_log(
         session,
@@ -1221,7 +1353,7 @@ async def export_privacy_request(
     return PrivacyExportResponse(
         request_id=pr.id,
         request_type=pr.request_type,
-        generated_at=datetime.utcnow().isoformat(),
+        generated_at=utc_now_naive().isoformat(),
         payload=payload,
     )
 
@@ -1290,22 +1422,6 @@ class ConsultationStatsResponse(BaseModel):
     upcoming_slots: int
 
 
-CANONICAL_CONSULTATION_STATUSES = {"pending", "confirmed", "completed", "cancelled"}
-
-
-def _normalize_consultation_status(status_value: str | None) -> str:
-    status = (status_value or "").strip().lower()
-    if status in {"active", "accepted", "in_progress"}:
-        return "confirmed"
-    if status in {"requested", "new"}:
-        return "pending"
-    if status in {"done", "closed"}:
-        return "completed"
-    if status in {"canceled", "declined"}:
-        return "cancelled"
-    return status if status in CANONICAL_CONSULTATION_STATUSES else "pending"
-
-
 @router.get("/management/consultations/slots")
 async def list_slots(
     status_filter: str | None = Query(None),
@@ -1318,19 +1434,20 @@ async def list_slots(
     for dashboard compatibility.
     """
 
-    query = select(ConsultationModel).where(ConsultationModel.professional_user_id.in_(
-        select(GymMembershipModel.user_id).where(
-            GymMembershipModel.gym_id == tenant_ctx.gym_id,
-            GymMembershipModel.is_active == True,
+    query = select(ConsultationModel).where(
+        ConsultationModel.professional_user_id.in_(
+            select(GymMembershipModel.user_id).where(
+                GymMembershipModel.gym_id == tenant_ctx.gym_id,
+                GymMembershipModel.is_active.is_(True),
+            )
         )
-    ))
+    )
 
     if status_filter:
-        normalized_filter = _normalize_consultation_status(status_filter)
-        if normalized_filter == "confirmed":
-            query = query.where(ConsultationModel.status.in_(["confirmed", "active"]))
-        else:
-            query = query.where(ConsultationModel.status == normalized_filter)
+        # `confirmed` tinha um ramo próprio porque era o único cujos apelidos
+        # alguém havia escrito à mão. Com o mapa reverso, todo canônico tem.
+        normalized_filter = normalize_consultation_status(status_filter)
+        query = query.where(ConsultationModel.status.in_(raw_consultation_statuses(normalized_filter)))
 
     query = query.order_by(ConsultationModel.scheduled_at.desc().nullslast()).limit(50)
     result = await session.execute(query)
@@ -1338,20 +1455,20 @@ async def list_slots(
 
     items = []
     for s in slots:
-        user_result = await session.execute(
-            select(UserModel.name).where(UserModel.id == s.professional_user_id)
-        )
+        user_result = await session.execute(select(UserModel.name).where(UserModel.id == s.professional_user_id))
         prof_name = user_result.scalar_one_or_none() or "Unknown"
-        items.append(ConsultationSlotResponse(
-            id=s.id,
-            professional_user_id=s.professional_user_id,
-            professional_name=prof_name,
-            gym_id=tenant_ctx.gym_id,
-            starts_at=(s.scheduled_at or s.created_at).isoformat(),
-            duration_minutes=60,
-            status=_normalize_consultation_status(s.status),
-            booked_by=s.client_user_id,
-        ))
+        items.append(
+            ConsultationSlotResponse(
+                id=s.id,
+                professional_user_id=s.professional_user_id,
+                professional_name=prof_name,
+                gym_id=tenant_ctx.gym_id,
+                starts_at=(s.scheduled_at or s.created_at).isoformat(),
+                duration_minutes=60,
+                status=normalize_consultation_status(s.status),
+                booked_by=s.client_user_id,
+            )
+        )
 
     return {"slots": items, "total": len(items)}
 
@@ -1363,7 +1480,7 @@ async def get_consultation_stats(
 ):
     """Get consultation statistics: total, booked, cancelled, no-show rate."""
 
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     # Total slots for gym professionals
     total_result = await session.execute(
@@ -1371,7 +1488,7 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             )
         )
@@ -1384,10 +1501,10 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
-            ConsultationModel.status.in_(["confirmed", "active"]),
+            ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
         )
     )
     booked_slots = booked_result.scalar() or 0
@@ -1398,10 +1515,10 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
-            ConsultationModel.status == "cancelled",
+            ConsultationModel.status.in_(raw_consultation_statuses("cancelled")),
         )
     )
     cancelled_slots = cancelled_result.scalar() or 0
@@ -1412,10 +1529,10 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
-            ConsultationModel.status.in_(["confirmed", "active"]),
+            ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
             ConsultationModel.scheduled_at.is_not(None),
             ConsultationModel.scheduled_at < now,
         )
@@ -1424,6 +1541,7 @@ async def get_consultation_stats(
 
     # Approximate no-show rate: confirmed but no messages
     from app.models.consultation import ConsultationMessageModel
+
     no_show_result = await session.execute(
         select(func.count(func.distinct(ConsultationMessageModel.consultation_id))).where(
             ConsultationMessageModel.consultation_id.in_(
@@ -1431,10 +1549,10 @@ async def get_consultation_stats(
                     ConsultationModel.professional_user_id.in_(
                         select(GymMembershipModel.user_id).where(
                             GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                            GymMembershipModel.is_active == True,
+                            GymMembershipModel.is_active.is_(True),
                         )
                     ),
-                    ConsultationModel.status.in_(["confirmed", "active"]),
+                    ConsultationModel.status.in_(raw_consultation_statuses("confirmed")),
                     ConsultationModel.scheduled_at.is_not(None),
                     ConsultationModel.scheduled_at < now,
                 )
@@ -1451,12 +1569,12 @@ async def get_consultation_stats(
             ConsultationModel.professional_user_id.in_(
                 select(GymMembershipModel.user_id).where(
                     GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                    GymMembershipModel.is_active == True,
+                    GymMembershipModel.is_active.is_(True),
                 )
             ),
             ConsultationModel.scheduled_at.is_not(None),
             ConsultationModel.scheduled_at > now,
-            ConsultationModel.status.in_(["pending", "confirmed", "active"]),
+            ConsultationModel.status.in_(raw_consultation_statuses("pending", "confirmed")),
         )
     )
     upcoming_slots = upcoming_result.scalar() or 0
@@ -1534,25 +1652,60 @@ class MuscleGroupUpdate(BaseModel):
     color_hex: str | None = None
 
 
+def _muscle_group_visivel(tenant_ctx: TenantContext):
+    """Grupo global (do catálogo) ou da própria academia."""
+    return or_(
+        MuscleGroupModel.gym_id.is_(None),
+        MuscleGroupModel.gym_id == tenant_ctx.gym_id,
+    )
+
+
+def _exercicio_visivel(tenant_ctx: TenantContext, gym_user_ids):
+    """Mesma regra que `list_exercises` usa para decidir o que a academia vê.
+
+    Extraída para que a contagem por grupo muscular não vire uma segunda cópia
+    da decisão — antes ela contava exercício de toda a plataforma, e uma
+    academia lia pela contagem quantos exercícios as outras tinham.
+    """
+    return or_(
+        ExerciseModel.is_default.is_(True),
+        ExerciseModel.gym_id == tenant_ctx.gym_id,
+        and_(
+            ExerciseModel.is_default.is_(False),
+            ExerciseModel.gym_id.is_(None),
+            ExerciseModel.user_id.in_(gym_user_ids),
+        ),
+    )
+
+
 @router.get("/management/muscle-groups", response_model=list[MuscleGroupResponse])
 async def list_muscle_groups(
     tenant_ctx: TenantContext = Depends(require_muscle_groups_read),
     session: AsyncSession = Depends(get_session),
 ):
-    """List all muscle groups (global + gym-custom)."""
-
-    result = await session.execute(select(MuscleGroupModel).order_by(MuscleGroupModel.name))
+    """List muscle groups visible to the gym: global catalog + its own."""
+    gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
+    result = await session.execute(
+        select(MuscleGroupModel).where(_muscle_group_visivel(tenant_ctx)).order_by(MuscleGroupModel.name)
+    )
     groups = result.scalars().all()
 
     items = []
     for g in groups:
         count_result = await session.execute(
-            select(func.count()).where(ExerciseModel.muscle_group_id == g.id)
+            select(func.count()).where(
+                ExerciseModel.muscle_group_id == g.id,
+                _exercicio_visivel(tenant_ctx, gym_user_ids),
+            )
         )
-        items.append(MuscleGroupResponse(
-            id=g.id, name=g.name, color_hex=g.color_hex,
-            exercise_count=count_result.scalar() or 0,
-        ))
+        items.append(
+            MuscleGroupResponse(
+                id=g.id,
+                name=g.name,
+                color_hex=g.color_hex,
+                exercise_count=count_result.scalar() or 0,
+            )
+        )
     return items
 
 
@@ -1568,6 +1721,7 @@ async def create_muscle_group(
         id=f"mg_custom_{uuid.uuid4().hex[:8]}",
         name=body.name,
         color_hex=body.color_hex,
+        gym_id=tenant_ctx.gym_id,
     )
     session.add(mg)
     await session.commit()
@@ -1583,9 +1737,17 @@ async def update_muscle_group(
     tenant_ctx: TenantContext = Depends(require_muscle_groups_write),
     session: AsyncSession = Depends(get_session),
 ):
-    """Update a muscle group."""
+    """Update a muscle group owned by this gym.
+
+    Grupo global do catálogo é somente leitura pela API: renomeá-lo mudava o
+    nome para toda academia da plataforma. Grupo de outra academia responde
+    404, não 403 — a existência dele não é assunto de quem perguntou.
+    """
     result = await session.execute(
-        select(MuscleGroupModel).where(MuscleGroupModel.id == muscle_group_id)
+        select(MuscleGroupModel).where(
+            MuscleGroupModel.id == muscle_group_id,
+            MuscleGroupModel.gym_id == tenant_ctx.gym_id,
+        )
     )
     mg = result.scalar_one_or_none()
     if not mg:
@@ -1599,8 +1761,12 @@ async def update_muscle_group(
     await session.commit()
     await session.refresh(mg)
 
+    gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
     count_result = await session.execute(
-        select(func.count()).where(ExerciseModel.muscle_group_id == mg.id)
+        select(func.count()).where(
+            ExerciseModel.muscle_group_id == mg.id,
+            _exercicio_visivel(tenant_ctx, gym_user_ids),
+        )
     )
     return MuscleGroupResponse(
         id=mg.id,
@@ -1630,54 +1796,34 @@ async def list_exercises(
 ):
     """List exercises (global defaults + gym scoped custom/override) with pagination."""
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
-    query = (
-        select(ExerciseModel)
-        .where(
-            or_(
-                ExerciseModel.is_default == True,
-                ExerciseModel.gym_id == tenant_ctx.gym_id,
-                and_(
-                    ExerciseModel.is_default == False,
-                    ExerciseModel.gym_id.is_(None),
-                    ExerciseModel.user_id.in_(gym_user_ids),
-                ),
-            )
-        )
-    )
+    query = select(ExerciseModel).where(_exercicio_visivel(tenant_ctx, gym_user_ids))
 
     if muscle_group_id:
         query = query.where(ExerciseModel.muscle_group_id == muscle_group_id)
     if search:
         query = query.where(ExerciseModel.name.ilike(f"%{search}%"))
     if origin == "global":
-        query = query.where(ExerciseModel.is_default == True)
+        query = query.where(ExerciseModel.is_default.is_(True))
     elif origin == "override":
         query = query.where(
             and_(
-                ExerciseModel.is_default == False,
+                ExerciseModel.is_default.is_(False),
                 ExerciseModel.source_exercise_id.is_not(None),
             )
         )
     elif origin == "custom":
         query = query.where(
             and_(
-                ExerciseModel.is_default == False,
+                ExerciseModel.is_default.is_(False),
                 ExerciseModel.source_exercise_id.is_(None),
             )
         )
 
-    total_result = await session.execute(
-        select(func.count()).select_from(query.subquery())
-    )
+    total_result = await session.execute(select(func.count()).select_from(query.subquery()))
     total = int(total_result.scalar() or 0)
 
     offset = (page - 1) * page_size
-    result = await session.execute(
-        query
-        .order_by(ExerciseModel.name)
-        .offset(offset)
-        .limit(page_size)
-    )
+    result = await session.execute(query.order_by(ExerciseModel.name).offset(offset).limit(page_size))
     exercises = list(result.scalars().all())
 
     # Fetch muscle group names
@@ -1691,16 +1837,21 @@ async def list_exercises(
 
     items: list[ExerciseResponse] = []
     for e in exercises:
-        items.append(ExerciseResponse(
-            id=e.id, name=e.name,
-            muscle_group_id=e.muscle_group_id,
-            muscle_group_name=mg_names.get(e.muscle_group_id),
-            modality=e.modality, tracking_type=e.tracking_type,
-            image_asset=e.image_asset, is_default=e.is_default,
-            origin=_exercise_origin(e),
-            source_exercise_id=e.source_exercise_id,
-            created_at=e.created_at.isoformat(),
-        ))
+        items.append(
+            ExerciseResponse(
+                id=e.id,
+                name=e.name,
+                muscle_group_id=e.muscle_group_id,
+                muscle_group_name=mg_names.get(e.muscle_group_id),
+                modality=e.modality,
+                tracking_type=e.tracking_type,
+                image_asset=e.image_asset,
+                is_default=e.is_default,
+                origin=_exercise_origin(e),
+                source_exercise_id=e.source_exercise_id,
+                created_at=e.created_at.isoformat(),
+            )
+        )
     total_pages = max(1, (total + page_size - 1) // page_size)
     return ExerciseListResponse(
         items=items,
@@ -1742,11 +1893,17 @@ async def create_exercise(
         mg_name = mg_result.scalar_one_or_none()
 
     return ExerciseResponse(
-        id=ex.id, name=ex.name, muscle_group_id=ex.muscle_group_id,
-        muscle_group_name=mg_name, modality=ex.modality,
-        tracking_type=ex.tracking_type, image_asset=ex.image_asset,
-        is_default=ex.is_default, origin=_exercise_origin(ex),
-        source_exercise_id=ex.source_exercise_id, created_at=ex.created_at.isoformat(),
+        id=ex.id,
+        name=ex.name,
+        muscle_group_id=ex.muscle_group_id,
+        muscle_group_name=mg_name,
+        modality=ex.modality,
+        tracking_type=ex.tracking_type,
+        image_asset=ex.image_asset,
+        is_default=ex.is_default,
+        origin=_exercise_origin(ex),
+        source_exercise_id=ex.source_exercise_id,
+        created_at=ex.created_at.isoformat(),
     )
 
 
@@ -1809,11 +1966,17 @@ async def update_exercise(
         mg_name = mg_result.scalar_one_or_none()
 
     return ExerciseResponse(
-        id=ex.id, name=ex.name, muscle_group_id=ex.muscle_group_id,
-        muscle_group_name=mg_name, modality=ex.modality,
-        tracking_type=ex.tracking_type, image_asset=ex.image_asset,
-        is_default=ex.is_default, origin=_exercise_origin(ex),
-        source_exercise_id=ex.source_exercise_id, created_at=ex.created_at.isoformat(),
+        id=ex.id,
+        name=ex.name,
+        muscle_group_id=ex.muscle_group_id,
+        muscle_group_name=mg_name,
+        modality=ex.modality,
+        tracking_type=ex.tracking_type,
+        image_asset=ex.image_asset,
+        is_default=ex.is_default,
+        origin=_exercise_origin(ex),
+        source_exercise_id=ex.source_exercise_id,
+        created_at=ex.created_at.isoformat(),
     )
 
 
@@ -1877,24 +2040,21 @@ async def upload_exercise_image(
 ):
     """Upload exercise image and return public URL."""
     from app.services.storage import storage as _storage
-    from minio.error import S3Error
 
-    max_size = 5 * 1024 * 1024  # 5 MB
-    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
-    if image.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Tipo de arquivo inválido.")
-
-    image_bytes = await image.read()
-    if len(image_bytes) > max_size:
-        raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
+    # SVG entra aqui porque o autor é a academia, sob `exercises:write` — é
+    # conteúdo curado, não upload de usuário final.
+    image_bytes, tipo_da_imagem = await read_validated_image(
+        image,
+        allowed_types=IMAGE_TYPES | {"image/svg+xml"},
+    )
 
     suffix = Path(image.filename or "exercise").suffix or ".png"
     object_name = f"exercises/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{suffix}"
 
     try:
-        image_url = _storage.upload_to(object_name, image_bytes, image.content_type or "image/png")
-    except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}")
+        image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("imagem", exc) from exc
 
     return ExerciseImageUploadResponse(image_url=image_url)
 
@@ -1915,7 +2075,17 @@ async def delete_exercise(
     if ex.gym_id not in (None, tenant_ctx.gym_id):
         raise HTTPException(status_code=403, detail="Exercise does not belong to current gym")
 
+    nome_apagado = ex.name
     await session.delete(ex)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="exercise",
+        action="delete",
+        resource_id=exercise_id,
+        payload={"name": nome_apagado},
+    )
     await session.commit()
     return {"success": True}
 
@@ -2050,7 +2220,7 @@ async def _get_gym_user_ids(tenant_ctx: TenantContext, session: AsyncSession) ->
         select(GymMembershipModel.user_id).where(
             and_(
                 GymMembershipModel.gym_id == tenant_ctx.gym_id,
-                GymMembershipModel.is_active == True,
+                GymMembershipModel.is_active.is_(True),
             )
         )
     )
@@ -2070,12 +2240,8 @@ async def list_templates(
 ):
     """List workout templates."""
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
-    query = (
-        select(WorkoutTemplateModel)
-        .where(
-            (WorkoutTemplateModel.user_id.is_(None))
-            | (WorkoutTemplateModel.user_id.in_(gym_user_ids))
-        )
+    query = select(WorkoutTemplateModel).where(
+        (WorkoutTemplateModel.user_id.is_(None)) | (WorkoutTemplateModel.user_id.in_(gym_user_ids))
     )
     if origin == "global":
         query = query.where(WorkoutTemplateModel.user_id.is_(None))
@@ -2088,21 +2254,13 @@ async def list_templates(
         query = query.where(WorkoutTemplateModel.intensity == _normalize_template_intensity(intensity))
     if search and search.strip():
         like = f"%{search.strip()}%"
-        query = query.where(
-            (WorkoutTemplateModel.name.ilike(like))
-            | (WorkoutTemplateModel.description.ilike(like))
-        )
+        query = query.where((WorkoutTemplateModel.name.ilike(like)) | (WorkoutTemplateModel.description.ilike(like)))
 
-    total_result = await session.execute(
-        select(func.count()).select_from(query.subquery())
-    )
+    total_result = await session.execute(select(func.count()).select_from(query.subquery()))
     total = int(total_result.scalar() or 0)
     offset = (page - 1) * page_size
     result = await session.execute(
-        query
-        .order_by(WorkoutTemplateModel.created_at.desc())
-        .offset(offset)
-        .limit(page_size)
+        query.order_by(WorkoutTemplateModel.created_at.desc()).offset(offset).limit(page_size)
     )
     templates = result.scalars().all()
     items = [await _build_template_response(t, session) for t in templates]
@@ -2191,7 +2349,7 @@ async def update_template(
         template.intensity = _normalize_template_intensity(body.intensity)
     if body.illustration_image is not None:
         template.illustration_image = body.illustration_image
-    template.updated_at = datetime.utcnow()
+    template.updated_at = utc_now_naive()
 
     if body.exercises is not None:
         existing_items = await session.execute(
@@ -2200,15 +2358,17 @@ async def update_template(
         for existing in existing_items.scalars().all():
             await session.delete(existing)
         for ex in body.exercises:
-            session.add(WorkoutTemplateExerciseModel(
-                id=f"tplex_{uuid.uuid4().hex[:8]}",
-                template_id=template_id,
-                exercise_id=ex.exercise_id,
-                order_index=ex.order_index,
-                default_weight=ex.default_weight,
-                default_reps=ex.default_reps,
-                default_sets=ex.default_sets,
-            ))
+            session.add(
+                WorkoutTemplateExerciseModel(
+                    id=f"tplex_{uuid.uuid4().hex[:8]}",
+                    template_id=template_id,
+                    exercise_id=ex.exercise_id,
+                    order_index=ex.order_index,
+                    default_weight=ex.default_weight,
+                    default_reps=ex.default_reps,
+                    default_sets=ex.default_sets,
+                )
+            )
 
     await session.commit()
     await session.refresh(template)
@@ -2227,35 +2387,30 @@ async def upload_template_illustration(
 ):
     """Upload and persist template illustration image."""
     from app.services.storage import storage as _storage
-    from minio.error import S3Error
 
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
-    result = await session.execute(
-        select(WorkoutTemplateModel).where(WorkoutTemplateModel.id == template_id)
-    )
+    result = await session.execute(select(WorkoutTemplateModel).where(WorkoutTemplateModel.id == template_id))
     template = result.scalar_one_or_none()
     if not template or (template.user_id and template.user_id not in gym_user_ids):
         raise not_found_error("Template")
 
-    max_size = 5 * 1024 * 1024  # 5 MB
-    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
-    if image.content_type not in allowed_types:
-        raise HTTPException(status_code=400, detail="Tipo de arquivo inválido.")
-
-    image_bytes = await image.read()
-    if len(image_bytes) > max_size:
-        raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
+    # Mesma regra do exercise-image: SVG entra porque o autor é a academia,
+    # sob `templates:write`.
+    image_bytes, tipo_da_imagem = await read_validated_image(
+        image,
+        allowed_types=IMAGE_TYPES | {"image/svg+xml"},
+    )
 
     suffix = Path(image.filename or "template").suffix or ".png"
     object_name = f"templates/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{suffix}"
 
     try:
-        image_url = _storage.upload_to(object_name, image_bytes, image.content_type or "image/png")
-    except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar imagem: {exc}")
+        image_url = _storage.upload_to(object_name, image_bytes, tipo_da_imagem)
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("imagem", exc) from exc
 
     template.illustration_image = image_url
-    template.updated_at = datetime.utcnow()
+    template.updated_at = utc_now_naive()
     await session.commit()
     return TemplateImageUploadResponse(image_url=image_url)
 
@@ -2279,7 +2434,17 @@ async def delete_template(
     for item in items_result.scalars().all():
         await session.delete(item)
 
+    nome_apagado = template.name
     await session.delete(template)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="workout_template",
+        action="delete",
+        resource_id=template_id,
+        payload={"name": nome_apagado},
+    )
     await session.commit()
     return {"success": True}
 
@@ -2318,7 +2483,7 @@ async def publish_template(
         community.payload_json = payload
         community.approval_status = "pending"
         community.source = "gym"
-        community.updated_at = datetime.utcnow()
+        community.updated_at = utc_now_naive()
     else:
         community = CommunityTemplateModel(
             id=f"ct_{uuid.uuid4().hex[:10]}",
@@ -2399,8 +2564,7 @@ async def list_community_templates_for_management(
         query = query.where(CommunityTemplateModel.gym_id == tenant_ctx.gym_id)
     else:
         query = query.where(
-            (CommunityTemplateModel.gym_id.is_(None))
-            | (CommunityTemplateModel.gym_id == tenant_ctx.gym_id)
+            (CommunityTemplateModel.gym_id.is_(None)) | (CommunityTemplateModel.gym_id == tenant_ctx.gym_id)
         )
 
     if status_filter:
@@ -2425,9 +2589,7 @@ async def approve_community_template(
     if tenant_ctx.role != "owner":
         raise HTTPException(status_code=403, detail="Only owner can approve templates")
 
-    result = await session.execute(
-        select(CommunityTemplateModel).where(CommunityTemplateModel.id == template_id)
-    )
+    result = await session.execute(select(CommunityTemplateModel).where(CommunityTemplateModel.id == template_id))
     template = result.scalar_one_or_none()
     if not template:
         raise not_found_error("Community template")
@@ -2436,8 +2598,8 @@ async def approve_community_template(
 
     template.approval_status = "approved"
     template.approved_by_user_id = user.id
-    template.approved_at = datetime.utcnow()
-    template.updated_at = datetime.utcnow()
+    template.approved_at = utc_now_naive()
+    template.updated_at = utc_now_naive()
     await session.commit()
     await session.refresh(template)
     return _community_to_response(template)
@@ -2456,9 +2618,7 @@ async def reject_community_template(
     if tenant_ctx.role != "owner":
         raise HTTPException(status_code=403, detail="Only owner can reject templates")
 
-    result = await session.execute(
-        select(CommunityTemplateModel).where(CommunityTemplateModel.id == template_id)
-    )
+    result = await session.execute(select(CommunityTemplateModel).where(CommunityTemplateModel.id == template_id))
     template = result.scalar_one_or_none()
     if not template:
         raise not_found_error("Community template")
@@ -2467,8 +2627,8 @@ async def reject_community_template(
 
     template.approval_status = "rejected"
     template.approved_by_user_id = user.id
-    template.approved_at = datetime.utcnow()
-    template.updated_at = datetime.utcnow()
+    template.approved_at = utc_now_naive()
+    template.updated_at = utc_now_naive()
     await session.commit()
     await session.refresh(template)
     return _community_to_response(template)
@@ -2502,6 +2662,45 @@ class AchievementCreate(BaseModel):
     description: str
     xp_reward: int = 50
     category: str = "general"
+
+
+#: Os três que o dashboard oferece no seletor. Fora dessa lista o desafio
+#: nasce sem sentido de duração e o filtro da tela não o encontra.
+TIPOS_DE_DESAFIO = ("weekly", "monthly", "custom")
+
+
+class ChallengeResponse(BaseModel):
+    id: str
+    title: str
+    description: str
+    type: str
+    target: int
+    xp_bonus: int
+    start_date: str
+    end_date: str
+    is_active: bool
+    participant_count: int
+
+
+class ChallengeCreate(BaseModel):
+    title: str
+    description: str
+    type: str = "weekly"
+    target: int = 5
+    xp_bonus: int = 200
+    start_date: datetime
+    end_date: datetime
+
+
+class ChallengeUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    type: str | None = None
+    target: int | None = None
+    xp_bonus: int | None = None
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    is_active: bool | None = None
 
 
 class GamificationOverview(BaseModel):
@@ -2543,24 +2742,26 @@ async def get_gamification_overview(
     """Get gamification stats for the gym."""
     # Users in this gym
     user_count_result = await session.execute(
-        select(func.count()).select_from(GymMembershipModel)
+        select(func.count())
+        .select_from(GymMembershipModel)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
     )
     total_users = user_count_result.scalar() or 0
 
     # Average level
     avg_level_result = await session.execute(
-        select(func.avg(UserLevelModel.level)).join(
-            GymMembershipModel, UserLevelModel.user_id == GymMembershipModel.user_id
-        ).where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
+        select(func.avg(UserLevelModel.level))
+        .join(GymMembershipModel, UserLevelModel.user_id == GymMembershipModel.user_id)
+        .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
     )
     avg_level = round(avg_level_result.scalar() or 1, 1)
 
     achievements_result = await session.execute(
-        select(func.count()).select_from(GymAchievementModel)
+        select(func.count())
+        .select_from(GymAchievementModel)
         .where(GymAchievementModel.gym_id == tenant_ctx.gym_id)
-        .where(GymAchievementModel.is_active == True)
+        .where(GymAchievementModel.is_active.is_(True))
     )
 
     return GamificationOverview(
@@ -2658,7 +2859,7 @@ async def update_achievement(
         row.category = body.category
     if body.is_active is not None:
         row.is_active = body.is_active
-    row.updated_at = datetime.utcnow()
+    row.updated_at = utc_now_naive()
 
     await session.commit()
     await session.refresh(row)
@@ -2679,9 +2880,7 @@ async def list_xp_rules(
     session: AsyncSession = Depends(get_session),
 ):
     """List gym XP rules with defaults fallback."""
-    result = await session.execute(
-        select(GymXPRuleModel).where(GymXPRuleModel.gym_id == tenant_ctx.gym_id)
-    )
+    result = await session.execute(select(GymXPRuleModel).where(GymXPRuleModel.gym_id == tenant_ctx.gym_id))
     rows = result.scalars().all()
     values = dict(DEFAULT_XP_RULES)
     for row in rows:
@@ -2696,25 +2895,31 @@ async def update_xp_rules(
     session: AsyncSession = Depends(get_session),
 ):
     """Upsert gym XP rules."""
-    existing_result = await session.execute(
-        select(GymXPRuleModel).where(GymXPRuleModel.gym_id == tenant_ctx.gym_id)
-    )
+    existing_result = await session.execute(select(GymXPRuleModel).where(GymXPRuleModel.gym_id == tenant_ctx.gym_id))
     existing_rows = {row.rule_key: row for row in existing_result.scalars().all()}
-    seen_keys: set[str] = set()
 
-    for rule in body.rules:
-        seen_keys.add(rule.rule)
-        existing = existing_rows.get(rule.rule)
+    # As regras existentes são lidas antes do laço, então uma chave nova
+    # repetida no mesmo corpo não encontraria a primeira inserção — que ainda
+    # está pendente na sessão — e criaria uma segunda linha para a mesma chave.
+    # `list_xp_rules` monta um dict e esconde isso na resposta, mas as linhas
+    # ficam no banco e qual valor vence passa a depender da ordem de leitura.
+    # Vale o último valor enviado, que é o que um formulário quer dizer.
+    deduped = {rule.rule: rule.value for rule in body.rules}
+
+    for rule_key, rule_value in deduped.items():
+        existing = existing_rows.get(rule_key)
         if existing:
-            existing.value = rule.value
-            existing.updated_at = datetime.utcnow()
+            existing.value = rule_value
+            existing.updated_at = utc_now_naive()
         else:
-            session.add(GymXPRuleModel(
-                id=f"xpr_{uuid.uuid4().hex[:10]}",
-                gym_id=tenant_ctx.gym_id,
-                rule_key=rule.rule,
-                value=rule.value,
-            ))
+            session.add(
+                GymXPRuleModel(
+                    id=f"xpr_{uuid.uuid4().hex[:10]}",
+                    gym_id=tenant_ctx.gym_id,
+                    rule_key=rule_key,
+                    value=rule_value,
+                )
+            )
 
     await session.commit()
     return await list_xp_rules(tenant_ctx, session)
@@ -2735,30 +2940,160 @@ async def list_gamification_levels(
     ]
 
 
+# ── Desafios ────────────────────────────────────────────────
+#
+# O `API_PLAN.md` §7.4 especifica desafios em três linhas, sem schema. Estas
+# três rotas existem porque a tela de gamificação do dashboard já as chamava —
+# e recebia 404. O contrato das colunas vem de lá.
+
+
+def _validar_periodo(inicio: datetime, fim: datetime) -> None:
+    """Período invertido cria desafio que ninguém consegue completar."""
+    if fim <= inicio:
+        raise validation_error("'end_date' precisa ser depois de 'start_date'.")
+
+
+def _validar_tipo(tipo: str) -> None:
+    if tipo not in TIPOS_DE_DESAFIO:
+        raise validation_error(f"Tipo inválido: {tipo}. Use um de: {', '.join(TIPOS_DE_DESAFIO)}.")
+
+
+def _validar_meta(target: int, xp_bonus: int) -> None:
+    """Meta zero fecha sozinha; meta negativa não fecha nunca."""
+    if target < 1:
+        raise validation_error("'target' precisa ser pelo menos 1.")
+    if xp_bonus < 0:
+        raise validation_error("'xp_bonus' não pode ser negativo.")
+
+
+async def _contagem_de_participantes(session: AsyncSession, ids: list[str]) -> dict[str, int]:
+    """Uma consulta para todos, não uma por desafio."""
+    if not ids:
+        return {}
+    resultado = await session.execute(
+        select(ChallengeParticipantModel.challenge_id, func.count())
+        .where(ChallengeParticipantModel.challenge_id.in_(ids))
+        .group_by(ChallengeParticipantModel.challenge_id)
+    )
+    return {challenge_id: total for challenge_id, total in resultado.all()}
+
+
+def _resposta_de_desafio(row: GymChallengeModel, participantes: int) -> ChallengeResponse:
+    return ChallengeResponse(
+        id=row.id,
+        title=row.title,
+        description=row.description,
+        type=row.type,
+        target=row.target,
+        xp_bonus=row.xp_bonus,
+        start_date=row.start_date.isoformat(),
+        end_date=row.end_date.isoformat(),
+        is_active=row.is_active,
+        participant_count=participantes,
+    )
+
+
+@router.get("/management/gamification/challenges", response_model=list[ChallengeResponse])
+async def list_challenges(
+    tenant_ctx: TenantContext = Depends(require_overview_read),
+    session: AsyncSession = Depends(get_session),
+):
+    """Desafios da academia atual, do mais recente para o mais antigo."""
+    resultado = await session.execute(
+        select(GymChallengeModel)
+        .where(GymChallengeModel.gym_id == tenant_ctx.gym_id)
+        .order_by(GymChallengeModel.created_at.desc())
+    )
+    linhas = list(resultado.scalars().all())
+    contagem = await _contagem_de_participantes(session, [linha.id for linha in linhas])
+    return [_resposta_de_desafio(linha, contagem.get(linha.id, 0)) for linha in linhas]
+
+
+@router.post("/management/gamification/challenges", response_model=ChallengeResponse)
+async def create_challenge(
+    body: ChallengeCreate,
+    tenant_ctx: TenantContext = Depends(require_members_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Cria desafio na academia atual."""
+    _validar_tipo(body.type)
+    _validar_meta(body.target, body.xp_bonus)
+    _validar_periodo(body.start_date, body.end_date)
+
+    linha = GymChallengeModel(
+        id=f"chl_{uuid.uuid4().hex[:10]}",
+        gym_id=tenant_ctx.gym_id,
+        title=body.title,
+        description=body.description,
+        type=body.type,
+        target=body.target,
+        xp_bonus=body.xp_bonus,
+        start_date=body.start_date,
+        end_date=body.end_date,
+        is_active=True,
+    )
+    session.add(linha)
+    await session.commit()
+    await session.refresh(linha)
+    return _resposta_de_desafio(linha, 0)
+
+
+@router.patch("/management/gamification/challenges/{challenge_id}", response_model=ChallengeResponse)
+async def update_challenge(
+    challenge_id: str,
+    body: ChallengeUpdate,
+    tenant_ctx: TenantContext = Depends(require_members_write),
+    session: AsyncSession = Depends(get_session),
+):
+    """Atualiza desafio da academia atual."""
+    resultado = await session.execute(
+        select(GymChallengeModel).where(
+            and_(
+                GymChallengeModel.id == challenge_id,
+                GymChallengeModel.gym_id == tenant_ctx.gym_id,
+            )
+        )
+    )
+    linha = resultado.scalar_one_or_none()
+    if not linha:
+        raise not_found_error("Challenge")
+
+    if body.type is not None:
+        _validar_tipo(body.type)
+        linha.type = body.type
+    if body.title is not None:
+        linha.title = body.title
+    if body.description is not None:
+        linha.description = body.description
+    if body.target is not None or body.xp_bonus is not None:
+        _validar_meta(
+            body.target if body.target is not None else linha.target,
+            body.xp_bonus if body.xp_bonus is not None else linha.xp_bonus,
+        )
+    if body.target is not None:
+        linha.target = body.target
+    if body.xp_bonus is not None:
+        linha.xp_bonus = body.xp_bonus
+    if body.start_date is not None:
+        linha.start_date = body.start_date
+    if body.end_date is not None:
+        linha.end_date = body.end_date
+    # Validado depois de aplicar: mudar só uma das pontas pode inverter o
+    # período contra a outra, que continua como estava.
+    _validar_periodo(linha.start_date, linha.end_date)
+    if body.is_active is not None:
+        linha.is_active = body.is_active
+    linha.updated_at = utc_now_naive()
+
+    await session.commit()
+    await session.refresh(linha)
+    contagem = await _contagem_de_participantes(session, [linha.id])
+    return _resposta_de_desafio(linha, contagem.get(linha.id, 0))
+
+
 # =============================================================================
 # S10: WHITE-LABEL + REFERRALS + PREMIUM
 # =============================================================================
-
-
-def _normalize_hex_color(value: str | None, *, field_name: str) -> str | None:
-    if value is None:
-        return None
-    normalized = value.strip().upper()
-    if not HEX_COLOR_REGEX.fullmatch(normalized):
-        raise HTTPException(status_code=422, detail=f"Invalid {field_name}. Use #RRGGBB.")
-    return normalized
-
-
-def _normalize_http_url(value: str | None, *, field_name: str) -> str | None:
-    if value is None:
-        return None
-    normalized = value.strip()
-    if not normalized:
-        return None
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise HTTPException(status_code=422, detail=f"Invalid {field_name}. Use http/https URL.")
-    return normalized
 
 
 # ── DEPRECATED: White-label branding endpoints ──────────────
@@ -2805,9 +3140,7 @@ async def get_whitelabel(
     """Get white-label branding for this gym."""
     from app.models.whitelabel import GymBrandingModel
 
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
 
     if not branding:
@@ -2834,27 +3167,21 @@ async def update_whitelabel(
     """Update white-label branding."""
     from app.models.whitelabel import GymBrandingModel
 
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
 
-    primary_color = _normalize_hex_color(
+    primary_color = normalize_hex_color(
         body.primary_color_hex,
         field_name="primary_color_hex",
     )
-    secondary_color = _normalize_hex_color(
+    secondary_color = normalize_hex_color(
         body.secondary_color_hex,
         field_name="secondary_color_hex",
     )
-    logo_url = _normalize_http_url(body.logo_url, field_name="logo_url")
-    support_url = _normalize_http_url(body.support_url, field_name="support_url")
+    logo_url = normalize_http_url(body.logo_url, field_name="logo_url")
+    support_url = normalize_http_url(body.support_url, field_name="support_url")
     app_name = body.app_name.strip() if body.app_name is not None else None
-    onboarding_message = (
-        body.onboarding_message.strip()
-        if body.onboarding_message is not None
-        else None
-    )
+    onboarding_message = body.onboarding_message.strip() if body.onboarding_message is not None else None
 
     if branding:
         if app_name is not None and app_name:
@@ -2869,7 +3196,7 @@ async def update_whitelabel(
             branding.support_url = support_url
         if body.onboarding_message is not None:
             branding.onboarding_message = onboarding_message
-        branding.updated_at = datetime.utcnow()
+        branding.updated_at = utc_now_naive()
     else:
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
@@ -2885,6 +3212,15 @@ async def update_whitelabel(
         )
         session.add(branding)
 
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="gym_branding",
+        action="update",
+        resource_id=branding.id,
+        payload=body.model_dump(exclude_none=True),
+    )
     await session.commit()
     await session.refresh(branding)
 
@@ -2910,34 +3246,25 @@ async def upload_whitelabel_logo(
     from app.models.whitelabel import GymBrandingModel
     from app.services.storage import storage as _storage
 
-    MAX_SIZE = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
-
-    if logo.content_type not in ALLOWED_TYPES:
-        raise HTTPException(status_code=400, detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.")
-
-    file_bytes = await logo.read()
-    if len(file_bytes) > MAX_SIZE:
-        raise HTTPException(status_code=413, detail="Arquivo muito grande. Máximo: 5 MB.")
+    # Validação comum: esta rota não tinha o fallback por extensão que
+    # `branding` já usava, e recusava imagem legítima enviada como
+    # `application/octet-stream`.
+    file_bytes, tipo_do_logo = await read_validated_image(logo)
 
     # Upload ao MinIO com prefixo de logos
     object_name = f"logos/{tenant_ctx.gym_id}/{uuid.uuid4().hex}{Path(logo.filename or 'logo').suffix or '.jpg'}"
-    from minio.error import S3Error
-
     try:
-        logo_url = _storage.upload_to(object_name, file_bytes, logo.content_type or "image/jpeg")
-    except S3Error as exc:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar logo: {exc}")
+        logo_url = _storage.upload_to(object_name, file_bytes, tipo_do_logo)
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("logo", exc) from exc
 
     # Persiste no banco
-    result = await session.execute(
-        select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug)
-    )
+    result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == tenant_ctx.gym.slug))
     branding = result.scalar_one_or_none()
 
     if branding:
         branding.logo_url = logo_url
-        branding.updated_at = datetime.utcnow()
+        branding.updated_at = utc_now_naive()
     else:
         branding = GymBrandingModel(
             id=f"brand_{uuid.uuid4().hex[:8]}",
@@ -2969,7 +3296,7 @@ async def get_referral_stats(
     session: AsyncSession = Depends(get_session),
 ):
     """Get referral program stats for the gym."""
-    from app.models.referral import ReferralCodeModel, ReferralClaimModel
+    from app.models.referral import ReferralClaimModel, ReferralCodeModel
 
     # Count active codes for gym members
     user_ids_result = await session.execute(
@@ -2981,14 +3308,14 @@ async def get_referral_stats(
         return {"total_codes": 0, "total_claims": 0, "total_rewards": 0}
 
     codes_result = await session.execute(
-        select(func.count()).select_from(ReferralCodeModel)
-        .where(ReferralCodeModel.user_id.in_(user_ids))
+        select(func.count()).select_from(ReferralCodeModel).where(ReferralCodeModel.user_id.in_(user_ids))
     )
     total_codes = codes_result.scalar() or 0
 
     claims_result = await session.execute(
-        select(func.count()).select_from(ReferralClaimModel)
-        .join(ReferralCodeModel, ReferralClaimModel.code_id == ReferralCodeModel.id)
+        select(func.count())
+        .select_from(ReferralClaimModel)
+        .join(ReferralCodeModel, ReferralClaimModel.referral_code_id == ReferralCodeModel.id)
         .where(ReferralCodeModel.user_id.in_(user_ids))
     )
     total_claims = claims_result.scalar() or 0
@@ -3011,9 +3338,10 @@ async def get_premium_stats(
         return {"total_premium": 0, "expired": 0, "active": 0}
 
     premium_result = await session.execute(
-        select(func.count()).select_from(UserModel)
+        select(func.count())
+        .select_from(UserModel)
         .where(UserModel.id.in_(user_ids))
-        .where(UserModel.is_premium == True)
+        .where(UserModel.is_premium.is_(True))
     )
     total_premium = premium_result.scalar() or 0
 
@@ -3059,6 +3387,11 @@ class PermissionCreate(BaseModel):
 class PermissionMeResponse(BaseModel):
     role: str
     permissions: list[str]
+    # A matriz RBAC é catálogo de plataforma, não recurso da academia: quem edita
+    # muda o comportamento de todas. O papel de dono dá `*:*` dentro do tenant e
+    # mesmo assim não alcança a matriz. Sem este campo o dashboard mostrava
+    # "Salvar" para todo dono e o PUT respondia 403 sempre.
+    is_superuser: bool = False
 
 
 class PermissionMatrixResponse(BaseModel):
@@ -3092,14 +3425,17 @@ async def list_permissions(
 @router.get("/management/permissions/me", response_model=PermissionMeResponse)
 async def get_my_permissions(
     tenant_ctx: TenantContext = Depends(get_tenant_context),
+    user: UserModel = Depends(get_current_user),
 ):
     """Return effective role and permissions for current tenant context."""
+    superusuario = bool(getattr(user, "is_superuser", False))
     if tenant_ctx.role == "owner":
         # Owner has implicit full access on backend.
-        return PermissionMeResponse(role=tenant_ctx.role, permissions=["*:*"])
+        return PermissionMeResponse(role=tenant_ctx.role, permissions=["*:*"], is_superuser=superusuario)
     return PermissionMeResponse(
         role=tenant_ctx.role,
         permissions=sorted(set(tenant_ctx.permissions)),
+        is_superuser=superusuario,
     )
 
 
@@ -3110,14 +3446,18 @@ async def get_permissions_matrix(
 ):
     """Return permissions grouped in matrix role -> resource -> actions."""
     rows = (
-        await session.execute(
-            select(PermissionModel).order_by(
-                PermissionModel.role,
-                PermissionModel.resource,
-                PermissionModel.action,
+        (
+            await session.execute(
+                select(PermissionModel).order_by(
+                    PermissionModel.role,
+                    PermissionModel.resource,
+                    PermissionModel.action,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     role_set = {"owner", "manager", "professional", "staff"}
     resource_set = {resource for _, resource, _ in DEFAULT_PERMISSIONS}
@@ -3131,10 +3471,7 @@ async def get_permissions_matrix(
     resources = sorted(resource_set)
     actions = sorted(action_set)
 
-    matrix: dict[str, dict[str, list[str]]] = {
-        role: {resource: [] for resource in resources}
-        for role in roles
-    }
+    matrix: dict[str, dict[str, list[str]]] = {role: {resource: [] for resource in resources} for role in roles}
     for row in rows:
         matrix.setdefault(row.role, {})
         matrix[row.role].setdefault(row.resource, [])
@@ -3160,11 +3497,15 @@ async def get_permissions_matrix(
 async def update_permissions_matrix(
     body: PermissionMatrixUpdate,
     tenant_ctx: TenantContext = Depends(require_permissions_write),
+    _superusuario: UserModel = Depends(require_superuser),
     session: AsyncSession = Depends(get_session),
 ):
-    """Batch update permissions matrix for roles/resources/actions."""
-    if tenant_ctx.role != "owner":
-        raise HTTPException(status_code=403, detail="Only owner can update permission matrix")
+    """Batch update the platform-wide permission matrix.
+
+    Esta rota apaga as linhas dos papéis tocados antes de recriar. Sendo a
+    tabela de plataforma, um dono de academia conseguia esvaziar o papel
+    `manager` para **todas** as academias de uma vez.
+    """
 
     requested = body.matrix or {}
     valid_roles = {"owner", "manager", "professional", "staff"}
@@ -3188,10 +3529,10 @@ async def update_permissions_matrix(
 
     if touched_roles:
         existing_rows = (
-            await session.execute(
-                select(PermissionModel).where(PermissionModel.role.in_(touched_roles))
-            )
-        ).scalars().all()
+            (await session.execute(select(PermissionModel).where(PermissionModel.role.in_(touched_roles))))
+            .scalars()
+            .all()
+        )
     else:
         existing_rows = []
 
@@ -3211,6 +3552,18 @@ async def update_permissions_matrix(
             )
         )
 
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="permission_matrix",
+        action="update",
+        payload={
+            "roles": sorted(touched_roles),
+            "granted": sorted(f"{r}:{res}:{a}" for r, res, a in to_add),
+            "revoked": sorted(f"{row.role}:{row.resource}:{row.action}" for row in to_delete),
+        },
+    )
     await session.commit()
     return await get_permissions_matrix(tenant_ctx=tenant_ctx, session=session)
 
@@ -3219,9 +3572,12 @@ async def update_permissions_matrix(
 async def create_permission(
     body: PermissionCreate,
     tenant_ctx: TenantContext = Depends(require_permissions_write),
+    _superusuario: UserModel = Depends(require_superuser),
     session: AsyncSession = Depends(get_session),
 ):
-    """Create a new permission."""
+    """Create a new permission in the platform-wide catalog."""
+    if body.role not in VALID_ROLES:
+        raise validation_error(f"Papel inválido: {body.role}. Use um de: {', '.join(sorted(VALID_ROLES))}.")
     p = PermissionModel(
         id=f"perm_{uuid.uuid4().hex[:8]}",
         role=body.role,
@@ -3229,6 +3585,15 @@ async def create_permission(
         action=body.action,
     )
     session.add(p)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="permission",
+        action="create",
+        resource_id=p.id,
+        payload={"role": p.role, "resource": p.resource, "action": p.action},
+    )
     await session.commit()
     await session.refresh(p)
     return PermissionResponse(id=p.id, role=p.role, resource=p.resource, action=p.action)
@@ -3238,14 +3603,25 @@ async def create_permission(
 async def delete_permission(
     permission_id: str,
     tenant_ctx: TenantContext = Depends(require_permissions_delete),
+    _superusuario: UserModel = Depends(require_superuser),
     session: AsyncSession = Depends(get_session),
 ):
-    """Delete a permission."""
+    """Delete a permission from the platform-wide catalog."""
     result = await session.execute(select(PermissionModel).where(PermissionModel.id == permission_id))
     p = result.scalar_one_or_none()
     if not p:
         raise not_found_error("Permission")
+    revogada = {"role": p.role, "resource": p.resource, "action": p.action}
     await session.delete(p)
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="permission",
+        action="delete",
+        resource_id=permission_id,
+        payload=revogada,
+    )
     await session.commit()
     return {"success": True}
 
@@ -3256,9 +3632,7 @@ async def get_settings(
     session: AsyncSession = Depends(get_session),
 ):
     """Get gym settings."""
-    result = await session.execute(
-        select(GymSettingsModel).where(GymSettingsModel.gym_id == tenant_ctx.gym_id)
-    )
+    result = await session.execute(select(GymSettingsModel).where(GymSettingsModel.gym_id == tenant_ctx.gym_id))
     row = result.scalar_one_or_none()
     if not row:
         return GymSettingsResponse(
@@ -3282,15 +3656,13 @@ async def update_settings(
     session: AsyncSession = Depends(get_session),
 ):
     """Update gym settings."""
-    result = await session.execute(
-        select(GymSettingsModel).where(GymSettingsModel.gym_id == tenant_ctx.gym_id)
-    )
+    result = await session.execute(select(GymSettingsModel).where(GymSettingsModel.gym_id == tenant_ctx.gym_id))
     row = result.scalar_one_or_none()
     if row:
         row.unit_system = body.unit_system
         row.language = body.language
         row.notifications_enabled = body.notifications_enabled
-        row.updated_at = datetime.utcnow()
+        row.updated_at = utc_now_naive()
     else:
         row = GymSettingsModel(
             id=f"gset_{uuid.uuid4().hex[:10]}",
@@ -3301,6 +3673,15 @@ async def update_settings(
         )
         session.add(row)
 
+    await _write_audit_log(
+        session,
+        actor_user_id=_ator(tenant_ctx),
+        gym_id=tenant_ctx.gym_id,
+        resource_type="gym_settings",
+        action="update",
+        resource_id=row.id,
+        payload=body.model_dump(),
+    )
     await session.commit()
     await session.refresh(row)
     return GymSettingsResponse(
@@ -3317,18 +3698,19 @@ async def get_global_metrics(
     session: AsyncSession = Depends(get_session),
 ):
     """Get global metrics for the gym."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     # Active members
     active_result = await session.execute(
-        select(func.count()).select_from(GymMembershipModel)
+        select(func.count())
+        .select_from(GymMembershipModel)
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
+        .where(GymMembershipModel.is_active.is_(True))
     )
     active_members = active_result.scalar() or 0
 
     # Workouts this week
-    week_start = now - timedelta(days=now.weekday())
+    week_start = _period_start("weekly", now)
     workouts_result = await session.execute(
         select(func.count(WorkoutSessionModel.id))
         .join(UserModel, WorkoutSessionModel.user_id == UserModel.id)
@@ -3338,13 +3720,35 @@ async def get_global_metrics(
     )
     workouts_week = workouts_result.scalar() or 0
 
-    # Revenue (placeholder — would need subscription tracking)
-    revenue = 0.0
+    # Receita do mês corrente: soma das faturas efetivamente pagas por quem é
+    # membro desta academia. Era `0.0` fixo, com um comentário dizendo que
+    # faltava acompanhar assinatura — e o dashboard exibia esse zero como se
+    # fosse a receita real da academia.
+    #
+    # O vínculo é pela associação, não por uma coluna na fatura: `invoices`
+    # tem `gym_id`, mas nem o checkout nem a contratação de consultoria o
+    # preenchem, então somar por ele daria zero de novo. Só entra `paid`: o
+    # que está `pending` é cobrança emitida, não dinheiro recebido.
+    inicio_do_mes = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    receita_result = await session.execute(
+        select(func.coalesce(func.sum(InvoiceModel.amount_cents), 0))
+        .select_from(InvoiceModel)
+        .join(GymMembershipModel, InvoiceModel.user_id == GymMembershipModel.user_id)
+        .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
+        .where(InvoiceModel.status == "paid")
+        .where(InvoiceModel.paid_at >= inicio_do_mes)
+    )
+    revenue = round((receita_result.scalar() or 0) / 100, 2)
 
     return {
         "active_members": active_members,
         "workouts_this_week": workouts_week,
         "estimated_revenue": revenue,
+        # Continuam zerados, e agora está dito por quê: `churn_rate` depende de
+        # uma definição de evasão que o produto ainda não fixou (quantos dias
+        # sem treinar contam?), e `nps_score` depende de uma pesquisa que não
+        # existe. Calcular qualquer coisa aqui seria inventar número para a
+        # academia decidir em cima.
         "churn_rate": 0.0,
         "nps_score": 0,
     }
@@ -3363,11 +3767,8 @@ async def generate_leaderboard_snapshot(
     session: AsyncSession = Depends(get_session),
 ):
     """Generate and persist leaderboard snapshot for the active gym and period."""
-    now = datetime.utcnow()
-    if period == "weekly":
-        cutoff = now - timedelta(days=now.weekday())
-    else:
-        cutoff = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    now = utc_now_naive()
+    cutoff = _period_start(period, now)
 
     subquery = (
         select(
@@ -3377,48 +3778,57 @@ async def generate_leaderboard_snapshot(
             func.count(WorkoutSessionModel.id).label("session_count"),
         )
         .join(GymMembershipModel, UserModel.id == GymMembershipModel.user_id)
-        .join(SocialPreferenceModel, and_(
-            SocialPreferenceModel.user_id == UserModel.id,
-            SocialPreferenceModel.gym_id == tenant_ctx.gym_id,
-        ))
-        .outerjoin(WorkoutSessionModel, and_(
-            WorkoutSessionModel.user_id == UserModel.id,
-            WorkoutSessionModel.started_at >= cutoff,
-        ))
+        .join(
+            SocialPreferenceModel,
+            and_(
+                SocialPreferenceModel.user_id == UserModel.id,
+                SocialPreferenceModel.gym_id == tenant_ctx.gym_id,
+            ),
+        )
+        .outerjoin(
+            WorkoutSessionModel,
+            and_(
+                WorkoutSessionModel.user_id == UserModel.id,
+                WorkoutSessionModel.started_at >= cutoff,
+            ),
+        )
         .where(GymMembershipModel.gym_id == tenant_ctx.gym_id)
-        .where(GymMembershipModel.is_active == True)
-        .where(SocialPreferenceModel.ranking_opt_in == True)
+        .where(GymMembershipModel.is_active.is_(True))
+        .where(SocialPreferenceModel.ranking_opt_in.is_(True))
         .group_by(UserModel.id, UserModel.name)
         .subquery()
     )
 
+    score_column = _leaderboard_score(subquery.c.total_volume)
     result = await session.execute(
         select(
             subquery.c.user_id,
             subquery.c.user_name,
-            func.least(subquery.c.total_volume, LEADERBOARD_CAP_KG).label("score"),
+            score_column,
             subquery.c.total_volume.label("volume_kg"),
             subquery.c.session_count,
         )
-        .order_by(subquery.c.score.desc())
+        .order_by(score_column.desc())
         .limit(50)
     )
     rows = result.all()
 
     for i, row in enumerate(rows):
-        session.add(LeaderboardSnapshotModel(
-            id=f"lbs_{uuid.uuid4().hex[:12]}",
-            gym_id=tenant_ctx.gym_id,
-            period=period,
-            user_id=row.user_id,
-            user_name=row.user_name,
-            score=float(row.score or 0),
-            position=i + 1,
-            volume_kg=float(row.volume_kg or 0),
-            session_count=int(row.session_count or 0),
-            snapshot_date=now,
-            created_at=now,
-        ))
+        session.add(
+            LeaderboardSnapshotModel(
+                id=f"lbs_{uuid.uuid4().hex[:12]}",
+                gym_id=tenant_ctx.gym_id,
+                period=period,
+                user_id=row.user_id,
+                user_name=row.user_name,
+                score=float(row.score or 0),
+                position=i + 1,
+                volume_kg=float(row.volume_kg or 0),
+                session_count=int(row.session_count or 0),
+                snapshot_date=now,
+                created_at=now,
+            )
+        )
 
     await session.commit()
 
@@ -3441,7 +3851,9 @@ async def generate_leaderboard_snapshot(
             "user_id": top_entry.user_id,
             "user_name": top_entry.user_name,
             "score": round(float(top_entry.score or 0), 1),
-        } if top_entry else None,
+        }
+        if top_entry
+        else None,
     }
 
 
@@ -3451,7 +3863,7 @@ async def get_ops_insights(
     session: AsyncSession = Depends(get_session),
 ):
     """Operational cockpit metrics for dashboard management."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
     gym_user_ids = await _get_gym_user_ids(tenant_ctx, session)
 
     # 1) Consultations: funnel + response SLA
@@ -3463,16 +3875,20 @@ async def get_ops_insights(
     consultation_ids: list[str] = []
     professional_by_consultation: dict[str, str] = {}
     for consultation in consultations:
-        normalized_status = _normalize_consultation_status(consultation.status)
+        normalized_status = normalize_consultation_status(consultation.status)
         status_funnel[normalized_status] = status_funnel.get(normalized_status, 0) + 1
         consultation_ids.append(consultation.id)
         professional_by_consultation[consultation.id] = consultation.professional_user_id
 
-    messages_result = await session.execute(
-        select(ConsultationMessageModel)
-        .where(ConsultationMessageModel.consultation_id.in_(consultation_ids))
-        .order_by(ConsultationMessageModel.consultation_id, ConsultationMessageModel.created_at)
-    ) if consultation_ids else None
+    messages_result = (
+        await session.execute(
+            select(ConsultationMessageModel)
+            .where(ConsultationMessageModel.consultation_id.in_(consultation_ids))
+            .order_by(ConsultationMessageModel.consultation_id, ConsultationMessageModel.created_at)
+        )
+        if consultation_ids
+        else None
+    )
     messages = messages_result.scalars().all() if messages_result else []
 
     by_consultation: dict[str, list[ConsultationMessageModel]] = {}
@@ -3498,9 +3914,9 @@ async def get_ops_insights(
 
         first_prof_reply = next(
             (
-                m for m in msgs
-                if m.sender_user_id == professional_user_id
-                and m.created_at > first_client_msg.created_at
+                m
+                for m in msgs
+                if m.sender_user_id == professional_user_id and m.created_at > first_client_msg.created_at
             ),
             None,
         )
@@ -3523,7 +3939,7 @@ async def get_ops_insights(
     profiles_result = await session.execute(
         select(ProfessionalProfileModel).where(
             ProfessionalProfileModel.user_id.in_(gym_user_ids),
-            ProfessionalProfileModel.is_active == True,
+            ProfessionalProfileModel.is_active.is_(True),
         )
     )
     profiles = profiles_result.scalars().all()
@@ -3543,12 +3959,15 @@ async def get_ops_insights(
     weighted_rating_count = 0
     for profile in profiles:
         month = _month_key(profile.created_at)
-        bucket = evolution_map.setdefault(month, {
-            "month": month,
-            "profiles": 0,
-            "rating_avg_sum": 0.0,
-            "rating_count_sum": 0,
-        })
+        bucket = evolution_map.setdefault(
+            month,
+            {
+                "month": month,
+                "profiles": 0,
+                "rating_avg_sum": 0.0,
+                "rating_count_sum": 0,
+            },
+        )
         bucket["profiles"] += 1
         bucket["rating_avg_sum"] += float(profile.rating_avg or 0)
         bucket["rating_count_sum"] += int(profile.rating_count or 0)
@@ -3561,12 +3980,14 @@ async def get_ops_insights(
         row = evolution_map[month]
         profiles_count = int(row["profiles"])
         avg_rating = round(row["rating_avg_sum"] / profiles_count, 2) if profiles_count else 0.0
-        rating_evolution.append({
-            "month": month,
-            "profiles": profiles_count,
-            "rating_avg": avg_rating,
-            "rating_count": int(row["rating_count_sum"]),
-        })
+        rating_evolution.append(
+            {
+                "month": month,
+                "profiles": profiles_count,
+                "rating_avg": avg_rating,
+                "rating_count": int(row["rating_count_sum"]),
+            }
+        )
 
     rating_avg_weighted = round(weighted_rating_total / weighted_rating_count, 2) if weighted_rating_count else 0.0
 
@@ -3577,9 +3998,11 @@ async def get_ops_insights(
     referral_codes = referral_codes_result.scalars().all()
     code_ids = [code.id for code in referral_codes]
 
-    referral_claims_result = await session.execute(
-        select(ReferralClaimModel).where(ReferralClaimModel.referral_code_id.in_(code_ids))
-    ) if code_ids else None
+    referral_claims_result = (
+        await session.execute(select(ReferralClaimModel).where(ReferralClaimModel.referral_code_id.in_(code_ids)))
+        if code_ids
+        else None
+    )
     referral_claims = referral_claims_result.scalars().all() if referral_claims_result else []
 
     generated_count = len(referral_codes)
@@ -3611,9 +4034,7 @@ async def get_ops_insights(
     latest_monthly = latest_monthly_result.scalar_one_or_none()
 
     snapshot_count_result = await session.execute(
-        select(func.count(LeaderboardSnapshotModel.id)).where(
-            LeaderboardSnapshotModel.gym_id == tenant_ctx.gym_id
-        )
+        select(func.count(LeaderboardSnapshotModel.id)).where(LeaderboardSnapshotModel.gym_id == tenant_ctx.gym_id)
     )
     snapshot_count = int(snapshot_count_result.scalar() or 0)
 
@@ -3640,7 +4061,8 @@ async def get_ops_insights(
     )
     privacy_requests = privacy_rows_result.scalars().all()
     overdue_requests = [
-        request for request in privacy_requests
+        request
+        for request in privacy_requests
         if request.status not in ("completed", "rejected") and request.sla_due_at < now
     ]
     privacy_inbox = [

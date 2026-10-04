@@ -1,6 +1,6 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 import '../../../../core/branding/branding_view.dart';
 import '../../../../core/constants/app_constants.dart';
@@ -9,8 +9,8 @@ import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../premium/domain/repositories/premium_repository.dart';
 import '../../../premium/presentation/screens/premium_screen.dart';
-import '../../../workouts/domain/entities/workout_session.dart';
 import '../../../workouts/domain/entities/exercise.dart';
+import '../../../workouts/domain/entities/workout_session.dart';
 
 /// Advanced Statistics Screen — Premium feature.
 class AdvancedStatsScreen extends ConsumerStatefulWidget {
@@ -255,13 +255,11 @@ class _AdvancedStatsScreenState extends ConsumerState<AdvancedStatsScreen> {
           height: 200, child: Center(child: Text('Sem dados')));
     }
 
-    final maxVolume = weeklyData.values.reduce((a, b) => a > b ? a : b);
-
     return SizedBox(
       height: 200,
       child: BarChart(
         BarChartData(
-          gridData: FlGridData(show: false),
+          gridData: const FlGridData(show: false),
           titlesData: FlTitlesData(
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
@@ -283,9 +281,9 @@ class _AdvancedStatsScreenState extends ConsumerState<AdvancedStatsScreen> {
               ),
             ),
             topTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                const AxisTitles(),
             rightTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                const AxisTitles(),
           ),
           borderData: FlBorderData(show: false),
           barGroups: weeklyData.entries
@@ -376,7 +374,7 @@ class _AdvancedStatsScreenState extends ConsumerState<AdvancedStatsScreen> {
               height: 40,
               decoration: BoxDecoration(
                 color: count > 0
-                    ? IronColors.orange.withOpacity(0.2 + count * 0.2)
+                    ? IronColors.orange.withValues(alpha: 0.2 + count * 0.2)
                     : IronColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -449,7 +447,7 @@ class _AdvancedStatsScreenState extends ConsumerState<AdvancedStatsScreen> {
   }
 
   int _getWeekNumber(DateTime date) {
-    final firstDayOfYear = DateTime(date.year, 1, 1);
+    final firstDayOfYear = DateTime(date.year);
     final daysSinceFirstDay = date.difference(firstDayOfYear).inDays;
     return (daysSinceFirstDay / 7).floor();
   }

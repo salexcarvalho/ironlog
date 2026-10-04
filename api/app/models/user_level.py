@@ -1,7 +1,8 @@
 """IronLog API — User level model."""
 
 from datetime import datetime
-from sqlmodel import SQLModel, Field
+
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 

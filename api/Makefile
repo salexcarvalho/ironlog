@@ -138,3 +138,8 @@ staging-gate:
 ## Run privacy retention/anonymization jobs once
 privacy-maintenance:
 	@. venv/bin/activate && python -m app.scripts.privacy_maintenance --run-once
+
+# ── Dependencies ──
+lock: ## Regenerate pinned requirements (needs uv)
+	uv pip compile pyproject.toml --python-version 3.12 -o requirements.lock
+	uv pip compile pyproject.toml --extra dev --python-version 3.12 -o requirements-dev.lock

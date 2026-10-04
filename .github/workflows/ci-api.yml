@@ -88,7 +88,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          cd api && pip install -e ".[dev]"
+          cd api && pip install -r requirements-dev.lock && pip install --no-deps -e .
 
       - name: Run tests with coverage
         run: |
@@ -116,7 +116,7 @@ jobs:
         continue-on-error: true
         run: |
           pip install pip-audit
-          cd api && pip install -e . && pip-audit --skip-editable
+          cd api && pip-audit -r requirements.lock
 
   build-docker:
     name: Build Docker Image

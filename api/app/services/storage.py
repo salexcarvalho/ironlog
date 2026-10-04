@@ -8,6 +8,8 @@ from io import BytesIO
 from minio import Minio
 from minio.error import S3Error
 
+from app.core.logger import logger
+
 try:
     from urllib3.exceptions import HTTPError as _Urllib3HTTPError
 except ImportError:  # pragma: no cover
@@ -61,7 +63,7 @@ class StorageService:
             # Catch MinIO S3 errors and network connectivity errors (including urllib3's
             # MaxRetryError/NewConnectionError) so the app can start when storage is
             # unavailable in dev or CI environments.
-            print(f"Warning: could not ensure storage bucket '{self.bucket}': {e}")
+            logger.warning("could not ensure storage bucket '%s': %s", self.bucket, e)
 
     def upload_file(self, file_content: bytes, filename: str, content_type: str = "image/jpeg") -> str:
         """
@@ -79,7 +81,7 @@ class StorageService:
             return _build_url(unique_name)
 
         except S3Error as e:
-            print(f"Erro ao subir arquivo {filename}: {e}")
+            logger.error("Erro ao subir arquivo %s: %s", filename, e)
             raise e
 
     def upload_to(self, object_name: str, file_content: bytes, content_type: str = "image/jpeg") -> str:
@@ -95,7 +97,7 @@ class StorageService:
             )
             return _build_url(object_name)
         except S3Error as e:
-            print(f"Erro ao subir arquivo para {object_name}: {e}")
+            logger.error("Erro ao subir arquivo para %s: %s", object_name, e)
             raise e
 
     def upload_and_resize(
@@ -148,9 +150,9 @@ class StorageService:
                     urls[suffix] = _build_url(variant_name)
             except ImportError:
                 # Pillow not installed — skip resize, just upload base
-                print("Warning: Pillow not available, skipping resize")
+                logger.warning("Pillow not available, skipping resize")
             except Exception as e:
-                print(f"Warning: Resize failed: {e}")
+                logger.warning("Resize failed: %s", e)
 
         return urls
 
@@ -195,7 +197,7 @@ class StorageService:
                 self.client.remove_object(self.bucket, obj.object_name)
                 deleted += 1
         except S3Error as e:
-            print(f"Erro ao deletar prefixo {prefix}: {e}")
+            logger.error("Erro ao deletar prefixo %s: %s", prefix, e)
         return deleted
 
     def delete_file(self, object_name: str):
@@ -207,7 +209,7 @@ class StorageService:
 
             self.client.remove_object(self.bucket, object_name)
         except S3Error as e:
-            print(f"Erro ao remover o arquivo {object_name}: {e}")
+            logger.error("Erro ao remover o arquivo %s: %s", object_name, e)
 
 
 storage = StorageService()

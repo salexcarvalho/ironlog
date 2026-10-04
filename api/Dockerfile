@@ -10,10 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy dependency files
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md requirements.lock ./
 
-# Install Python dependencies
-RUN pip install --no-cache-dir --prefix=/install .
+# Install pinned dependencies (reproducible builds); regenerate with `make lock`
+RUN pip install --no-cache-dir --prefix=/install -r requirements.lock
 
 # ── Stage 2: Production ──
 FROM python:3.12-slim AS production

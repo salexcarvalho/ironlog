@@ -18,11 +18,10 @@ dependencies = [
     "psycopg2-binary>=2.9.9",
     "aiosqlite>=0.20.0",
     "alembic>=1.14.0",
-    "sqlmodel>=0.0.22",
+    "sqlmodel>=0.0.22,<0.0.30",  # newer releases break naive-datetime columns
 
-    # Cache & Queue
+    # Cache
     "redis>=5.2.0",
-    "celery>=5.4.0",
 
     # Auth
     "python-jose[cryptography]>=3.3.0",
@@ -39,12 +38,8 @@ dependencies = [
     "slowapi>=0.1.9",
 
     # Storage
-    "boto3>=1.35.0",
     "minio>=7.2.0",
-
-    # AI/ML (Phase 1 base)
-    "scikit-learn>=1.5.0",
-    "numpy>=2.1.0",
+    "pillow>=10.4.0",
 
     # Utilities
     "httpx>=0.27.0",

@@ -7,6 +7,7 @@ These tests verify that:
 4. Inactive memberships are denied.
 """
 
+import asyncio
 import uuid
 
 import pytest
@@ -34,6 +35,16 @@ def _response_data(response):
     return body
 
 
+def _error_payload(body: dict) -> dict:
+    """Return the ``error`` object, unwrapping the response envelope if present."""
+    if "error" in body:
+        return body["error"]
+    detail = (body.get("data") or {}).get("detail")
+    if isinstance(detail, dict):
+        return detail.get("error", {})
+    return {}
+
+
 def _create_user(client: TestClient, name_prefix: str) -> tuple[dict, str]:
     """Register and login a user, return (auth_headers, user_id)."""
     email = f"{name_prefix.lower()}-{uuid.uuid4().hex[:8]}@example.com"
@@ -54,8 +65,27 @@ def _create_user(client: TestClient, name_prefix: str) -> tuple[dict, str]:
     return {"Authorization": f"Bearer {token}"}, user_id
 
 
+_FIXTURE_IDS: dict[str, str] | None = None
+
+
+def _run(coro):
+    """Run a coroutine from a sync test with a private event loop."""
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        loop.close()
+
+
 async def _seed_tenant_fixture():
-    """Create two gyms with separate users for isolation testing."""
+    """Create two gyms with separate users for isolation testing (idempotent)."""
+    global _FIXTURE_IDS
+    if _FIXTURE_IDS is None:
+        _FIXTURE_IDS = await _seed_tenant_fixture_once()
+    return _FIXTURE_IDS
+
+
+async def _seed_tenant_fixture_once():
     async with async_session_factory() as session:
         # Gym A with owner
         gym_a = GymModel(
@@ -77,6 +107,7 @@ async def _seed_tenant_fixture():
         user_a = UserModel(
             id=f"usr_tenant_a_{uuid.uuid4().hex[:8]}",
             name="User Tenant A",
+            password_hash="not-a-real-hash",
             email=f"tenant-a-{uuid.uuid4().hex[:8]}@example.com",
         )
         session.add(user_a)
@@ -85,6 +116,7 @@ async def _seed_tenant_fixture():
         user_b = UserModel(
             id=f"usr_tenant_b_{uuid.uuid4().hex[:8]}",
             name="User Tenant B",
+            password_hash="not-a-real-hash",
             email=f"tenant-b-{uuid.uuid4().hex[:8]}@example.com",
         )
         session.add(user_b)
@@ -119,7 +151,7 @@ async def _seed_tenant_fixture():
 
         # Permissions seed
         for role in ("owner", "manager", "professional", "staff"):
-            session.add(
+            await session.merge(
                 PermissionModel(
                     id=f"perm_{role}_overview_read",
                     role=role,
@@ -127,7 +159,7 @@ async def _seed_tenant_fixture():
                     action="read",
                 )
             )
-            session.add(
+            await session.merge(
                 PermissionModel(
                     id=f"perm_{role}_members_read",
                     role=role,
@@ -137,7 +169,7 @@ async def _seed_tenant_fixture():
             )
         # Write permissions for owner/manager only
         for role in ("owner", "manager"):
-            session.add(
+            await session.merge(
                 PermissionModel(
                     id=f"perm_{role}_members_write",
                     role=role,
@@ -179,7 +211,7 @@ def test_missing_tenant_header_rejected(client: TestClient):
     )
     assert resp.status_code == 400
     body = resp.json()
-    error = body.get("error", {})
+    error = _error_payload(body)
     assert error.get("code") == "MISSING_TENANT"
 
 
@@ -194,31 +226,35 @@ def test_invalid_tenant_access_denied(client: TestClient):
     )
     assert resp.status_code == 403
     body = resp.json()
-    error = body.get("error", {})
+    error = _error_payload(body)
     assert error.get("code") == "TENANT_ACCESS_DENIED"
 
 
 @pytest.mark.asyncio
 async def test_cross_tenant_isolation(client: TestClient):
-    """CRITICAL: User of gym A cannot access gym B data (unless explicitly member)."""
-    # Ensure fixtures exist
-    ids = await _seed_tenant_fixture()
-    user_a_id = ids["user_a_id"]
-    user_b_id = ids["user_b_id"]
+    """CRITICAL: a member of gym A can read gym A but never gym B."""
+    await _seed_tenant_fixture()
 
-    # Login as user A
-    headers_a, _ = _create_user(client, "TenantA")
+    # Fresh user that is an owner of gym A only
+    headers, user_id = _create_user(client, "TenantA")
+    async with async_session_factory() as session:
+        session.add(
+            GymMembershipModel(
+                id=f"gm_isolation_{uuid.uuid4().hex[:8]}",
+                user_id=user_id,
+                gym_id="gym_test_a",
+                role="owner",
+            )
+        )
+        await session.commit()
 
-    # User A tries to access gym B overview (no cross-membership scenario)
-    # We'll test with a fresh user C who only belongs to gym A
-    # For now, verify user A can access gym A
-    resp = client.get(
-        "/api/v1/management/overview",
-        headers={**headers_a, "X-Gym-Id": "gym_test_a"},
-    )
-    assert resp.status_code == 200
-    data = _response_data(resp)
-    assert data["gym"]["id"] == "gym_test_a"
+    own = client.get("/api/v1/management/overview", headers={**headers, "X-Gym-Id": "gym_test_a"})
+    assert own.status_code == 200
+    assert _response_data(own)["gym"]["id"] == "gym_test_a"
+
+    other = client.get("/api/v1/management/overview", headers={**headers, "X-Gym-Id": "gym_test_b"})
+    assert other.status_code == 403
+    assert _error_payload(other.json()).get("code") == "TENANT_ACCESS_DENIED"
 
 
 def test_gym_mismatch_on_members_endpoint(client: TestClient):
@@ -230,9 +266,7 @@ def test_gym_mismatch_on_members_endpoint(client: TestClient):
         nonlocal ids
         ids = await _seed_tenant_fixture()
 
-    import asyncio
-
-    asyncio.get_event_loop().run_until_complete(_get_ids())
+    _run(_get_ids())
 
     # Create a fresh user and give them access to gym A only
     headers, user_id = _create_user(client, "GymMismatch")
@@ -252,9 +286,7 @@ def test_list_user_gyms(client: TestClient):
     async def _seed():
         return await _seed_tenant_fixture()
 
-    import asyncio
-
-    asyncio.get_event_loop().run_until_complete(_seed())
+    _run(_seed())
 
     headers, _ = _create_user(client, "ListGyms")
 

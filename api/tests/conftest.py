@@ -10,11 +10,16 @@ by shared test-client IP address accumulation.
 
 from __future__ import annotations
 
+import os
 import sys
 import types
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+# Relax rate limits for the whole suite (must happen before ``app`` is imported).
+for _name in ("RATE_LIMIT_PER_MINUTE", "AUTH_RATE_LIMIT", "SYNC_RATE_LIMIT", "ADMIN_RATE_LIMIT"):
+    os.environ.setdefault(_name, "100000/minute" if _name != "RATE_LIMIT_PER_MINUTE" else "100000")
 
 # ── Mock MinIO / storage before any app import ──
 
@@ -50,6 +55,28 @@ sys.modules["app.services.storage"] = _storage_module
 
 
 # ── Fixtures ──
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _prepare_database(_mock_minio_session):
+    """Create tables + reference data once, so tests don't depend on running order.
+
+    Several suites use the DB directly (without starting the app lifespan).
+    """
+    import asyncio
+
+    from app.core.database import init_db, seed_core_reference_data
+
+    async def _setup():
+        await init_db()
+        await seed_core_reference_data()
+
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(_setup())
+    finally:
+        loop.close()
+    yield
 
 
 @pytest.fixture()

@@ -7,6 +7,7 @@ can be accessed via the public slug endpoint.
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 import pytest
@@ -38,6 +39,15 @@ def _response_data(response):
     if isinstance(body, dict) and "data" in body:
         return body["data"]
     return body
+
+
+def _run(coro):
+    """Run a coroutine from a sync test without relying on a global event loop."""
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        loop.close()
 
 
 async def _ensure_sonderclub():
@@ -161,7 +171,7 @@ def test_sonderclub_branding_accessible_by_slug(client: TestClient):
     """GET /api/v1/whitelabel/config/sonderclub must return SonderClub branding."""
     import asyncio
 
-    asyncio.get_event_loop().run_until_complete(seed_sonderclub())
+    _run(seed_sonderclub())
 
     response = client.get("/api/v1/whitelabel/config/sonderclub")
     assert response.status_code == 200
@@ -175,7 +185,7 @@ def test_sonderclub_branding_colors_valid_via_api(client: TestClient):
     """Branding colors returned via API must be valid hex values."""
     import asyncio
 
-    asyncio.get_event_loop().run_until_complete(seed_sonderclub())
+    _run(seed_sonderclub())
 
     response = client.get("/api/v1/whitelabel/config/sonderclub")
     assert response.status_code == 200

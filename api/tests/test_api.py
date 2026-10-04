@@ -590,6 +590,8 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
     )
     assert exercises_response.status_code == 200
     exercises = _response_data(exercises_response)
+    if isinstance(exercises, dict):  # paginated response: {"items": [...], "total": ...}
+        exercises = exercises["items"]
     assert isinstance(exercises, list) and exercises
     exercise_id = exercises[0]["id"]
 
@@ -657,6 +659,7 @@ def test_community_template_publish_list_clone_flow(client: TestClient):
 
 def test_marketplace_list_requires_auth(client: TestClient):
     """Marketplace listing must require authenticated user."""
+    client.cookies.clear()  # module-scoped client keeps cookie auth from earlier tests
     response = client.get("/api/v1/marketplace/professionals")
     assert response.status_code in [401, 403]
 
@@ -896,18 +899,21 @@ def test_referral_dashboard_and_redeem_flow(client: TestClient):
 
 def test_premium_status_requires_auth(client: TestClient):
     """Premium status should require authenticated user."""
+    client.cookies.clear()  # module-scoped client keeps cookie auth from earlier tests
     response = client.get("/api/v1/premium/status")
     assert response.status_code in [401, 403]
 
 
 def test_analytics_summary_requires_auth(client: TestClient):
     """Premium analytics endpoints should require authenticated user."""
+    client.cookies.clear()  # module-scoped client keeps cookie auth from earlier tests
     response = client.get("/api/v1/analytics/summary")
     assert response.status_code in [401, 403]
 
 
 def test_plateau_detection_requires_auth(client: TestClient):
     """Plateau detection endpoint should require authenticated user."""
+    client.cookies.clear()  # module-scoped client keeps cookie auth from earlier tests
     response = client.get("/api/v1/analytics/plateau-detection")
     assert response.status_code in [401, 403]
 

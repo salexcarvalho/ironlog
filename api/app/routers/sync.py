@@ -6,7 +6,7 @@ Strategy: last-write-wins with conflict detection.
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -175,6 +175,7 @@ async def _process_delete_op(op, user_id: str, session: AsyncSession) -> SyncedI
 @sync_rate_limit
 async def sync_push(
     request: Request,
+    response: Response,
     data: SyncPushRequest,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
@@ -215,6 +216,7 @@ async def sync_push(
 @sync_rate_limit
 async def sync_pull(
     request: Request,
+    response: Response,
     last_sync_at: str | None = None,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
@@ -283,6 +285,7 @@ async def sync_pull(
 @sync_rate_limit
 async def sync_resolve(
     request: Request,
+    response: Response,
     data: SyncResolveRequest,
     user: UserModel = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),

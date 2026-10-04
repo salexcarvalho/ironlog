@@ -96,9 +96,9 @@ async def get_overview(
 ):
     """Get enhanced dashboard overview with chart data for the current gym."""
     now = datetime.utcnow()
-    week_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    week_start = week_start.replace(day=now.day - now.weekday())  # Monday
-    month_start = week_start.replace(day=1)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = today_start - timedelta(days=now.weekday())  # Monday
+    month_start = today_start.replace(day=1)
 
     # Total and active members
     members_result = await session.execute(

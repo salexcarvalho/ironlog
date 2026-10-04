@@ -11,7 +11,7 @@ import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +59,7 @@ def require_admin_access(
 @admin_rate_limit
 async def admin_list_users(
     request: Request,
+    response: Response,
     limit: int = Query(50, le=500),
     offset: int = Query(0),
     search: str | None = None,
@@ -106,6 +107,7 @@ async def admin_list_users(
 @admin_rate_limit
 async def admin_get_user(
     request: Request,
+    response: Response,
     user_id: str,
     session: AsyncSession = Depends(get_session),
     _: None = Depends(require_admin_access),
@@ -152,6 +154,7 @@ async def admin_get_user(
 @admin_rate_limit
 async def admin_delete_user(
     request: Request,
+    response: Response,
     user_id: str,
     session: AsyncSession = Depends(get_session),
     _: None = Depends(require_admin_access),
@@ -179,6 +182,7 @@ async def admin_delete_user(
 @admin_rate_limit
 async def admin_list_exercises(
     request: Request,
+    response: Response,
     muscle_group: str | None = Query(None),
     modality: str | None = Query(None),
     include_custom: bool = Query(False),
@@ -222,6 +226,7 @@ async def admin_list_exercises(
 @admin_rate_limit
 async def admin_create_exercise(
     request: Request,
+    response: Response,
     name: str,
     muscle_group_id: str,
     modality: str = "strength",
@@ -268,6 +273,7 @@ async def admin_create_exercise(
 @admin_rate_limit
 async def admin_delete_exercise(
     request: Request,
+    response: Response,
     exercise_id: str,
     session: AsyncSession = Depends(get_session),
     _: None = Depends(require_admin_access),
@@ -291,6 +297,7 @@ async def admin_delete_exercise(
 @admin_rate_limit
 async def admin_list_muscle_groups(
     request: Request,
+    response: Response,
     session: AsyncSession = Depends(get_session),
     _: None = Depends(require_admin_access),
 ):
@@ -312,6 +319,7 @@ async def admin_list_muscle_groups(
 @admin_rate_limit
 async def admin_get_metrics(
     request: Request,
+    response: Response,
     session: AsyncSession = Depends(get_session),
     _: None = Depends(require_admin_access),
 ):

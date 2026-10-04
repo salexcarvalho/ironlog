@@ -399,7 +399,7 @@ MINIO_DEFAULT_BUCKET=ironlog-media
 
 ## 11. RELATED DOCUMENTS
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Overall system architecture
-- [DASHBOARD_RESTRUCTURE_PLAN.md](DASHBOARD_RESTRUCTURE_PLAN.md) — Dashboard gamification + branding UI
-- [APP_WHITE_LABEL_PLAN.md](APP_WHITE_LABEL_PLAN.md) — App multi-tenant adaptation
-- [STATUS.md](STATUS.md) — Project progress tracker
+- [ARCHITECTURE.md](ARCHITECTURE_DETAILED.md) — Overall system architecture
+- [DASHBOARD_RESTRUCTURE_PLAN.md](../plans/DASHBOARD_RESTRUCTURE_PLAN.md) — Dashboard gamification + branding UI
+- [APP_WHITE_LABEL_PLAN.md](../plans/APP_WHITE_LABEL_PLAN.md) — App multi-tenant adaptation
+- [STATUS.md](../product/STATUS.md) — Project progress tracker

@@ -351,7 +351,7 @@ useEffect(() => {
 
 ## 8. RELATED DOCUMENTS
 
-- [BRANDING_ARCHITECTURE.md](BRANDING_ARCHITECTURE.md) — Storage and API architecture
+- [BRANDING_ARCHITECTURE.md](../architecture/BRANDING_ARCHITECTURE.md) — Storage and API architecture
 - [APP_WHITE_LABEL_PLAN.md](APP_WHITE_LABEL_PLAN.md) — App multi-tenant adaptation
 - [DASHBOARD_PLAN.md](DASHBOARD_PLAN.md) — Original dashboard plan (historical)
-- [STATUS.md](STATUS.md) — Project progress tracker
+- [STATUS.md](../product/STATUS.md) — Project progress tracker

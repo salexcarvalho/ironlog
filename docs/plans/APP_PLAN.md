@@ -4,7 +4,7 @@
 > **Arquivos:** 70+ arquivos Flutter/Dart
 > **Linhas:** ~16,000+
 
-[📊 Ver STATUS.md para progresso completo](STATUS.md)
+[📊 Ver STATUS.md para progresso completo](../product/STATUS.md)
 [🏢 Ver APP_WHITE_LABEL_PLAN.md para detalhes do white-label](APP_WHITE_LABEL_PLAN.md)
 
 ---

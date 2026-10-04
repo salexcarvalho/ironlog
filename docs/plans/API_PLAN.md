@@ -6,7 +6,7 @@
 > **Status:** ✅ Phase 1-5 Complete | ✅ Hardening P0-P2 | ✅ Dashboard S1-S11
 > **Arquivos:** 50+ arquivos Python | **Última atualização:** 2026-04-10
 >
-> [📊 Ver STATUS.md para progresso detalhado](STATUS.md)
+> [📊 Ver STATUS.md para progresso detalhado](../product/STATUS.md)
 
 ---
 

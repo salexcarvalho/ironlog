@@ -4,13 +4,10 @@
 
 O aplicativo mais simples e rápido para registrar treinos de musculação. Sem burocracia, sem complicação. Abriu, registrou.
 
-[![Phase 1](https://img.shields.io/badge/Phase%201-MVP%20Complete-success)](STATUS.md)
-[![Phase 2](https://img.shields.io/badge/Phase%202-Retention%20Complete-success)](STATUS.md)
-[![Phase 3](https://img.shields.io/badge/Phase%203-Premium%20Complete-success)](STATUS.md)
-[![Phase 4](https://img.shields.io/badge/Phase%204-Growth%20Complete-success)](STATUS.md)
-[![Phase 5](https://img.shields.io/badge/Phase%205-MicroSaaS%20Complete-success)](STATUS.md)
-[![Hardening](https://img.shields.io/badge/API%20Hardening-P0--P2%20Complete-success)](STATUS.md)
-[![Dashboard](https://img.shields.io/badge/Dashboard-S1--S11%20Complete-success)](DASHBOARD_UPDATE_PLAN.md)
+[![CI API](https://github.com/salexcarvalho/ironlog/actions/workflows/ci-api.yml/badge.svg)](https://github.com/salexcarvalho/ironlog/actions/workflows/ci-api.yml)
+[![CI App](https://github.com/salexcarvalho/ironlog/actions/workflows/ci-app.yml/badge.svg)](https://github.com/salexcarvalho/ironlog/actions/workflows/ci-app.yml)
+[![CI Dashboard](https://github.com/salexcarvalho/ironlog/actions/workflows/ci-dashboard.yml/badge.svg)](https://github.com/salexcarvalho/ironlog/actions/workflows/ci-dashboard.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ---
 
@@ -20,7 +17,7 @@ O aplicativo mais simples e rápido para registrar treinos de musculação. Sem 
 |------------|-----------|--------|------|
 | **App Mobile** | Flutter + Riverpod + Drift | ✅ Phase 1-5 completa | [app/README.md](app/README.md) |
 | **API Backend** | FastAPI + PostgreSQL + Redis | ✅ Phase 1-5 + Hardening + Dashboard S1-S11 (código) | [api/README.md](api/README.md) |
-| **Dashboard Web** | Vite + React + TypeScript (25 módulos) | ✅ S1-S11 completo (código) | [DASHBOARD_UPDATE_PLAN.md](DASHBOARD_UPDATE_PLAN.md) |
+| **Dashboard Web** | Vite + React + TypeScript (25 módulos) | ✅ S1-S11 completo (código) | [DASHBOARD_UPDATE_PLAN.md](docs/plans/DASHBOARD_UPDATE_PLAN.md) |
 | **Docker** | Compose + Multi-stage (API + Dashboard separados) | ✅ Dev + Prod | [api/README.md](api/README.md#-docker) |
 
 ---
@@ -93,14 +90,15 @@ make db-migrate       # Roda migrations
 
 | Documento | Descrição |
 |-----------|-----------|
-| [📋 PRD](PDR.md) | Product Requirements Document |
-| [📱 APP Plan](APP_PLAN.md) | App completo: telas, stack, features |
-| [🔌 API Plan](API_PLAN.md) | Backend: endpoints, IA, scaling |
-| [🏗️ Architecture](ARCHITECTURE.md) | Clean Architecture, patterns, ADRs |
-| [📊 Status Tracker](STATUS.md) | Phase progress & metrics |
-| [📋 GAP Analysis](GAP_ANALYSIS.md) | Planos vs Implementação |
-| [🧭 Dashboard Plan](DASHBOARD_PLAN.md) | Plano mestre 90 dias (web gestão + LGPD) |
-| [📐 Specs](SPECS.md) | Especificações técnicas detalhadas |
+| [📋 PRD](docs/product/PDR.md) | Product Requirements Document |
+| [📱 APP Plan](docs/plans/APP_PLAN.md) | App completo: telas, stack, features |
+| [🔌 API Plan](docs/plans/API_PLAN.md) | Backend: endpoints, IA, scaling |
+| [🏗️ Architecture](docs/architecture/ARCHITECTURE_DETAILED.md) | Clean Architecture, patterns, ADRs |
+| [📊 Status Tracker](docs/product/STATUS.md) | Phase progress & metrics |
+| [📋 GAP Analysis](docs/product/GAP_ANALYSIS.md) | Planos vs Implementação |
+| [🧭 Dashboard Plan](docs/plans/DASHBOARD_PLAN.md) | Plano mestre 90 dias (web gestão + LGPD) |
+| [📐 Specs](docs/product/SPECS.md) | Especificações técnicas detalhadas |
+| [🧱 Visão geral da arquitetura](docs/architecture/OVERVIEW.md) | Resumo da arquitetura |
 | [📱 App README](app/README.md) | Setup, estrutura, features do app |
 | [🔌 API README](api/README.md) | Setup, endpoints, Docker, admin |
 
@@ -315,7 +313,7 @@ Phase 5: ████████████████████ 100% ✅ C
 
 **Trilha Dashboard & Compliance:** implementação concluída em código, com go-live ainda pendente.
 
-Ver [STATUS.md](STATUS.md) para detalhes completos.
+Ver [STATUS.md](docs/product/STATUS.md) para detalhes completos.
 
 ---
 
@@ -364,7 +362,7 @@ make test-run                 # Roda pytest
 
 ## 📄 License
 
-MIT License — see LICENSE file.
+MIT License — see [LICENSE](LICENSE). Vulnerabilidades: veja [SECURITY.md](SECURITY.md). Histórico: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

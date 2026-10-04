@@ -575,8 +575,8 @@ Add MinIO vars (see `BRANDING_ARCHITECTURE.md`).
 
 ## 14. RELATED DOCUMENTS
 
-- [BRANDING_ARCHITECTURE.md](BRANDING_ARCHITECTURE.md) — Storage and API architecture
+- [BRANDING_ARCHITECTURE.md](../architecture/BRANDING_ARCHITECTURE.md) — Storage and API architecture
 - [DASHBOARD_RESTRUCTURE_PLAN.md](DASHBOARD_RESTRUCTURE_PLAN.md) — Dashboard UI restructure
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Overall system architecture
+- [ARCHITECTURE.md](../architecture/ARCHITECTURE_DETAILED.md) — Overall system architecture
 - [APP_PLAN.md](APP_PLAN.md) — App feature plan
-- [STATUS.md](STATUS.md) — Project progress tracker
+- [STATUS.md](../product/STATUS.md) — Project progress tracker

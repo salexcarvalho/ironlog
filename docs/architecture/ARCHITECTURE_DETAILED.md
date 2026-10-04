@@ -5,10 +5,10 @@
 > **Status:** ✅ Fases 1-5 completas | ✅ Hardening API P0-P2 | ✅ Dashboard & Compliance implementado | ✅ Branding/White-Label/Gamificação implementados | 🚧 Go-live
 > **Audience:** Engineering Team
 
-[📊 Ver STATUS.md para progresso completo](STATUS.md)
+[📊 Ver STATUS.md para progresso completo](../product/STATUS.md)
 [🎨 Ver BRANDING_ARCHITECTURE.md para identidade visual](BRANDING_ARCHITECTURE.md)
-[🏢 Ver APP_WHITE_LABEL_PLAN.md para multi-tenant app](APP_WHITE_LABEL_PLAN.md)
-[📊 Ver DASHBOARD_RESTRUCTURE_PLAN.md para reestruturação do dashboard](DASHBOARD_RESTRUCTURE_PLAN.md)
+[🏢 Ver APP_WHITE_LABEL_PLAN.md para multi-tenant app](../plans/APP_WHITE_LABEL_PLAN.md)
+[📊 Ver DASHBOARD_RESTRUCTURE_PLAN.md para reestruturação do dashboard](../plans/DASHBOARD_RESTRUCTURE_PLAN.md)
 
 ---
 
@@ -1348,7 +1348,7 @@ Runtime:    GET /branding/public/{slug} → Remote branding config
 Fallback:   IronBranding defaults (central mode)
 ```
 
-See [APP_WHITE_LABEL_PLAN.md](APP_WHITE_LABEL_PLAN.md) for full details.
+See [APP_WHITE_LABEL_PLAN.md](../plans/APP_WHITE_LABEL_PLAN.md) for full details.
 
 ### 17.3 Asset Storage (MinIO)
 

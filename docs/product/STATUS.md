@@ -263,12 +263,12 @@ Status: **Código completo**. Python, Dart e TypeScript compilam sem erros.
 
 ## 🔗 Links úteis
 
-- [README.md](README.md)
-- [app/README.md](app/README.md)
-- [api/README.md](api/README.md)
+- [README.md](../../README.md)
+- [app/README.md](../../app/README.md)
+- [api/README.md](../../api/README.md)
 - [GAP_ANALYSIS.md](GAP_ANALYSIS.md)
-- [DASHBOARD_PLAN.md](DASHBOARD_PLAN.md)
-- [DASHBOARD_RESTRUCTURE_PLAN.md](DASHBOARD_RESTRUCTURE_PLAN.md)
-- [BRANDING_ARCHITECTURE.md](BRANDING_ARCHITECTURE.md)
-- [APP_WHITE_LABEL_PLAN.md](APP_WHITE_LABEL_PLAN.md)
-- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [DASHBOARD_PLAN.md](../plans/DASHBOARD_PLAN.md)
+- [DASHBOARD_RESTRUCTURE_PLAN.md](../plans/DASHBOARD_RESTRUCTURE_PLAN.md)
+- [BRANDING_ARCHITECTURE.md](../architecture/BRANDING_ARCHITECTURE.md)
+- [APP_WHITE_LABEL_PLAN.md](../plans/APP_WHITE_LABEL_PLAN.md)
+- [ARCHITECTURE.md](../architecture/ARCHITECTURE_DETAILED.md)

@@ -1,0 +1,8 @@
+{
+  "ENABLE_CLOUD_SYNC": "true",
+  "API_BASE_URL": "http://10.0.2.2:9500",
+  "API_AUTH_TOKEN": "<token-de-desenvolvimento>",
+  "API_SYNC_PREMIUM": "true",
+  "USE_REVENUECAT": "false",
+  "REVENUECAT_API_KEY": "<revenuecat-public-sdk-key>"
+}

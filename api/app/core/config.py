@@ -6,6 +6,15 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+_INSECURE_SECRET_KEYS = {
+    "",
+    "dev-secret-key-change-in-production",
+    "change-me-to-random-string-in-production",
+}
+_INSECURE_MINIO_SECRETS = {"", "minioadmin", "minioadmin123"}
+_INSECURE_SEED_PASSWORDS = {"", "ChangeMe123!", "Teste@123", "SonderClub@2025"}
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment / .env file."""
 
@@ -71,8 +80,8 @@ class Settings(BaseSettings):
     seed_dashboard_gym_name: str = "IronLog HQ"
     seed_dashboard_gym_slug: str = "ironlog-hq"
     seed_dashboard_admin_name: str = "Admin Geral"
-    seed_dashboard_admin_email: str = "salexcarvalho@gmail.com"
-    seed_dashboard_admin_password: str = "Teste@123"
+    seed_dashboard_admin_email: str = "admin@ironlog.local"
+    seed_dashboard_admin_password: str = "ChangeMe123!"
 
     # ── SonderClub White-label Seed ──
     seed_sonderclub_enabled: bool = False
@@ -80,7 +89,7 @@ class Settings(BaseSettings):
     seed_sonderclub_gym_slug: str = "sonderclub"
     seed_sonderclub_admin_name: str = "Admin SonderClub"
     seed_sonderclub_admin_email: str = "admin@sonderclub.com"
-    seed_sonderclub_admin_password: str = "SonderClub@2025"
+    seed_sonderclub_admin_password: str = "ChangeMe123!"
     seed_sonderclub_app_name: str = "SonderClub Training"
     seed_sonderclub_primary_color: str = "#1A1A2E"
     seed_sonderclub_secondary_color: str = "#E94560"
@@ -102,8 +111,18 @@ class Settings(BaseSettings):
 
     # ── CORS ──
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8080"]
+    cors_allow_methods: list[str] = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    cors_allow_headers: list[str] = [
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "X-CSRF-Token",
+        "X-Tenant-ID",
+        "X-Gym-ID",
+        "X-Request-ID",
+    ]
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "cors_allow_methods", "cors_allow_headers", mode="before")
     @classmethod
     def parse_cors_origins(cls, v):
         """Parse CORS origins from JSON string or keep as list."""
@@ -206,6 +225,16 @@ class Settings(BaseSettings):
         """Enforce safer defaults on production-like environments."""
         env = self.app_env.strip().lower()
         if env in {"production", "prod"}:
+            if self.debug:
+                raise ValueError("DEBUG must be false in production")
+            if self.secret_key in _INSECURE_SECRET_KEYS or len(self.secret_key) < 32:
+                raise ValueError("SECRET_KEY must be a random value with at least 32 characters in production")
+            if self.minio_access_key == "admin" or self.minio_secret_key in _INSECURE_MINIO_SECRETS:
+                raise ValueError("MINIO_ACCESS_KEY / MINIO_SECRET_KEY must be changed in production")
+            if self.runtime_schema_sync:
+                raise ValueError("RUNTIME_SCHEMA_SYNC must be false in production (use Alembic migrations)")
+            if self.seed_sonderclub_enabled and self.seed_sonderclub_admin_password in _INSECURE_SEED_PASSWORDS:
+                raise ValueError("SEED_SONDERCLUB_ADMIN_PASSWORD must be changed in production")
             if self.auth_cookie_enabled and not self.auth_cookie_secure:
                 raise ValueError(
                     "AUTH_COOKIE_SECURE must be true in production when cookie auth is enabled"
@@ -217,7 +246,7 @@ class Settings(BaseSettings):
                         "CORS_ORIGINS cannot include localhost/127.0.0.1 in production"
                     )
             if self.seed_dashboard_enabled:
-                if self.seed_dashboard_admin_password in {"", "ChangeMe123!"}:
+                if self.seed_dashboard_admin_password in _INSECURE_SEED_PASSWORDS:
                     raise ValueError(
                         "SEED_DASHBOARD_ADMIN_PASSWORD must be changed in production"
                     )

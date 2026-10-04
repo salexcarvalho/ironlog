@@ -92,7 +92,7 @@ O app usa variáveis de ambiente de build (`dart-define`) para bootstrap do sync
 - `API_AUTH_TOKEN` (JWT Bearer)
 - `API_SYNC_PREMIUM` (`true|false`, libera sync no bootstrap local)
 
-Arquivo exemplo: [env/dev.json](/home/salexcarvalho/Pessoal/IronLog/app/env/dev.json)
+Arquivo exemplo: [env/dev.json.example](env/dev.json.example) (copie para `env/dev.json`, que é ignorado pelo git)
 
 Observações de URL:
 - Linux desktop/WSL: `http://localhost:8000`

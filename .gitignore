@@ -143,3 +143,7 @@ ci-results/
 test-results/
 .agent/
 data/
+
+# Flutter dart-define files (may hold tokens) — use *.json.example as template
+app/env/*.json
+!app/env/*.json.example

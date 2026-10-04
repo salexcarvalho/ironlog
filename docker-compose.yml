@@ -82,7 +82,7 @@ services:
       MINIO_SECRET_KEY: minioadmin
       MINIO_BUCKET: ironlog-media
       MINIO_SECURE: "false"
-      JWT_SECRET_KEY: dev-secret-key-change-in-prod
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
       CORS_ORIGINS: "http://localhost:3000,http://localhost:8080,http://localhost:8081"
     ports:
       - "8000:8000"

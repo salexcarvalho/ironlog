@@ -7,7 +7,7 @@ import os
 API_URL = "http://localhost:9500/api/v1"
 
 async def test_superadmin_access():
-    email = "salexcarvalho@gmail.com"
+    email = os.environ.get("SEED_DASHBOARD_ADMIN_EMAIL", "admin@ironlog.local")
     # Note: Password was 'password' or something similar in common local setups.
     # Looking at create_legacy scripts, often it's 'password'
     password = "password123" 

@@ -7,7 +7,7 @@ API_URL = "http://localhost:9501/api/v1"
 
 class IronLogQA:
     def __init__(self):
-        self.admin_email = "salexcarvalho@gmail.com"
+        self.admin_email = os.environ.get("SEED_DASHBOARD_ADMIN_EMAIL", "admin@ironlog.local")
         self.admin_pass = "password123"
         self.control_email = "admin@test.com"
         self.control_pass = "Admin1234!"

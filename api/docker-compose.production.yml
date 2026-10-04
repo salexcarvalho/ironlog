@@ -8,6 +8,11 @@ services:
     environment:
       - DEBUG=false
       - APP_ENV=production
+      - RUNTIME_SCHEMA_SYNC=false # schema is managed by Alembic (`alembic upgrade head`)
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set}
+      - AUTH_COOKIE_SECURE=true
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
     deploy:
       replicas: 2
       resources:

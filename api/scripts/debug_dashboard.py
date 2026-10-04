@@ -1,3 +1,4 @@
+import os
 import asyncio
 import httpx
 from app.core.auth import create_access_token
@@ -9,7 +10,7 @@ from app.models.user import UserModel
 async def debug_management():
     async for session in get_session():
         result = await session.execute(
-            select(UserModel).where(UserModel.email == "salexcarvalho@gmail.com")
+            select(UserModel).where(UserModel.email == os.environ.get("SEED_DASHBOARD_ADMIN_EMAIL", "admin@ironlog.local"))
         )
         user = result.scalar_one_or_none()
         if not user:

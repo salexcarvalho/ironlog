@@ -1,34 +1,37 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthModule } from '../modules/auth/AuthModule'
-import { OverviewModule } from '../modules/overview/OverviewModule'
-import { MembersModule } from '../modules/members/MembersModule'
-import { ExercisesModule } from '../modules/exercises/ExercisesModule'
-import { MuscleGroupsModule } from '../modules/muscle-groups/MuscleGroupsModule'
-import { TemplatesModule } from '../modules/templates/TemplatesModule'
-import { WorkoutLibrary } from '../modules/templates/pages/WorkoutLibrary'
-import { RankingModule } from '../modules/ranking/RankingModule'
-import { ModerationModule } from '../modules/moderation/ModerationModule'
-import { SocialPreferencesModule } from '../modules/preferences/SocialPreferencesModule'
-import { GamificationModule } from '../modules/gamification/GamificationModule'
-import { PrivacyModule } from '../modules/privacy/PrivacyModule'
-import { AuditLogModule } from '../modules/audit/AuditLogModule'
-import { AgendaModule } from '../modules/agenda/AgendaModule'
-import { NoShowModule } from '../modules/noshow/NoShowModule'
-import { BrandingModule } from '../modules/branding/BrandingModule'
-import { ReferralsModule } from '../modules/referrals/ReferralsModule'
-import { PremiumModule } from '../modules/premium/PremiumModule'
-import { SettingsModule } from '../modules/settings/SettingsModule'
-import { MetricsModule } from '../modules/metrics/MetricsModule'
-import { PermissionsModule } from '../modules/permissions/PermissionsModule'
-import { ConsultationsOpsModule } from '../modules/consultations/ConsultationsOpsModule'
-import { MarketplaceOpsModule } from '../modules/marketplace/MarketplaceOpsModule'
-import { SocialOpsModule } from '../modules/social-ops/SocialOpsModule'
-import { ComplianceOpsModule } from '../modules/compliance-ops/ComplianceOpsModule'
-import { DataQualityModule } from '../modules/data-quality/DataQualityModule'
 import { Layout } from '../shared/ui/Layout'
 import { useAuthStore } from '../shared/hooks/useAuthStore'
 import { PermissionRoute } from './PermissionRoute'
+import { LoadingSpinner } from '../shared/ui/components'
+
+// Route-level code splitting: each module is loaded on first navigation.
+const OverviewModule = lazy(() => import('../modules/overview/OverviewModule').then((m) => ({ default: m.OverviewModule })))
+const MembersModule = lazy(() => import('../modules/members/MembersModule').then((m) => ({ default: m.MembersModule })))
+const ExercisesModule = lazy(() => import('../modules/exercises/ExercisesModule').then((m) => ({ default: m.ExercisesModule })))
+const MuscleGroupsModule = lazy(() => import('../modules/muscle-groups/MuscleGroupsModule').then((m) => ({ default: m.MuscleGroupsModule })))
+const TemplatesModule = lazy(() => import('../modules/templates/TemplatesModule').then((m) => ({ default: m.TemplatesModule })))
+const WorkoutLibrary = lazy(() => import('../modules/templates/pages/WorkoutLibrary').then((m) => ({ default: m.WorkoutLibrary })))
+const RankingModule = lazy(() => import('../modules/ranking/RankingModule').then((m) => ({ default: m.RankingModule })))
+const ModerationModule = lazy(() => import('../modules/moderation/ModerationModule').then((m) => ({ default: m.ModerationModule })))
+const SocialPreferencesModule = lazy(() => import('../modules/preferences/SocialPreferencesModule').then((m) => ({ default: m.SocialPreferencesModule })))
+const GamificationModule = lazy(() => import('../modules/gamification/GamificationModule').then((m) => ({ default: m.GamificationModule })))
+const PrivacyModule = lazy(() => import('../modules/privacy/PrivacyModule').then((m) => ({ default: m.PrivacyModule })))
+const AuditLogModule = lazy(() => import('../modules/audit/AuditLogModule').then((m) => ({ default: m.AuditLogModule })))
+const AgendaModule = lazy(() => import('../modules/agenda/AgendaModule').then((m) => ({ default: m.AgendaModule })))
+const NoShowModule = lazy(() => import('../modules/noshow/NoShowModule').then((m) => ({ default: m.NoShowModule })))
+const BrandingModule = lazy(() => import('../modules/branding/BrandingModule').then((m) => ({ default: m.BrandingModule })))
+const ReferralsModule = lazy(() => import('../modules/referrals/ReferralsModule').then((m) => ({ default: m.ReferralsModule })))
+const PremiumModule = lazy(() => import('../modules/premium/PremiumModule').then((m) => ({ default: m.PremiumModule })))
+const SettingsModule = lazy(() => import('../modules/settings/SettingsModule').then((m) => ({ default: m.SettingsModule })))
+const MetricsModule = lazy(() => import('../modules/metrics/MetricsModule').then((m) => ({ default: m.MetricsModule })))
+const PermissionsModule = lazy(() => import('../modules/permissions/PermissionsModule').then((m) => ({ default: m.PermissionsModule })))
+const ConsultationsOpsModule = lazy(() => import('../modules/consultations/ConsultationsOpsModule').then((m) => ({ default: m.ConsultationsOpsModule })))
+const MarketplaceOpsModule = lazy(() => import('../modules/marketplace/MarketplaceOpsModule').then((m) => ({ default: m.MarketplaceOpsModule })))
+const SocialOpsModule = lazy(() => import('../modules/social-ops/SocialOpsModule').then((m) => ({ default: m.SocialOpsModule })))
+const ComplianceOpsModule = lazy(() => import('../modules/compliance-ops/ComplianceOpsModule').then((m) => ({ default: m.ComplianceOpsModule })))
+const DataQualityModule = lazy(() => import('../modules/data-quality/DataQualityModule').then((m) => ({ default: m.DataQualityModule })))
 
 export function App() {
   const { isAuthenticated, loadUser } = useAuthStore()
@@ -38,6 +41,7 @@ export function App() {
   }, [loadUser])
 
   return (
+    <Suspense fallback={<LoadingSpinner />}>
     <Routes>
       <Route path="/login" element={
         isAuthenticated ? <Navigate to="/overview" replace /> : <AuthModule />
@@ -80,5 +84,6 @@ export function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

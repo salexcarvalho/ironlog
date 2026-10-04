@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/services/workout_share_service.dart';
 import '../../../../core/services/pdf_export_service.dart';
+import '../../../../core/services/workout_share_service.dart';
 import '../../../../shared/di/providers.dart';
-import '../../../workouts/domain/entities/workout_session.dart';
 import '../../../workouts/domain/entities/exercise.dart';
+import '../../../workouts/domain/entities/workout_session.dart';
 
 /// Workout Detail Screen — Full breakdown of a completed workout session.
 class WorkoutDetailScreen extends ConsumerWidget {
-  final WorkoutSession session;
 
   const WorkoutDetailScreen({required this.session, super.key});
+  final WorkoutSession session;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,10 +119,10 @@ class WorkoutDetailScreen extends ConsumerWidget {
 }
 
 class _ExerciseDetailCard extends ConsumerWidget {
-  final SessionExercise exercise;
-  final int index;
 
   const _ExerciseDetailCard({required this.exercise, required this.index});
+  final SessionExercise exercise;
+  final int index;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -137,7 +137,7 @@ class _ExerciseDetailCard extends ConsumerWidget {
           margin: const EdgeInsets.only(bottom: IronSpacing.sm),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: groupColor.withOpacity(0.2),
+              backgroundColor: groupColor.withValues(alpha: 0.2),
               child: Icon(Icons.fitness_center, color: groupColor, size: 20),
             ),
             title: Text(exerciseName),

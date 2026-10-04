@@ -1,16 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/config/app_env.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
+import '../../domain/entities/professional.dart';
 
 typedef MarketplaceLoadOverride = Future<List<Map<String, dynamic>>> Function();
 
@@ -36,14 +33,15 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
   String? _error;
   String _selectedSpecialty = 'all';
   String _selectedSort = 'relevance';
-  List<Map<String, dynamic>> _professionals = const [];
+  List<Professional> _professionals = const [];
 
   @override
   void initState() {
     super.initState();
     if (widget.initialProfessionals.isNotEmpty) {
-      _professionals =
-          List<Map<String, dynamic>>.from(widget.initialProfessionals);
+      // As costuras de teste continuam no formato da API — é o que elas
+      // simulam. A conversão para entidade acontece aqui, num lugar só.
+      _professionals = widget.initialProfessionals.map(Professional.fromApi).toList();
       _isLoading = false;
     }
     if (!widget.skipInitialLoad) {
@@ -250,20 +248,12 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     );
   }
 
-  Widget _buildProfessionalCard(Map<String, dynamic> item) {
-    final name = (item['display_name'] ?? 'Profissional').toString();
-    final headline = (item['headline'] ?? '').toString();
-    final city = (item['city'] ?? '').toString();
-    final state = (item['state'] ?? '').toString();
-    final price = item['session_price_brl'];
-    final rating = item['rating_avg'];
-    final specialties = (item['specialties'] as List<dynamic>? ?? const [])
-        .map((s) => s.toString())
-        .toList();
-    final serviceModes = (item['service_modes'] as List<dynamic>? ?? const [])
-        .map((s) => s.toString())
-        .toList();
-    final serviceModeLabel = _serviceModeLabel(serviceModes);
+  Widget _buildProfessionalCard(Professional item) {
+    final name = item.displayName;
+    final headline = item.headline ?? '';
+    final price = item.sessionPriceBrl;
+    final specialties = item.specialties;
+    final serviceModeLabel = _serviceModeLabel(item.serviceModes);
     final primarySpecialty =
         specialties.isNotEmpty ? specialties.first : 'Treino geral';
 
@@ -350,18 +340,21 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                     const Icon(Icons.location_on_outlined, size: 16),
                     const SizedBox(width: 4),
                     Text(
-                      city.isEmpty && state.isEmpty
-                          ? 'Local nao informado'
-                          : city.isNotEmpty && state.isNotEmpty
-                              ? '$city, $state'
-                              : '$city$state',
+                      item.location.isEmpty ? 'Local nao informado' : item.location,
                       style: const TextStyle(color: IronColors.textSecondary),
                     ),
                     const Spacer(),
-                    if (rating is num) ...[
+                    // `hasRating` separa "sem avaliação" de "nota zero":
+                    // exibir "0,0 ★" para quem nunca foi avaliado é pior que
+                    // não exibir nada.
+                    if (item.hasRating) ...[
                       const Icon(Icons.star, size: 16, color: Colors.amber),
                       const SizedBox(width: 4),
-                      Text(rating.toStringAsFixed(1)),
+                      Text(item.ratingAvg.toStringAsFixed(1)),
+                      Text(
+                        ' (${item.ratingCount})',
+                        style: const TextStyle(color: IronColors.textSecondary, fontSize: 12),
+                      ),
                     ],
                   ],
                 ),
@@ -383,18 +376,16 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     );
   }
 
-  void _openDetails(Map<String, dynamic> item) {
+  void _openDetails(Professional item) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (context) {
-        final name = (item['display_name'] ?? 'Profissional').toString();
-        final headline = (item['headline'] ?? '').toString();
-        final bio = (item['bio'] ?? '').toString();
-        final contact = (item['contact_url'] ?? '').toString();
-        final modes = (item['service_modes'] as List<dynamic>? ?? const [])
-            .map((m) => m.toString())
-            .join(', ');
+        final name = item.displayName;
+        final headline = item.headline ?? '';
+        final bio = item.bio ?? '';
+        final contact = item.contactUrl ?? '';
+        final modes = item.serviceModes.join(', ');
 
         return SafeArea(
           child: Padding(
@@ -450,7 +441,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
         final data = await widget.loadOverride!.call();
         if (!mounted) return;
         setState(() {
-          _professionals = data;
+          _professionals = data.map(Professional.fromApi).toList();
           _isLoading = false;
         });
       } catch (e) {
@@ -468,11 +459,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       _error = null;
     });
 
-    final session = ref.read(authSessionProvider);
-    final token = session?.tokens.accessToken.trim() ?? '';
-    final baseUrl = AppEnv.apiBaseUrl.trim();
-
-    if (token.isEmpty || baseUrl.isEmpty) {
+    if (ref.read(authSessionProvider) == null) {
       setState(() {
         _isLoading = false;
         _error = 'Faça login para acessar o marketplace.';
@@ -480,80 +467,27 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       return;
     }
 
-    final params = <String, String>{'limit': '50'};
-    final query = _searchController.text.trim();
-    if (query.isNotEmpty) {
-      params['q'] = query;
-    }
-    if (_selectedSpecialty != 'all') {
-      params['specialty'] = _selectedSpecialty;
-    }
+    // A chamada HTTP vivia aqui dentro, com cópia local de `_buildUri` e
+    // `_headers`. `APP_PLAN.md` §5.1 põe isso na camada de dados.
+    final resultado = await ref.read(marketplaceRepositoryProvider).listProfessionals(
+          query: _searchController.text,
+          specialty: _selectedSpecialty,
+        );
+    if (!mounted) return;
 
-    final uri = _buildUri(baseUrl, '/marketplace/professionals', params);
-    try {
-      final response = await http.get(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-      );
-
-      if (response.statusCode != 200) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _error =
-              'Erro ao carregar profissionais (HTTP ${response.statusCode}).';
-        });
-        return;
-      }
-
-      final decoded = jsonDecode(response.body);
-      final data = _extractList(decoded);
-      if (!mounted) return;
-      setState(() {
-        _professionals = data;
+    resultado.fold(
+      (falha) => setState(() {
         _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
+        _error = falha.message;
+      }),
+      (lista) => setState(() {
+        _professionals = lista;
         _isLoading = false;
-        _error = 'Falha de conexão: $e';
-      });
-    }
+      }),
+    );
   }
 
-  Uri _buildUri(String baseUrl, String path, [Map<String, String>? params]) {
-    var normalized = baseUrl;
-    if (normalized.endsWith('/')) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    final fullPath = normalized.endsWith('/api/v1')
-        ? '$normalized$path'
-        : '$normalized/api/v1$path';
-    return Uri.parse(fullPath).replace(queryParameters: params);
-  }
 
-  List<Map<String, dynamic>> _extractList(dynamic decoded) {
-    if (decoded is Map<String, dynamic>) {
-      final wrapped = decoded['data'];
-      if (wrapped is List) {
-        return wrapped
-            .whereType<Map>()
-            .map((e) => e.cast<String, dynamic>())
-            .toList();
-      }
-    }
-    if (decoded is List) {
-      return decoded
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
-    }
-    return const [];
-  }
 
   String _formatPrice(dynamic rawPrice) {
     if (rawPrice == null) return 'R\$ 0,00';
@@ -569,32 +503,27 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     return formatter.format(amount);
   }
 
-  List<Map<String, dynamic>> get _sortedProfessionals {
-    final list = List<Map<String, dynamic>>.from(_professionals);
+  List<Professional> get _sortedProfessionals {
+    final list = List<Professional>.from(_professionals);
 
     switch (_selectedSort) {
       case 'rating':
-        list.sort((a, b) =>
-            _toNum(b['rating_avg']).compareTo(_toNum(a['rating_avg'])));
+        list.sort((a, b) => b.ratingAvg.compareTo(a.ratingAvg));
         break;
       case 'price_low':
-        list.sort((a, b) => _toNum(a['session_price_brl'])
-            .compareTo(_toNum(b['session_price_brl'])));
+        // Sem preço vai para o fim das duas ordenações: "a partir de R$ 0"
+        // não é o mais barato, é o não informado.
+        list.sort((a, b) => (a.sessionPriceBrl ?? double.infinity)
+            .compareTo(b.sessionPriceBrl ?? double.infinity));
         break;
       case 'price_high':
-        list.sort((a, b) => _toNum(b['session_price_brl'])
-            .compareTo(_toNum(a['session_price_brl'])));
+        list.sort((a, b) => (b.sessionPriceBrl ?? -1).compareTo(a.sessionPriceBrl ?? -1));
         break;
       default:
         break;
     }
 
     return list;
-  }
-
-  double _toNum(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse(value?.toString() ?? '') ?? 0.0;
   }
 
   String? _serviceModeLabel(List<String> modes) {

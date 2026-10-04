@@ -11,10 +11,11 @@ Wraps all responses in the standard format:
 }
 """
 
-import uuid
 import json
 import time
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
+
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -109,7 +110,7 @@ class ResponseEnvelopeMiddleware(BaseHTTPMiddleware):
                 "data": data,
                 "meta": {
                     "requestId": request_id,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "timestamp": datetime.now(UTC).isoformat(),
                     "processTime": f"{process_time:.3f}s",
                 },
             }

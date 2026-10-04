@@ -19,13 +19,22 @@ class IronBranding {
 
   static String premiumNameFor(String appName) => '${_cleanName(appName)} Premium';
 
+  /// Aviso aceito no onboarding e repetido no perfil (`PDR.md` FR-080/081/082).
+  ///
+  /// A última frase dizia "os dados são armazenados localmente no seu
+  /// dispositivo", e isso deixou de ser verdade: no plano Premium o app envia
+  /// os treinos para a conta na nuvem ao fim de cada sessão
+  /// (`CloudBackupService.enviarPendentes`), e nome e e-mail vão para o
+  /// servidor já no cadastro. Consentimento que descreve errado o tratamento
+  /// do dado não vale como consentimento.
   static String disclaimerLongFor(String appName) {
     final name = _cleanName(appName);
     return 'O $name é um aplicativo de registro de treinos e NÃO substitui '
         'orientação profissional. Consulte sempre um profissional de educação '
         'física antes de iniciar qualquer programa de exercícios. Respeite '
-        'seus limites e não execute movimentos que causem dor. Os dados são '
-        'armazenados localmente no seu dispositivo.';
+        'seus limites e não execute movimentos que causem dor. Seus treinos '
+        'ficam salvos no aparelho e, no plano Premium, também são enviados '
+        'para a sua conta na nuvem.';
   }
 
   static String disclaimerShortFor(String appName) {
@@ -49,8 +58,9 @@ class IronBranding {
       'O $appName é um aplicativo de registro de treinos e NÃO substitui '
       'orientação profissional. Consulte sempre um profissional de educação '
       'física antes de iniciar qualquer programa de exercícios. Respeite '
-      'seus limites e não execute movimentos que causem dor. Os dados são '
-      'armazenados localmente no seu dispositivo.';
+      'seus limites e não execute movimentos que causem dor. Seus treinos '
+      'ficam salvos no aparelho e, no plano Premium, também são enviados '
+      'para a sua conta na nuvem.';
 
   static const disclaimerShort =
       'O $appName é um app de registro de treinos e NÃO substitui orientação '
@@ -132,13 +142,21 @@ class IronBrandColors {
   // Text
   static const textPrimary = Color(0xFFFAFAFA);
   static const textSecondary = Color(0xFFB3B3B3);
-  static const textTertiary = Color(0xFF808080);
+  // `PDR.md` NFR-032 pede contraste acima de 4.5:1 (WCAG AA). O #808080 batia
+  // 3.6:1 sobre `surfaceElevated` e 3.9:1 sobre `surfaceCard` — ou seja, texto
+  // ilegível justamente dentro dos cartões, que é onde ele aparece. #929292
+  // sobe para 4.6:1 no pior fundo mantendo o mesmo cinza.
+  static const textTertiary = Color(0xFF929292);
   static const textDisabled = Color(0xFF4D4D4D);
 
   // Status
   static const success = Color(0xFF4CAF50);
   static const warning = Color(0xFFFFC107);
-  static const error = Color(0xFFF44336);
+  // Mesma NFR-032: o vermelho do Material batia 3.9:1 sobre `surfaceElevated` e
+  // 4.2:1 sobre `surfaceCard`. Ele é usado como cor de texto e de ícone, nunca
+  // como preenchimento, então clarear não muda contraste de nada escrito por
+  // cima. #F66358 dá 4.7:1 no pior fundo.
+  static const error = Color(0xFFF66358);
   static const info = Color(0xFF2196F3);
 
   // Muscle group colors

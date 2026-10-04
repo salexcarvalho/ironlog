@@ -57,7 +57,8 @@ export function WorkoutLibrary() {
     },
   })
 
-  const templates = data?.items ?? []
+  // `?? []` devolveria um array novo a cada render, invalidando o useMemo abaixo.
+  const templates = useMemo(() => data?.items ?? [], [data])
   const total = data?.total ?? 0
   const totalPages = data?.total_pages ?? 1
   const safePage = data?.page ?? page

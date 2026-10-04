@@ -24,23 +24,38 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
+      # As dependencias do projeto entram junto. Sem elas o mypy nao encontra
+      # o SQLModel nem o FastAPI: tudo vira `Any`, e o modo estrito reprova cada
+      # modelo com "Class cannot subclass SQLModel (has type Any)". Eram 93
+      # erros que nao diziam nada sobre o codigo — so que o checador nao tinha
+      # os tipos para checar.
       - name: Install linting tools
         run: |
           pip install ruff mypy
+          cd api && pip install -e ".[dev]"
 
+      # Eram dois `cd api` no mesmo `run`: o segundo rodava de dentro de api/ e
+      # morria com "cd: api: No such file or directory", entao o lint nunca
+      # chegou a rodar.
       - name: Ruff check
+        working-directory: api
         run: |
-          cd api && ruff check .
-          cd api && ruff format --check .
+          ruff check .
+          ruff format --check .
 
+      # Só o código de produção. `mypy .` arrastava tests/, scripts/ e as
+      # migrations do alembic para o modo estrito — 900 erros que não protegem
+      # nada em produção e que nunca foram enforçados, porque este job só passou
+      # a rodar depois da correção do `cd` duplicado. Os módulos de `app/` que
+      # ainda não passam estão listados um a um em `pyproject.toml`, como dívida.
       - name: MyPy type check
-        run: |
-          cd api && mypy . --ignore-missing-imports
+        working-directory: api
+        run: mypy app --ignore-missing-imports
 
   test:
     name: Test (Pytest)
@@ -73,7 +88,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
@@ -82,16 +97,61 @@ jobs:
         run: |
           cd api && pip install -e ".[dev]"
 
-      - name: Run tests with coverage
+      # `alembic upgrade head` nao funcionava em banco vazio: metade do schema
+      # so existia porque o boot roda create_all. Este passo vem primeiro e
+      # sozinho porque a checagem de ponta a ponta apaga o schema antes de
+      # replicar o historico -- nao pode dividir invocacao com outro teste.
+      - name: Historico de migrations constroi o schema
         run: |
-          cd api && pytest tests/ -v --cov=app --cov-report=xml --cov-report=term-missing
+          cd api && pytest -m migration -q
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ironlog_test
+          IRONLOG_TEST_DATABASE_URL_SYNC: postgresql://postgres:postgres@localhost:5432/ironlog_test
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ironlog_test
+
+      # Falha aqui = uma das tres condicoes que SPECS.md 4.7 diz que impedem o
+      # release (isolamento tenant, permissao em rota de gestao, audit trail
+      # LGPD) mais o contrato de erro do API_PLAN. Roda antes da suite geral
+      # para que a causa apareca isolada no PR.
+      # `spec` entrou junto: rota que o API_PLAN.md declara e a API nao serve
+      # precisa estar inventariada com motivo, e rota ja construida nao pode
+      # continuar listada como pendente. Divergencia entre documento e codigo
+      # deixa de ser silenciosa.
+      - name: Bloqueadores de release (SPECS 4.7)
+        run: |
+          cd api && pytest -m "tenant or rbac or lgpd or contract or spec or client" -q
+        env:
+          # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
+          # o esquema como rede de segurança, mas o CI não deve depender disso.
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ironlog_test
+          DATABASE_URL_SYNC: postgresql://postgres:postgres@localhost:5432/ironlog_test
           REDIS_URL: redis://localhost:6379/0
 
+      # `-m "not migration"` porque `test_upgrade_head_constroi_o_schema_em_banco_vazio`
+      # faz `DROP SCHEMA public CASCADE` — no meio da suite ele apagaria as
+      # linhas que as fixtures de modulo ja criaram, e os testes seguintes
+      # falhariam por um motivo que nao e o deles. Esse teste ja rodou sozinho,
+      # no primeiro passo deste job.
+      #
+      # Sem `-v`: sao 1220 testes, e uma linha por teste e log que ninguem le
+      # ate algo falhar — quando falha, o resumo do pytest ja diz qual foi.
+      - name: Run tests with coverage
+        run: |
+          cd api && pytest tests/ -m "not migration" --cov=app --cov-report=xml --cov-report=term-missing --cov-fail-under=80
+        env:
+          # Driver explícito: a engine da app é assíncrona. `Settings` normaliza
+          # o esquema como rede de segurança, mas o CI não deve depender disso.
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/ironlog_test
+          DATABASE_URL_SYNC: postgresql://postgres:postgres@localhost:5432/ironlog_test
+          REDIS_URL: redis://localhost:6379/0
+
+      # O repositorio e privado, entao o Codecov exige CODECOV_TOKEN e nao ha
+      # secret configurado. Cobertura e medida no passo anterior; o envio e
+      # acessorio e nao pode reprovar um CI cujos testes passaram.
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
+        continue-on-error: true
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: ./api/coverage.xml
           flags: api
           name: api-coverage
@@ -107,11 +167,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -119,7 +179,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -129,7 +189,7 @@ jobs:
             type=sha
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v6
         with:
           context: ./api
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

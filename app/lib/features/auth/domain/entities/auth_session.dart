@@ -33,16 +33,6 @@ String authProviderKey(AuthProvider provider) {
 }
 
 class AuthUser {
-  final String id;
-  final String name;
-  final String email;
-  final String? avatarUrl;
-  final int weeklyGoal;
-  final String unitSystem;
-  final bool isPremium;
-  final int yearlyGoal;
-  final double? bodyWeightKg;
-  final String role;
 
   const AuthUser({
     required this.id,
@@ -56,16 +46,22 @@ class AuthUser {
     this.bodyWeightKg,
     this.role = 'member',
   });
+  final String id;
+  final String name;
+  final String email;
+  final String? avatarUrl;
+  final int weeklyGoal;
+  final String unitSystem;
+  final bool isPremium;
+  final int yearlyGoal;
+  final double? bodyWeightKg;
+  final String role;
 
   bool get canAccessWhitelabel =>
       role == 'owner' || role == 'manager' || role == 'superuser';
 }
 
 class AuthTokens {
-  final String accessToken;
-  final String refreshToken;
-  final int expiresIn;
-  final DateTime issuedAt;
 
   const AuthTokens({
     required this.accessToken,
@@ -73,18 +69,22 @@ class AuthTokens {
     required this.expiresIn,
     required this.issuedAt,
   });
+  final String accessToken;
+  final String refreshToken;
+  final int expiresIn;
+  final DateTime issuedAt;
 
   DateTime get expiresAt => issuedAt.add(Duration(seconds: expiresIn));
 }
 
 class AuthSession {
-  final AuthUser user;
-  final AuthTokens tokens;
-  final AuthProvider provider;
 
   const AuthSession({
     required this.user,
     required this.tokens,
     required this.provider,
   });
+  final AuthUser user;
+  final AuthTokens tokens;
+  final AuthProvider provider;
 }

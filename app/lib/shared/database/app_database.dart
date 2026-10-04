@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/utils/exercise_icon_tokens.dart';
 
@@ -294,7 +294,7 @@ class AppDatabase extends _$AppDatabase {
               "'ex_worlds_greatest_stretch')",
             );
             await customStatement(
-              "UPDATE exercises SET image_asset = CASE WHEN modality = "
+              'UPDATE exercises SET image_asset = CASE WHEN modality = '
               "'cardio' THEN 'ms:monitor_heart' "
               "WHEN modality = 'hiit' THEN 'ms:sprint' "
               "WHEN modality = 'mobility' THEN 'ms:self_improvement' "
@@ -328,6 +328,31 @@ class AppDatabase extends _$AppDatabase {
         }
       });
     }
+  }
+
+  /// Apaga tudo o que pertence a uma pessoa, preservando os catálogos.
+  ///
+  /// Existe por causa da troca de conta no mesmo aparelho. O logout limpa a
+  /// sessão e não tocava no banco: quem entrasse depois via o histórico, a
+  /// sequência, o nível e as conquistas de quem saiu. Com o envio para a nuvem
+  /// ligado, ficou pior que exibição indevida — os treinos da pessoa anterior
+  /// subiam para a conta de quem entrou.
+  ///
+  /// Grupos musculares, exercícios e o catálogo de conquistas ficam: são dados
+  /// de referência, iguais para todo mundo, e apagá-los só forçaria um novo
+  /// seed.
+  Future<void> limparDadosDoUsuario() async {
+    await transaction(() async {
+      await delete(workoutSessionExercises).go();
+      await delete(workoutSessions).go();
+      await delete(workoutTemplateExercises).go();
+      await delete(workoutTemplates).go();
+      await delete(userAchievements).go();
+      await delete(streaks).go();
+      await delete(userLevels).go();
+      await delete(userProfile).go();
+      await delete(healthDailyMetrics).go();
+    });
   }
 
   /// Seed default achievements, inserting only missing codes.
@@ -394,7 +419,7 @@ class AppDatabase extends _$AppDatabase {
     }
 
     await customStatement(
-      "UPDATE exercises SET image_asset = CASE WHEN modality = "
+      'UPDATE exercises SET image_asset = CASE WHEN modality = '
       "'cardio' THEN 'ms:monitor_heart' "
       "WHEN modality = 'hiit' THEN 'ms:sprint' "
       "WHEN modality = 'mobility' THEN 'ms:self_improvement' "
@@ -478,8 +503,16 @@ class AppDatabase extends _$AppDatabase {
     final query = select(healthDailyMetrics)
       ..where((t) => t.dateDay.equals(day))
       ..orderBy([(t) => OrderingTerm.desc(t.syncedAt)]);
+
+    // Sem usuário, a consulta precisa pedir as linhas SEM usuário — não
+    // "qualquer uma". `HealthSyncScreen._currentUserId()` devolve null quando
+    // não há sessão, e antes disso a tela deslogada recebia os passos de quem
+    // estava logado. Com duas contas no aparelho eram duas linhas no mesmo
+    // dia, e o `getSingleOrNull` abaixo estourava.
     if (userId != null && userId.isNotEmpty) {
       query.where((t) => t.userId.equals(userId));
+    } else {
+      query.where((t) => t.userId.isNull());
     }
     return query.getSingleOrNull();
   }
@@ -491,8 +524,11 @@ class AppDatabase extends _$AppDatabase {
     final query = select(healthDailyMetrics)
       ..orderBy([(t) => OrderingTerm.desc(t.dateDay)])
       ..limit(limit);
+    // Mesma regra da leitura do dia: sem usuário, só as linhas sem usuário.
     if (userId != null && userId.isNotEmpty) {
       query.where((t) => t.userId.equals(userId));
+    } else {
+      query.where((t) => t.userId.isNull());
     }
     return query.get();
   }
@@ -709,19 +745,13 @@ class AppDatabase extends _$AppDatabase {
 }
 
 class _SeedMG {
+  const _SeedMG(this.id, this.name, this.colorHex);
   final String id;
   final String name;
   final String colorHex;
-  const _SeedMG(this.id, this.name, this.colorHex);
 }
 
 class _SeedEx {
-  final String id;
-  final String name;
-  final String muscleGroupId;
-  final String modality;
-  final String trackingType;
-  final String? imageAsset;
 
   const _SeedEx(
     this.id,
@@ -731,16 +761,22 @@ class _SeedEx {
     this.trackingType = 'strength',
     this.imageAsset,
   });
+  final String id;
+  final String name;
+  final String muscleGroupId;
+  final String modality;
+  final String trackingType;
+  final String? imageAsset;
 }
 
 class _SeedAch {
+  const _SeedAch(
+      this.id, this.code, this.name, this.description, this.iconCode);
   final String id;
   final String code;
   final String name;
   final String description;
   final String iconCode;
-  const _SeedAch(
-      this.id, this.code, this.name, this.description, this.iconCode);
 }
 
 // ── Database Connection ──

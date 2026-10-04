@@ -1,4 +1,5 @@
 /// Type aliases used across the app.
+library;
 
 import 'package:dartz/dartz.dart';
 

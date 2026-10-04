@@ -5,8 +5,9 @@ Revises: 004_sprint7_templates
 Create Date: 2026-04-10
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "005_dashboard_mgmt"
 down_revision = "004_sprint7_templates"

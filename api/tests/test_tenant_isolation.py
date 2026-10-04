@@ -14,10 +14,15 @@ from fastapi.testclient import TestClient
 
 pytest.importorskip("sqlmodel")
 
+from conftest import run_async
+
+from app.core.database import async_session_factory
 from app.main import app
-from app.core.database import async_session_factory, init_db
-from app.models.gym import GymModel, GymMembershipModel, PermissionModel
+from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
+from app.services.auth_service import hash_password
+
+pytestmark = pytest.mark.tenant
 
 
 @pytest.fixture(scope="module")
@@ -54,6 +59,10 @@ def _create_user(client: TestClient, name_prefix: str) -> tuple[dict, str]:
     return {"Authorization": f"Bearer {token}"}, user_id
 
 
+# Hashing bcrypt per seeded user is slow and irrelevant here; hash once.
+_SEED_PASSWORD_HASH = hash_password("seedPassword123!")
+
+
 async def _seed_tenant_fixture():
     """Create two gyms with separate users for isolation testing."""
     async with async_session_factory() as session:
@@ -63,7 +72,7 @@ async def _seed_tenant_fixture():
             name="Gym A Test",
             slug="gym-a-test",
         )
-        session.add(gym_a)
+        await session.merge(gym_a)
 
         # Gym B with owner
         gym_b = GymModel(
@@ -71,68 +80,82 @@ async def _seed_tenant_fixture():
             name="Gym B Test",
             slug="gym-b-test",
         )
-        session.add(gym_b)
+        await session.merge(gym_b)
 
         # Create user A (owner of gym A)
         user_a = UserModel(
             id=f"usr_tenant_a_{uuid.uuid4().hex[:8]}",
             name="User Tenant A",
             email=f"tenant-a-{uuid.uuid4().hex[:8]}@example.com",
+            password_hash=_SEED_PASSWORD_HASH,
         )
-        session.add(user_a)
+        await session.merge(user_a)
 
         # Create user B (owner of gym B)
         user_b = UserModel(
             id=f"usr_tenant_b_{uuid.uuid4().hex[:8]}",
             name="User Tenant B",
             email=f"tenant-b-{uuid.uuid4().hex[:8]}@example.com",
+            password_hash=_SEED_PASSWORD_HASH,
         )
-        session.add(user_b)
+        await session.merge(user_b)
 
         # Memberships
-        session.add(GymMembershipModel(
-            id="gm_test_a_owner",
-            user_id=user_a.id,
-            gym_id="gym_test_a",
-            role="owner",
-        ))
-        session.add(GymMembershipModel(
-            id="gm_test_b_owner",
-            user_id=user_b.id,
-            gym_id="gym_test_b",
-            role="owner",
-        ))
+        await session.merge(
+            GymMembershipModel(
+                id="gm_test_a_owner",
+                user_id=user_a.id,
+                gym_id="gym_test_a",
+                role="owner",
+            )
+        )
+        await session.merge(
+            GymMembershipModel(
+                id="gm_test_b_owner",
+                user_id=user_b.id,
+                gym_id="gym_test_b",
+                role="owner",
+            )
+        )
 
         # Cross-membership: user_a also has staff access to gym_b
-        session.add(GymMembershipModel(
-            id="gm_test_a_in_b",
-            user_id=user_a.id,
-            gym_id="gym_test_b",
-            role="staff",
-        ))
+        await session.merge(
+            GymMembershipModel(
+                id="gm_test_a_in_b",
+                user_id=user_a.id,
+                gym_id="gym_test_b",
+                role="staff",
+            )
+        )
 
         # Permissions seed
         for role in ("owner", "manager", "professional", "staff"):
-            session.add(PermissionModel(
-                id=f"perm_{role}_overview_read",
-                role=role,
-                resource="overview",
-                action="read",
-            ))
-            session.add(PermissionModel(
-                id=f"perm_{role}_members_read",
-                role=role,
-                resource="members",
-                action="read",
-            ))
+            await session.merge(
+                PermissionModel(
+                    id=f"perm_{role}_overview_read",
+                    role=role,
+                    resource="overview",
+                    action="read",
+                )
+            )
+            await session.merge(
+                PermissionModel(
+                    id=f"perm_{role}_members_read",
+                    role=role,
+                    resource="members",
+                    action="read",
+                )
+            )
         # Write permissions for owner/manager only
         for role in ("owner", "manager"):
-            session.add(PermissionModel(
-                id=f"perm_{role}_members_write",
-                role=role,
-                resource="members",
-                action="write",
-            ))
+            await session.merge(
+                PermissionModel(
+                    id=f"perm_{role}_members_write",
+                    role=role,
+                    resource="members",
+                    action="write",
+                )
+            )
 
         await session.commit()
 
@@ -186,27 +209,47 @@ def test_invalid_tenant_access_denied(client: TestClient):
     assert error.get("code") == "TENANT_ACCESS_DENIED"
 
 
+async def _grant_membership(user_id: str, gym_id: str, role: str = "owner") -> None:
+    """Give ``user_id`` an active membership in ``gym_id``."""
+    async with async_session_factory() as session:
+        await session.merge(
+            GymMembershipModel(
+                id=f"gm_{gym_id}_{user_id}",
+                user_id=user_id,
+                gym_id=gym_id,
+                role=role,
+            )
+        )
+        await session.commit()
+
+
 @pytest.mark.asyncio
 async def test_cross_tenant_isolation(client: TestClient):
-    """CRITICAL: User of gym A cannot access gym B data (unless explicitly member)."""
-    # Ensure fixtures exist
-    ids = await _seed_tenant_fixture()
-    user_a_id = ids["user_a_id"]
-    user_b_id = ids["user_b_id"]
+    """CRITICAL: a member of gym A can read gym A and cannot read gym B.
 
-    # Login as user A
-    headers_a, _ = _create_user(client, "TenantA")
+    The previous version of this test registered a user with no membership at
+    all and asserted a 200 on gym A, so it passed only if tenant isolation was
+    broken and failed while it worked. It now grants an explicit membership in
+    gym A only, then checks both directions.
+    """
+    await _seed_tenant_fixture()
 
-    # User A tries to access gym B overview (no cross-membership scenario)
-    # We'll test with a fresh user C who only belongs to gym A
-    # For now, verify user A can access gym A
-    resp = client.get(
+    headers, user_id = _create_user(client, "TenantScoped")
+    await _grant_membership(user_id, "gym_test_a", role="owner")
+
+    allowed = client.get(
         "/api/v1/management/overview",
-        headers={**headers_a, "X-Gym-Id": "gym_test_a"},
+        headers={**headers, "X-Gym-Id": "gym_test_a"},
     )
-    assert resp.status_code == 200
-    data = _response_data(resp)
-    assert data["gym"]["id"] == "gym_test_a"
+    assert allowed.status_code == 200, allowed.text
+    assert _response_data(allowed)["gym"]["id"] == "gym_test_a"
+
+    denied = client.get(
+        "/api/v1/management/overview",
+        headers={**headers, "X-Gym-Id": "gym_test_b"},
+    )
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["error"]["code"] == "TENANT_ACCESS_DENIED"
 
 
 def test_gym_mismatch_on_members_endpoint(client: TestClient):
@@ -218,15 +261,14 @@ def test_gym_mismatch_on_members_endpoint(client: TestClient):
         nonlocal ids
         ids = await _seed_tenant_fixture()
 
-    import asyncio
-    asyncio.get_event_loop().run_until_complete(_get_ids())
+    run_async(_get_ids())
 
     # Create a fresh user and give them access to gym A only
     headers, user_id = _create_user(client, "GymMismatch")
 
     # Try to access gym B members with X-Gym-Id set to gym A
     resp = client.get(
-        f"/api/v1/management/gyms/gym_test_b/members",
+        "/api/v1/management/gyms/gym_test_b/members",
         headers={**headers, "X-Gym-Id": "gym_test_a"},
     )
     # Should be 403 (tenant context = gym A, path = gym B)
@@ -235,11 +277,11 @@ def test_gym_mismatch_on_members_endpoint(client: TestClient):
 
 def test_list_user_gyms(client: TestClient):
     """User should see only gyms they have memberships in."""
+
     async def _seed():
         return await _seed_tenant_fixture()
 
-    import asyncio
-    asyncio.get_event_loop().run_until_complete(_seed())
+    run_async(_seed())
 
     headers, _ = _create_user(client, "ListGyms")
 
@@ -255,18 +297,25 @@ def test_list_user_gyms(client: TestClient):
 
 
 def test_create_gym_assigns_owner(client: TestClient):
-    """Creating a gym should assign the creator as owner."""
+    """Creating a gym should assign the creator as owner.
+
+    O slug era fixo. O CI roda dois `pytest` sobre o mesmo banco — primeiro os
+    bloqueadores, depois a suíte inteira — então na segunda passagem o slug já
+    existia e a criação respondia 409. Local nunca aparecia, porque o banco de
+    desenvolvimento é recriado a cada execução.
+    """
     headers, _ = _create_user(client, "CreateGym")
+    slug = f"test-gym-create-{uuid.uuid4().hex[:8]}"
 
     resp = client.post(
         "/api/v1/management/gyms",
         headers=headers,
-        params={"name": "Test Gym Create", "slug": "test-gym-create"},
+        params={"name": "Test Gym Create", "slug": slug},
     )
     assert resp.status_code == 200
     data = _response_data(resp)
     assert data["name"] == "Test Gym Create"
-    assert data["slug"] == "test-gym-create"
+    assert data["slug"] == slug
     assert data["status"] == "active"
 
 
@@ -274,12 +323,13 @@ def test_duplicate_gym_slug_rejected(client: TestClient):
     """Creating a gym with duplicate slug should return 409."""
     headers, _ = _create_user(client, "DupSlug1")
     headers2, _ = _create_user(client, "DupSlug2")
+    slug = f"unique-gym-slug-{uuid.uuid4().hex[:8]}"
 
     # First creation
     resp1 = client.post(
         "/api/v1/management/gyms",
         headers=headers,
-        params={"name": "Unique Gym", "slug": "unique-gym-slug"},
+        params={"name": "Unique Gym", "slug": slug},
     )
     assert resp1.status_code == 200
 
@@ -287,6 +337,6 @@ def test_duplicate_gym_slug_rejected(client: TestClient):
     resp2 = client.post(
         "/api/v1/management/gyms",
         headers=headers2,
-        params={"name": "Different Name", "slug": "unique-gym-slug"},
+        params={"name": "Different Name", "slug": slug},
     )
     assert resp2.status_code == 409

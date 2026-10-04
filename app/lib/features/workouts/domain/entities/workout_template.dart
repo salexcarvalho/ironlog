@@ -1,12 +1,5 @@
 /// Pure domain entity — a workout template.
 class WorkoutTemplate {
-  final String id;
-  final String userId;
-  final String name;
-  final String? description;
-  final List<TemplateExercise> exercises;
-  final DateTime createdAt;
-  final DateTime updatedAt;
 
   const WorkoutTemplate({
     required this.id,
@@ -17,6 +10,13 @@ class WorkoutTemplate {
     required this.createdAt,
     required this.updatedAt,
   });
+  final String id;
+  final String userId;
+  final String name;
+  final String? description;
+  final List<TemplateExercise> exercises;
+  final DateTime createdAt;
+  final DateTime updatedAt;
 
   int get exerciseCount => exercises.length;
 
@@ -43,13 +43,6 @@ class WorkoutTemplate {
 
 /// A single exercise within a template.
 class TemplateExercise {
-  final String id;
-  final String templateId;
-  final String exerciseId;
-  final int orderIndex;
-  final double? defaultWeightKg;
-  final int? defaultReps;
-  final int? defaultSets;
 
   const TemplateExercise({
     required this.id,
@@ -60,6 +53,13 @@ class TemplateExercise {
     this.defaultReps,
     this.defaultSets,
   });
+  final String id;
+  final String templateId;
+  final String exerciseId;
+  final int orderIndex;
+  final double? defaultWeightKg;
+  final int? defaultReps;
+  final int? defaultSets;
 
   TemplateExercise copyWith({
     String? id,

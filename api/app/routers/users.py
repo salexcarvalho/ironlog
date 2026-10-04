@@ -2,16 +2,20 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, Depends, File, UploadFile
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
+from app.core.errors import ERROS_DE_STORAGE, storage_error
+from app.core.uploads import read_validated_image
+from app.models.profile import UpdateProfileRequest, UserProfileResponse, UserStatsResponse
 from app.models.user import UserModel
+from app.models.user_level import UserLevelModel
+from app.models.user_streak import UserStreakModel
 from app.models.workout import WorkoutSessionModel
-from app.models.profile import UserProfileResponse, UpdateProfileRequest, UserStatsResponse
 
 router = APIRouter()
 
@@ -24,27 +28,29 @@ async def get_profile(
     """Get current user profile with real stats."""
     # Query real stats from database
     workout_count = await session.execute(
-        select(func.count(WorkoutSessionModel.id)).where(
-            WorkoutSessionModel.user_id == user.id
-        )
+        select(func.count(WorkoutSessionModel.id)).where(WorkoutSessionModel.user_id == user.id)
     )
     total_workouts = workout_count.scalar() or 0
 
-    total_volume_result = await session.execute(
-        select(func.coalesce(func.sum(WorkoutSessionModel.total_volume_kg), 0)).where(
-            WorkoutSessionModel.user_id == user.id
-        )
-    )
-    total_volume = total_volume_result.scalar() or 0.0
+    # Estes números eram constantes: nível 1, 0 de XP e 0 de sequência para
+    # todo mundo, com um TODO no lugar da consulta. As tabelas existiam —
+    # `user_levels` nunca era escrita por ninguém e `user_streaks` nem
+    # existia. O sync agora as popula (ver `_process_gamification_op`), então
+    # a tela de perfil passa a mostrar a progressão real.
+    level_result = await session.execute(select(UserLevelModel).where(UserLevelModel.user_id == user.id))
+    user_level = level_result.scalar_one_or_none()
 
-    # TODO: fetch real streak and level from gamification tables
+    streak_result = await session.execute(select(UserStreakModel).where(UserStreakModel.user_id == user.id))
+    user_streak = streak_result.scalar_one_or_none()
+
     stats = UserStatsResponse(
         total_workouts=total_workouts,
-        current_streak=0,
-        longest_streak=0,
-        level=1,
-        xp=0,
-        level_title="Iniciante",
+        current_streak=user_streak.current_streak if user_streak else 0,
+        longest_streak=user_streak.longest_streak if user_streak else 0,
+        level=user_level.level if user_level else 1,
+        xp=user_level.xp if user_level else 0,
+        # Conta nova ainda não sincronizou nada; "Iniciante" é o rótulo certo.
+        level_title=(user_level.title if user_level and user_level.title else "Iniciante"),
     )
 
     return UserProfileResponse(
@@ -98,34 +104,17 @@ async def upload_avatar(
 ):
     """Upload user avatar to MinIO and update profile."""
     from app.services.storage import storage as _storage
-    from minio.error import S3Error
 
-    MAX_SIZE = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
-
-    if avatar.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tipo de arquivo inválido. Use JPEG, PNG ou WebP.",
-        )
-
-    file_bytes = await avatar.read()
-    if len(file_bytes) > MAX_SIZE:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Arquivo muito grande. Máximo: 5 MB.",
-        )
+    # Validação comum das rotas de upload do projeto.
+    file_bytes, tipo_do_avatar = await read_validated_image(avatar)
 
     suffix = Path(avatar.filename or "avatar").suffix or ".png"
     object_name = f"avatars/{user.id}{suffix}"
 
     try:
-        avatar_url = _storage.upload_to(object_name, file_bytes, avatar.content_type or "image/png")
-    except S3Error as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao salvar avatar: {exc}",
-        )
+        avatar_url = _storage.upload_to(object_name, file_bytes, tipo_do_avatar)
+    except ERROS_DE_STORAGE as exc:
+        raise storage_error("avatar", exc) from exc
 
     # Update user record
     user.avatar_url = avatar_url

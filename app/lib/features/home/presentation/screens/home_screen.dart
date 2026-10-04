@@ -9,6 +9,7 @@ import '../../../../core/branding/iron_branding.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../premium/domain/repositories/premium_repository.dart';
+import '../../../profile/presentation/screens/notification_settings_screen.dart';
 import '../../../workouts/presentation/screens/active_workout_screen.dart';
 import '../viewmodels/home_viewmodel.dart';
 import '../widgets/weekly_volume_chart.dart';
@@ -125,7 +126,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               IconButton(
                 tooltip: 'Notificações',
                 icon: const Icon(Icons.notifications_outlined),
-                onPressed: () {},
+                // O sino tinha `onPressed: () {}`: apertava e não acontecia
+                // nada. A tela de ajustes de notificação já existe e o perfil
+                // já a abre assim.
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const NotificationSettingsScreen(),
+                  ),
+                ),
               ),
             ],
           ),

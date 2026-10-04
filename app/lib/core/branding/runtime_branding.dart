@@ -10,44 +10,6 @@ import 'brand_assets_manager.dart';
 import 'iron_branding.dart';
 
 class RuntimeBranding {
-  final String appName;
-  final String primaryColorHex;
-  final String secondaryColorHex;
-  final String? logoUrl;
-  final String? supportUrl;
-  final String? onboardingMessage;
-  final String? gymId;
-  final String? gymName;
-  final String? gymSlug;
-
-  // Dashboard assets
-  final String? dashboardLogoUrl;
-  final String? dashboardLogo2xUrl;
-  final String? faviconUrl;
-
-  // App assets
-  final String? appLogoUrl;
-  final String? appLogo2xUrl;
-  final String? appIcon1024Url;
-  final String? appIcon192Url;
-  final String? appIcon512Url;
-  final String? appAdaptiveBgUrl;
-  final String? appAdaptiveFgUrl;
-
-  // Versioning
-  final String brandVersion;
-
-  // Cached local paths (downloaded per brand_version)
-  final String? cachedAppLogoPath;
-  final String? cachedAppLogo2xPath;
-  final String? cachedAppIcon1024Path;
-  final String? cachedAppIcon192Path;
-  final String? cachedAppIcon512Path;
-  final String? cachedAdaptiveBgPath;
-  final String? cachedAdaptiveFgPath;
-  final String? cachedDashboardLogoPath;
-  final String? cachedDashboardLogo2xPath;
-  final String? cachedFaviconPath;
 
   const RuntimeBranding({
     required this.appName,
@@ -89,6 +51,44 @@ class RuntimeBranding {
       secondaryColorHex: '#0B1220',
     );
   }
+  final String appName;
+  final String primaryColorHex;
+  final String secondaryColorHex;
+  final String? logoUrl;
+  final String? supportUrl;
+  final String? onboardingMessage;
+  final String? gymId;
+  final String? gymName;
+  final String? gymSlug;
+
+  // Dashboard assets
+  final String? dashboardLogoUrl;
+  final String? dashboardLogo2xUrl;
+  final String? faviconUrl;
+
+  // App assets
+  final String? appLogoUrl;
+  final String? appLogo2xUrl;
+  final String? appIcon1024Url;
+  final String? appIcon192Url;
+  final String? appIcon512Url;
+  final String? appAdaptiveBgUrl;
+  final String? appAdaptiveFgUrl;
+
+  // Versioning
+  final String brandVersion;
+
+  // Cached local paths (downloaded per brand_version)
+  final String? cachedAppLogoPath;
+  final String? cachedAppLogo2xPath;
+  final String? cachedAppIcon1024Path;
+  final String? cachedAppIcon192Path;
+  final String? cachedAppIcon512Path;
+  final String? cachedAdaptiveBgPath;
+  final String? cachedAdaptiveFgPath;
+  final String? cachedDashboardLogoPath;
+  final String? cachedDashboardLogo2xPath;
+  final String? cachedFaviconPath;
 
   Color get primaryColor =>
       _parseHexColor(primaryColorHex, IronBrandColors.primary);

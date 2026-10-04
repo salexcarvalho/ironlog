@@ -25,3 +25,6 @@ GoogleService-Info.plist
 .env
 linux/
 .flutter-plugins-dependencies
+
+# Cobertura gerada por `flutter test --coverage`
+/coverage/

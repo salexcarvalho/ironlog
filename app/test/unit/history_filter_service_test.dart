@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/features/history/domain/services/history_filter_service.dart';
-import '../../lib/features/workouts/domain/entities/exercise.dart';
-import '../../lib/features/workouts/domain/entities/workout_session.dart';
+import 'package:ironlog/features/history/domain/services/history_filter_service.dart';
+import 'package:ironlog/features/workouts/domain/entities/exercise.dart';
+import 'package:ironlog/features/workouts/domain/entities/workout_session.dart';
 
 void main() {
   group('HistoryFilterService', () {
@@ -11,13 +11,13 @@ void main() {
         id: 'ex_bench',
         name: 'Supino',
         muscleGroupId: 'mg_chest',
-        createdAt: DateTime(2026, 1, 1),
+        createdAt: DateTime(2026),
       ),
       Exercise(
         id: 'ex_row',
         name: 'Remada',
         muscleGroupId: 'mg_back',
-        createdAt: DateTime(2026, 1, 1),
+        createdAt: DateTime(2026),
       ),
     ];
 
@@ -26,9 +26,9 @@ void main() {
         id: 'ws_1',
         userId: 'local',
         name: 'Treino Peito',
-        startedAt: DateTime(2026, 4, 1, 10, 0),
+        startedAt: DateTime(2026, 4, 1, 10),
         exercises: [
-          SessionExercise(
+          const SessionExercise(
             id: 'se_1',
             sessionId: 'ws_1',
             exerciseId: 'ex_bench',
@@ -40,9 +40,9 @@ void main() {
         id: 'ws_2',
         userId: 'local',
         name: 'Treino Costas',
-        startedAt: DateTime(2026, 4, 5, 18, 0),
+        startedAt: DateTime(2026, 4, 5, 18),
         exercises: [
-          SessionExercise(
+          const SessionExercise(
             id: 'se_2',
             sessionId: 'ws_2',
             exerciseId: 'ex_row',
@@ -78,8 +78,8 @@ void main() {
       final result = HistoryFilterService.apply(
         sessions: sessions,
         allExercises: exercises,
-        from: DateTime(2026, 4, 1),
-        to: DateTime(2026, 4, 1),
+        from: DateTime(2026, 4),
+        to: DateTime(2026, 4),
       );
 
       expect(result.length, 1);

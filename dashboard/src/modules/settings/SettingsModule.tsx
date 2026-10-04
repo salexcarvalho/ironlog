@@ -55,8 +55,9 @@ export function SettingsModule() {
 
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-lg space-y-4">
         <div>
-          <label className="block text-xs text-zinc-500 mb-1">Sistema de Unidades</label>
+          <label htmlFor="sistema-de-unidades" className="block text-xs text-zinc-500 mb-1">Sistema de Unidades</label>
           <select
+          id="sistema-de-unidades"
             value={unitSystem}
             onChange={(e) => setUnitSystem(e.target.value)}
             className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white"
@@ -66,8 +67,9 @@ export function SettingsModule() {
           </select>
         </div>
         <div>
-          <label className="block text-xs text-zinc-500 mb-1">Idioma</label>
+          <label htmlFor="idioma" className="block text-xs text-zinc-500 mb-1">Idioma</label>
           <select
+          id="idioma"
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
             className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-white"

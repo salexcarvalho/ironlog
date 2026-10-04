@@ -5,9 +5,6 @@ import '../constants/app_constants.dart';
 
 /// Toast notification shown when an achievement is unlocked.
 class AchievementToast extends StatefulWidget {
-  final String achievementName;
-  final String achievementDescription;
-  final String iconCode;
 
   const AchievementToast({
     required this.achievementName,
@@ -15,6 +12,9 @@ class AchievementToast extends StatefulWidget {
     this.iconCode = 'emoji_events',
     super.key,
   });
+  final String achievementName;
+  final String achievementDescription;
+  final String iconCode;
 
   /// Show the toast overlay.
   static void show(
@@ -58,10 +58,10 @@ class _AchievementToastState extends State<AchievementToast> {
           decoration: BoxDecoration(
             color: IronColors.surfaceElevated,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: IronColors.warning.withOpacity(0.5)),
+            border: Border.all(color: IronColors.warning.withValues(alpha: 0.5)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.3),
+                color: Colors.black.withValues(alpha: 0.3),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -72,7 +72,7 @@ class _AchievementToastState extends State<AchievementToast> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: IronColors.warning.withOpacity(0.2),
+                  color: IronColors.warning.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(

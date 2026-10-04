@@ -208,8 +208,8 @@ class _ReferralsScreenState extends ConsumerState<ReferralsScreen> {
     try {
       final response = await http.get(uri, headers: headers);
       if (response.statusCode != 200) {
-        final i18n = AppI18n.of(context);
         if (!mounted) return;
+        final i18n = AppI18n.of(context);
         setState(() {
           _isLoading = false;
           _error = i18n.t('referrals_load_failed');
@@ -347,13 +347,13 @@ class _ReferralsScreenState extends ConsumerState<ReferralsScreen> {
 }
 
 class _StatItem extends StatelessWidget {
-  final String label;
-  final String value;
 
   const _StatItem({
     required this.label,
     required this.value,
   });
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {

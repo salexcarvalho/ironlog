@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.branding_values import normalize_hex_color, normalize_http_url
 from app.core.database import get_session
 from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
@@ -16,8 +17,6 @@ from app.models.user import UserModel
 from app.models.whitelabel import GymBrandingModel
 
 router = APIRouter()
-
-_HEX_COLOR_REGEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 class UpsertGymBrandingRequest(BaseModel):
@@ -61,15 +60,6 @@ def _normalize_slug(raw: str) -> str:
     return value
 
 
-def _validate_hex(value: str, field_name: str) -> str:
-    if not _HEX_COLOR_REGEX.fullmatch(value):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Invalid {field_name}. Use #RRGGBB format.",
-        )
-    return value.upper()
-
-
 def _serialize_branding(branding: GymBrandingModel) -> dict:
     return {
         "id": branding.id,
@@ -103,7 +93,7 @@ async def get_current_branding(
             .join(GymModel, GymMembershipModel.gym_id == GymModel.id)
             .where(
                 GymMembershipModel.user_id == user.id,
-                GymMembershipModel.is_active == True,
+                GymMembershipModel.is_active.is_(True),
                 GymModel.status == "active",
             )
             .order_by(GymMembershipModel.created_at.asc())
@@ -133,7 +123,7 @@ async def get_current_branding(
         await session.execute(
             select(GymBrandingModel).where(
                 GymBrandingModel.gym_slug == selected_gym.slug,
-                GymBrandingModel.is_active == True,
+                GymBrandingModel.is_active.is_(True),
             )
         )
     ).scalar_one_or_none()
@@ -179,10 +169,16 @@ async def get_my_whitelabel_config(
     session: AsyncSession = Depends(get_session),
 ):
     branding = (
-        await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id)
+        (
+            await session.execute(
+                select(GymBrandingModel)
+                .where(GymBrandingModel.owner_user_id == user.id)
+                .order_by(GymBrandingModel.created_at)
+            )
         )
-    ).scalar_one_or_none()
+        .scalars()
+        .first()
+    )
     return {
         "success": True,
         "data": _serialize_branding(branding) if branding else None,
@@ -202,16 +198,15 @@ async def upsert_my_whitelabel_config(
             detail="gym_slug is invalid after normalization",
         )
 
-    primary = _validate_hex(payload.primary_color_hex.strip(), "primary_color_hex")
-    secondary = _validate_hex(
-        payload.secondary_color_hex.strip(),
-        "secondary_color_hex",
-    )
+    primary = normalize_hex_color(payload.primary_color_hex, field_name="primary_color_hex")
+    secondary = normalize_hex_color(payload.secondary_color_hex, field_name="secondary_color_hex")
+    # Só faltava aqui: as URLs entravam com `.strip()` e mais nada, e saem
+    # por `GET /whitelabel/config/{gym_slug}`, que é público.
+    logo_url = normalize_http_url(payload.logo_url, field_name="logo_url")
+    support_url = normalize_http_url(payload.support_url, field_name="support_url")
 
     slug_owner = (
-        await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.gym_slug == normalized_slug)
-        )
+        await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == normalized_slug))
     ).scalar_one_or_none()
     if slug_owner is not None and slug_owner.owner_user_id != user.id:
         raise HTTPException(
@@ -220,10 +215,16 @@ async def upsert_my_whitelabel_config(
         )
 
     branding = (
-        await session.execute(
-            select(GymBrandingModel).where(GymBrandingModel.owner_user_id == user.id)
+        (
+            await session.execute(
+                select(GymBrandingModel)
+                .where(GymBrandingModel.owner_user_id == user.id)
+                .order_by(GymBrandingModel.created_at)
+            )
         )
-    ).scalar_one_or_none()
+        .scalars()
+        .first()
+    )
 
     if branding is None:
         branding = GymBrandingModel(
@@ -234,11 +235,9 @@ async def upsert_my_whitelabel_config(
             app_name=payload.app_name.strip(),
             primary_color_hex=primary,
             secondary_color_hex=secondary,
-            logo_url=payload.logo_url.strip() if payload.logo_url else None,
-            support_url=payload.support_url.strip() if payload.support_url else None,
-            onboarding_message=payload.onboarding_message.strip()
-            if payload.onboarding_message
-            else None,
+            logo_url=logo_url,
+            support_url=support_url,
+            onboarding_message=payload.onboarding_message.strip() if payload.onboarding_message else None,
             is_active=payload.is_active,
         )
         session.add(branding)
@@ -248,11 +247,9 @@ async def upsert_my_whitelabel_config(
         branding.app_name = payload.app_name.strip()
         branding.primary_color_hex = primary
         branding.secondary_color_hex = secondary
-        branding.logo_url = payload.logo_url.strip() if payload.logo_url else None
-        branding.support_url = payload.support_url.strip() if payload.support_url else None
-        branding.onboarding_message = (
-            payload.onboarding_message.strip() if payload.onboarding_message else None
-        )
+        branding.logo_url = logo_url
+        branding.support_url = support_url
+        branding.onboarding_message = payload.onboarding_message.strip() if payload.onboarding_message else None
         branding.is_active = payload.is_active
         branding.updated_at = utc_now_naive()
 
@@ -271,7 +268,7 @@ async def get_whitelabel_config_by_slug(
         await session.execute(
             select(GymBrandingModel).where(
                 GymBrandingModel.gym_slug == slug,
-                GymBrandingModel.is_active == True,
+                GymBrandingModel.is_active.is_(True),
             )
         )
     ).scalar_one_or_none()

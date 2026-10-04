@@ -1,14 +1,14 @@
 /// Feature flags controlled per tenant mode.
 class TenantFeatures {
-  final bool showAcademySelector;
-  final bool showGlobalRanking;
-  final bool showGlobalChallenges;
 
   const TenantFeatures({
     required this.showAcademySelector,
     required this.showGlobalRanking,
     required this.showGlobalChallenges,
   });
+  final bool showAcademySelector;
+  final bool showGlobalRanking;
+  final bool showGlobalChallenges;
 
   static const central = TenantFeatures(
     showAcademySelector: true,

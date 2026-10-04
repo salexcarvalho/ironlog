@@ -1,9 +1,8 @@
 """IronLog API — Privacy / audit models (LGPD compliance)."""
 
 from datetime import datetime
-from typing import Optional
 
-from sqlmodel import SQLModel, Field
+from sqlmodel import Field, SQLModel
 
 from app.core.datetime_utils import utc_now_naive
 

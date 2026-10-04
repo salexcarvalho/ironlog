@@ -4,18 +4,22 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.database import ensure_runtime_schema, init_db, seed_core_reference_data
+from app.core.errors import APIError, normalize_error_detail
+from app.core.logger import logger, request_logger
 from app.core.middleware import ResponseEnvelopeMiddleware
 from app.core.observability import api_observability
-from app.core.runtime_seeds import run_runtime_seeds
 from app.core.rate_limiter import limiter
-from app.core.logger import request_logger, logger
+from app.core.runtime_seeds import run_runtime_seeds
 
 # ── Lifespan ──
 
@@ -44,6 +48,23 @@ async def lifespan(app: FastAPI):
 # ── Application Factory ──
 
 
+def _rotulo_de_rota(request: Request) -> str:
+    """Caminho com os parâmetros no formato de template, não com os valores.
+
+    A métrica gravava `request.url.path` cru, e `/health/metrics` era público:
+    slug de academia, id de usuário, de consulta e de perfil profissional
+    apareciam em `top_paths` para quem pedisse. Além do vazamento, a métrica não
+    servia para nada — cada id virava um balde próprio, então `top_paths` era
+    uma lista de identificadores, não de rotas.
+
+    Requisição que não casou com rota nenhuma vira um rótulo fixo: varredura de
+    scanner não deve nem poluir o contador nem ecoar a URL de volta.
+    """
+    rota = request.scope.get("route")
+    caminho = getattr(rota, "path", None)
+    return caminho if caminho else "<sem rota>"
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application with Swagger UI."""
 
@@ -54,7 +75,7 @@ def create_app() -> FastAPI:
 ## IronLog API — Backend para o app de treino
 
 ### Autenticação
-Endpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.  
+Endpoints protegidos aceitam JWT Bearer (`Authorization`) para mobile/API e cookie httpOnly para dashboard web.
 Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exigem header CSRF.
 
 ### Resposta Padrão
@@ -123,7 +144,7 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         )
         api_observability.record_request(
             method=request.method,
-            path=request.url.path,
+            path=_rotulo_de_rota(request),
             status_code=response.status_code,
             duration=process_time,
             csrf_failed=bool(getattr(request.state, "csrf_failed", False)),
@@ -131,6 +152,44 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
 
         response.headers["X-Process-Time"] = f"{process_time:.3f}"
         return response
+
+    # ── Error contract ──
+    #
+    # FastAPI's default handler serializes ``HTTPException.detail`` under a
+    # ``detail`` key, which buries the standardized ``error.code`` built by
+    # ``app.core.errors`` and leaves clients unable to branch on it. These
+    # handlers emit the envelope documented in API_PLAN/SPECS §4 directly;
+    # ResponseEnvelopeMiddleware passes it through untouched because it already
+    # carries a ``success`` key.
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+        payload = normalize_error_detail(
+            exc.detail,
+            exc.status_code,
+            request_id=getattr(request.state, "request_id", None),
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=payload,
+            headers=getattr(exc, "headers", None),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        details = [
+            {
+                "field": ".".join(str(part) for part in err.get("loc", [])[1:]) or None,
+                "message": err.get("msg"),
+                "type": err.get("type"),
+            }
+            for err in exc.errors()
+        ]
+        payload = normalize_error_detail(None, 422, request_id=getattr(request.state, "request_id", None))
+        payload["error"]["code"] = APIError.VALIDATION_ERROR
+        payload["error"]["message"] = "Request validation failed"
+        payload["error"]["details"] = details
+        return JSONResponse(status_code=422, content=payload)
 
     # Rate limiting
     if settings.rate_limit_per_minute > 0:
@@ -141,22 +200,29 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     # ── Routers ──
 
     from app.routers import (
-        health,
-        auth,
-        users,
-        exercises,
-        sync,
         admin,
-        premium,
-        social,
-        referrals,
-        marketplace,
-        consultations,
-        whitelabel,
-        branding,
-        management,
         ai,
+        ai_analysis,
+        auth,
+        branding,
+        challenges,
+        consultations,
+        exercises,
+        gamification,
+        health,
+        management,
+        marketplace,
         mcp,
+        overview_v2,
+        payments,
+        premium,
+        professional,
+        referrals,
+        social,
+        sync,
+        users,
+        whitelabel,
+        workouts,
     )
 
     app.include_router(health.router, prefix=settings.api_prefix, tags=["Health"])
@@ -164,8 +230,13 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
     app.include_router(users.router, prefix=f"{settings.api_prefix}/users", tags=["Users"])
     app.include_router(exercises.router, prefix=f"{settings.api_prefix}/exercises", tags=["Exercises"])
     app.include_router(sync.router, prefix=f"{settings.api_prefix}/sync", tags=["Sync"])
+    app.include_router(workouts.router, prefix=settings.api_prefix, tags=["Workouts"])
+    app.include_router(professional.router, prefix=settings.api_prefix, tags=["Professional"])
     app.include_router(admin.router, prefix=settings.api_prefix, tags=["Admin"])
     app.include_router(premium.router, prefix=settings.api_prefix, tags=["Premium & Analytics"])
+    app.include_router(gamification.router, prefix=settings.api_prefix, tags=["Gamification"])
+    app.include_router(challenges.router, prefix=settings.api_prefix, tags=["Challenges"])
+    app.include_router(payments.router, prefix=settings.api_prefix, tags=["Payments"])
     app.include_router(social.router, prefix=settings.api_prefix, tags=["Social & Community"])
     app.include_router(referrals.router, prefix=settings.api_prefix, tags=["Referrals"])
     app.include_router(marketplace.router, prefix=settings.api_prefix, tags=["Marketplace"])
@@ -195,9 +266,19 @@ Quando autenticar por cookie, métodos mutáveis (`POST/PUT/PATCH/DELETE`) exige
         tags=["AI"],
     )
     app.include_router(
+        ai_analysis.router,
+        prefix=settings.api_prefix,
+        tags=["AI"],
+    )
+    app.include_router(
         mcp.router,
         prefix=settings.api_prefix,
         tags=["MCP"],
+    )
+    app.include_router(
+        overview_v2.router,
+        prefix=f"{settings.api_prefix}/overview/v2",
+        tags=["Overview v2"],
     )
 
     # ── Root ─

@@ -1,11 +1,27 @@
 <!doctype html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/brand-fallback.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b1220" />
     <title>IronLog Dashboard</title>
+    <script>
+      // FOUC-safe theme bootstrap (platform-v2 #4). Mirrors the logic in
+      // src/shared/theme/ThemeProvider.tsx — runs before React mounts so
+      // the first paint matches the user's saved/preferred theme.
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('ironlog_theme_v1');
+          var theme = (stored === 'light' || stored === 'dark')
+            ? stored
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
   </head>
   <body class="bg-zinc-950 text-white">
     <div id="root"></div>

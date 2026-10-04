@@ -1,5 +1,6 @@
 /** Axios HTTP client with auth + tenant interceptors. */
-import axios from 'axios'
+import axios, { AxiosError } from 'axios'
+import { toast } from '../shared/ui/toast'
 
 const csrfCookieName = import.meta.env.VITE_CSRF_COOKIE_NAME ?? 'ironlog_csrf_token'
 const csrfHeaderName = import.meta.env.VITE_CSRF_HEADER_NAME ?? 'X-CSRF-Token'
@@ -55,15 +56,44 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// ── Response interceptor: handle 401 ──
+// ── Response interceptor: handle 401 + global error toasts ──
+function extractErrorMessage(error: AxiosError): string {
+  const data = error.response?.data as
+    | { error?: { message?: string } | string; message?: string; detail?: string }
+    | undefined
+  if (data) {
+    if (typeof data.error === 'string') return data.error
+    if (data.error && typeof data.error === 'object' && data.error.message) {
+      return data.error.message
+    }
+    if (typeof data.message === 'string') return data.message
+    if (typeof data.detail === 'string') return data.detail
+  }
+  if (error.code === 'ERR_NETWORK') return 'Sem conexão com o servidor.'
+  return error.message || 'Erro inesperado.'
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
+  (error: AxiosError) => {
+    const status = error.response?.status
+    if (status === 401) {
       // Avoid redirect/reload loop when already on login route.
       if (window.location.pathname !== '/login') {
         window.location.assign('/login')
       }
+      return Promise.reject(error)
+    }
+    // Skip noisy toasts for: cancelled requests, validation errors handled
+    // inline by forms (422), and the auth/me probe used to check session.
+    const url = error.config?.url ?? ''
+    const silent =
+      axios.isCancel(error) ||
+      status === 422 ||
+      url.endsWith('/auth/me') ||
+      error.config?.headers?.['X-Silent-Errors'] === 'true'
+    if (!silent) {
+      toast.error(extractErrorMessage(error))
     }
     return Promise.reject(error)
   },

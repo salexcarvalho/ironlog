@@ -5,8 +5,9 @@ Revises: 001_sprint1_multi_tenant
 Create Date: 2026-04-08
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "002_sprint2_social_ranking"
 down_revision = "001_sprint1_multi_tenant"

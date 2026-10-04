@@ -6,7 +6,6 @@
 /// 3. Replace stub methods with real GoogleMobileAds calls
 library;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// AdMob configuration.
@@ -29,9 +28,9 @@ class AdMobConfig {
 
 /// AdMob service — manages ad lifecycle.
 class AdMobService {
-  static final AdMobService _instance = AdMobService._internal();
   factory AdMobService() => _instance;
   AdMobService._internal();
+  static final AdMobService _instance = AdMobService._internal();
 
   bool _initialized = false;
   int _workoutCount = 0;

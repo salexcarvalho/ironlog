@@ -5,9 +5,9 @@ Revises: 005_dashboard_mgmt
 Create Date: 2026-04-10
 """
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 revision = "006_hybrid_tpl_ai_consults"
 down_revision = "005_dashboard_mgmt"
@@ -60,8 +60,7 @@ def upgrade() -> None:
 
         op.execute(
             sa.text(
-                "UPDATE community_templates "
-                "SET approval_status = COALESCE(NULLIF(approval_status, ''), 'approved')"
+                "UPDATE community_templates SET approval_status = COALESCE(NULLIF(approval_status, ''), 'approved')"
             )
         )
         op.execute(
@@ -77,28 +76,12 @@ def upgrade() -> None:
     if inspector.has_table("consultations"):
         op.execute(
             sa.text(
-                "UPDATE consultations SET status = 'confirmed' "
-                "WHERE status IN ('active', 'accepted', 'in_progress')"
+                "UPDATE consultations SET status = 'confirmed' WHERE status IN ('active', 'accepted', 'in_progress')"
             )
         )
-        op.execute(
-            sa.text(
-                "UPDATE consultations SET status = 'pending' "
-                "WHERE status IN ('requested', 'new')"
-            )
-        )
-        op.execute(
-            sa.text(
-                "UPDATE consultations SET status = 'cancelled' "
-                "WHERE status IN ('canceled', 'declined')"
-            )
-        )
-        op.execute(
-            sa.text(
-                "UPDATE consultations SET status = 'completed' "
-                "WHERE status IN ('done', 'closed')"
-            )
-        )
+        op.execute(sa.text("UPDATE consultations SET status = 'pending' WHERE status IN ('requested', 'new')"))
+        op.execute(sa.text("UPDATE consultations SET status = 'cancelled' WHERE status IN ('canceled', 'declined')"))
+        op.execute(sa.text("UPDATE consultations SET status = 'completed' WHERE status IN ('done', 'closed')"))
 
 
 def downgrade() -> None:

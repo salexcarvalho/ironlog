@@ -1,16 +1,16 @@
 """Date/time helpers to keep DB timestamps consistent."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def utc_now_naive() -> datetime:
     """Return current UTC datetime without tzinfo for TIMESTAMP WITHOUT TIME ZONE columns."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def utc_now_iso() -> str:
     """Return current UTC datetime as ISO-8601 string with timezone info."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def parse_iso_to_naive_utc(value: str) -> datetime:
@@ -23,4 +23,4 @@ def parse_iso_to_naive_utc(value: str) -> datetime:
     if parsed.tzinfo is None:
         return parsed
 
-    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed.astimezone(UTC).replace(tzinfo=None)

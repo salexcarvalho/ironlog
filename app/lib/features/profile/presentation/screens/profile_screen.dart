@@ -13,12 +13,12 @@ import '../../../auth/data/session_storage.dart';
 import '../../../auth/domain/entities/auth_session.dart';
 import '../../../gamification/domain/entities/gamification.dart';
 import '../../../gamification/presentation/screens/achievements_screen.dart';
+import '../../../onboarding/presentation/screens/onboarding_tutorial.dart';
 import '../../../premium/domain/repositories/premium_repository.dart';
 import '../../../premium/presentation/screens/premium_screen.dart';
 import '../../domain/entities/user_profile.dart';
 import 'advanced_stats_screen.dart';
 import 'notification_settings_screen.dart';
-import '../../../onboarding/presentation/screens/onboarding_tutorial.dart';
 
 /// Profile screen — user info, stats, settings, achievements.
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -629,6 +629,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         builder: (_) => OnboardingTutorial(
           onComplete: () async {
             await LocalStorage.setBool(StorageKeys.hasSeenTutorial, true);
+            if (!mounted) return;
             if (context.mounted) Navigator.of(context).pop();
           },
         ),
@@ -786,7 +787,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return;
     }
 
-    this.context.push('/ai-coach');
+    context.push('/ai-coach');
   }
 
   void _openAccountActions(AuthSession? session) {

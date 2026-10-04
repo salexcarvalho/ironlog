@@ -87,6 +87,22 @@ db-backup:
 	@mkdir -p backups
 	docker compose $(COMPOSE_FILES) exec postgres pg_dump -U postgres ironlog > backups/ironlog_$$(date +%Y%m%d_%H%M%S).sql
 
+# ── Workers (Celery) ──
+
+.PHONY: worker beat ping
+
+## Run a Celery worker locally (requires venv + REDIS_URL reachable)
+worker:
+	@. venv/bin/activate && celery -A app.workers worker -l info
+
+## Run the Celery beat scheduler locally
+beat:
+	@. venv/bin/activate && celery -A app.workers beat -l info
+
+## Smoke-test the worker by dispatching the ping task
+ping:
+	@. venv/bin/activate && celery -A app.workers call ironlog.ping
+
 # ── Utils ──
 
 .PHONY: shell swagger ps help

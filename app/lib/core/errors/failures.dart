@@ -1,8 +1,8 @@
 /// Base failure class for all domain errors.
 abstract class Failure {
-  final String message;
 
   const Failure(this.message);
+  final String message;
 
   @override
   String toString() => '$runtimeType: $message';
@@ -32,4 +32,18 @@ class PremiumRequiredFailure extends Failure {
 /// Limit reached (e.g., template count for free users).
 class LimitReachedFailure extends Failure {
   const LimitReachedFailure(super.message);
+}
+
+/// Falha ao falar com o servidor — timeout, DNS, sem conexão.
+///
+/// Separada de [ServerFailure] porque o app é offline-first: sem rede é um
+/// estado esperado, que pede "tente de novo", enquanto uma resposta de erro do
+/// servidor pede outra ação.
+class NetworkFailure extends Failure {
+  const NetworkFailure(super.message);
+}
+
+/// O servidor respondeu, mas com erro.
+class ServerFailure extends Failure {
+  const ServerFailure(super.message);
 }

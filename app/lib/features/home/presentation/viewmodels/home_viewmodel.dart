@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../../core/config/app_env.dart';
 import '../../../../shared/di/providers.dart';
@@ -39,13 +40,6 @@ class HomeState with _$HomeState {
 }
 
 class HomeViewModel extends StateNotifier<HomeState> {
-  final GamificationRepository _gamificationRepository;
-  final UserProfileRepository _userProfileRepository;
-  final WorkoutTemplateRepository _workoutTemplateRepository;
-  final WorkoutSessionRepository _workoutSessionRepository;
-  // Temporary dependencies for WhiteLabel
-  final String _apiBaseUrl;
-  final String? _accessToken;
 
   HomeViewModel(
     this._gamificationRepository,
@@ -55,6 +49,13 @@ class HomeViewModel extends StateNotifier<HomeState> {
     this._apiBaseUrl,
     this._accessToken,
   ) : super(const HomeState.initial());
+  final GamificationRepository _gamificationRepository;
+  final UserProfileRepository _userProfileRepository;
+  final WorkoutTemplateRepository _workoutTemplateRepository;
+  final WorkoutSessionRepository _workoutSessionRepository;
+  // Temporary dependencies for WhiteLabel
+  final String _apiBaseUrl;
+  final String? _accessToken;
 
   Future<void> load() async {
     state = const HomeState.loading();

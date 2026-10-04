@@ -1,15 +1,12 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 
-import '../../../../core/config/app_env.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/input_formatters.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
+import '../../domain/entities/gym_branding.dart';
 
 class WhiteLabelScreen extends ConsumerStatefulWidget {
   const WhiteLabelScreen({
@@ -433,9 +430,11 @@ class _WhiteLabelScreenState extends ConsumerState<WhiteLabelScreen> {
         _error = null;
       });
       try {
+        // A costura de teste continua no formato da API — é o que ela
+        // simula. A conversão para entidade acontece num lugar só.
         final data = await widget.loadConfigOverride!.call();
         if (data != null) {
-          _applyConfigData(data);
+          _applyBranding(GymBranding.fromApi(data));
         }
         if (!mounted) return;
         setState(() => _isLoading = false);
@@ -453,39 +452,30 @@ class _WhiteLabelScreenState extends ConsumerState<WhiteLabelScreen> {
       _isLoading = true;
       _error = null;
     });
-    final token =
-        ref.read(authSessionProvider)?.tokens.accessToken.trim() ?? '';
-    final baseUrl = AppEnv.apiBaseUrl.trim();
-    if (token.isEmpty || baseUrl.isEmpty) {
+    if (ref.read(authSessionProvider) == null) {
       setState(() {
         _isLoading = false;
         _error = 'Sessão inválida.';
       });
       return;
     }
-    try {
-      final uri = _buildUri(baseUrl, '/whitelabel/config/me');
-      final response = await http.get(uri, headers: _headers(token));
-      if (response.statusCode != 200) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _error =
-              'Falha ao carregar configuração (HTTP ${response.statusCode}).';
-        });
-        return;
-      }
-      final data = _extractData(jsonDecode(response.body));
-      if (data != null) _applyConfigData(data);
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
+
+    // A chamada HTTP vivia aqui, com cópia local de `_buildUri` e `_headers`.
+    // `APP_PLAN.md` §5.1 põe isso na camada de dados.
+    final resultado = await ref.read(whitelabelRepositoryProvider).getMyConfig();
+    if (!mounted) return;
+
+    resultado.fold(
+      (falha) => setState(() {
         _isLoading = false;
-        _error = 'Erro de conexão: $e';
-      });
-    }
+        _error = falha.message;
+      }),
+      (marca) {
+        // Nulo é quem ainda não configurou: o formulário abre com os padrões.
+        if (marca != null) _applyBranding(marca);
+        setState(() => _isLoading = false);
+      },
+    );
   }
 
   Future<void> _save() async {
@@ -542,57 +532,38 @@ class _WhiteLabelScreenState extends ConsumerState<WhiteLabelScreen> {
       _isSaving = true;
       _error = null;
     });
-    final token =
-        ref.read(authSessionProvider)?.tokens.accessToken.trim() ?? '';
-    final baseUrl = AppEnv.apiBaseUrl.trim();
-    if (token.isEmpty || baseUrl.isEmpty) {
+    if (ref.read(authSessionProvider) == null) {
       setState(() {
         _isSaving = false;
         _error = 'Sessão inválida.';
       });
       return;
     }
-    try {
-      final uri = _buildUri(baseUrl, '/whitelabel/config/me');
-      final response = await http.post(
-        uri,
-        headers: _headers(token),
-        body: jsonEncode(payload),
-      );
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      if (response.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Branding salvo com sucesso.')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Erro ao salvar (HTTP ${response.statusCode}).')),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro de conexão: $e')),
-      );
-    }
+
+    final resultado = await ref.read(whitelabelRepositoryProvider).upsertMyConfig(payload);
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    resultado.fold(
+      (falha) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(falha.message)),
+      ),
+      (_) => ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Branding salvo com sucesso.')),
+      ),
+    );
   }
 
-  void _applyConfigData(Map<String, dynamic> data) {
-    _gymNameController.text = (data['gym_name'] ?? '').toString();
-    _gymSlugController.text = (data['gym_slug'] ?? '').toString();
-    _appNameController.text = (data['app_name'] ?? '').toString();
-    _primaryColorController.text =
-        (data['primary_color_hex'] ?? '#FF6B35').toString().toUpperCase();
-    _secondaryColorController.text =
-        (data['secondary_color_hex'] ?? '#0B1220').toString().toUpperCase();
-    _logoUrlController.text = (data['logo_url'] ?? '').toString();
-    _supportUrlController.text = (data['support_url'] ?? '').toString();
-    _onboardingMessageController.text =
-        (data['onboarding_message'] ?? '').toString();
-    _isActive = data['is_active'] == true;
+  void _applyBranding(GymBranding marca) {
+    _gymNameController.text = marca.gymName;
+    _gymSlugController.text = marca.gymSlug;
+    _appNameController.text = marca.appName;
+    _primaryColorController.text = marca.primaryColorHex;
+    _secondaryColorController.text = marca.secondaryColorHex;
+    _logoUrlController.text = marca.logoUrl ?? '';
+    _supportUrlController.text = marca.supportUrl ?? '';
+    _onboardingMessageController.text = marca.onboardingMessage ?? '';
+    _isActive = marca.isActive;
   }
 
   Color _parseHexColor(String raw, Color fallback) {
@@ -604,28 +575,6 @@ class _WhiteLabelScreenState extends ConsumerState<WhiteLabelScreen> {
     return Color(int.parse('FF$hex', radix: 16));
   }
 
-  Map<String, String> _headers(String token) {
-    return {
-      'Authorization': 'Bearer $token',
-      'Content-Type': 'application/json',
-    };
-  }
 
-  Uri _buildUri(String baseUrl, String path) {
-    var normalized = baseUrl;
-    if (normalized.endsWith('/')) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    final fullPath = normalized.endsWith('/api/v1')
-        ? '$normalized$path'
-        : '$normalized/api/v1$path';
-    return Uri.parse(fullPath);
-  }
 
-  Map<String, dynamic>? _extractData(dynamic decoded) {
-    if (decoded is Map<String, dynamic> && decoded['data'] is Map) {
-      return (decoded['data'] as Map).cast<String, dynamic>();
-    }
-    return null;
-  }
 }

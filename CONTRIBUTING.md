@@ -301,6 +301,29 @@ test('should login successfully', async ({ page }) => {
 cd dashboard && npm run test:e2e
 ```
 
+### Atualizando os tipos da API (OpenAPI typegen)
+
+Os tipos TypeScript em `dashboard/src/infra/api-schema.d.ts` são gerados a partir
+do snapshot `dashboard/openapi.json` via [`openapi-typescript`](https://openapi-ts.dev).
+Ao adicionar/alterar endpoints na API:
+
+```bash
+# 1) Regenere o snapshot a partir do FastAPI
+cd api && python -c "import json, sys; sys.path.insert(0, '.'); \
+  from unittest.mock import MagicMock; sys.modules['app.services.storage']=MagicMock(); \
+  from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))" \
+  > ../dashboard/openapi.json
+
+# 2) Regenere os tipos
+cd ../dashboard && npm run typegen
+
+# 3) Commit ambos: openapi.json e src/infra/api-schema.d.ts
+```
+
+Use `import type { paths, components } from './infra/api-schema'` (ou os
+re-exports em `infra/apiTypes.ts`, incluindo o helper `Envelope<T>`) ao
+adicionar novos call sites — evite manter `types.ts` paralelos.
+
 ---
 
 ## Commit & Push

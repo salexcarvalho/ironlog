@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
+from pathlib import Path
+
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -15,6 +16,7 @@ from app.core.seed_workout_templates import seed_workout_templates_catalog
 from app.models.exercise import ExerciseModel
 from app.models.gym import GymMembershipModel, GymModel, PermissionModel
 from app.models.user import UserModel
+from app.models.whitelabel import GymBrandingModel
 from app.services.auth_service import hash_password
 
 
@@ -126,15 +128,94 @@ async def seed_default_dashboard_admin() -> dict[str, str]:
     return {"gym_slug": gym_slug, "admin_email": admin_email}
 
 
+async def seed_sonderclub() -> dict[str, str]:
+    """Ensure SonderClub white-label gym, owner user, and branding exist (idempotent)."""
+    gym_slug = settings.seed_sonderclub_gym_slug.strip() or "sonderclub"
+    gym_name = settings.seed_sonderclub_gym_name.strip() or "SonderClub"
+    admin_name = settings.seed_sonderclub_admin_name.strip() or "Admin SonderClub"
+    admin_email = settings.seed_sonderclub_admin_email.strip().lower()
+    admin_password = settings.seed_sonderclub_admin_password
+    app_name = settings.seed_sonderclub_app_name.strip() or "SonderClub Training"
+    primary_color = settings.seed_sonderclub_primary_color.strip() or "#1A1A2E"
+    secondary_color = settings.seed_sonderclub_secondary_color.strip() or "#E94560"
+
+    async with async_session_factory() as session:
+        # Gym
+        gym_result = await session.execute(select(GymModel).where(GymModel.slug == gym_slug))
+        gym = gym_result.scalar_one_or_none()
+        if gym is None:
+            gym = GymModel(
+                id=f"gym_seed_{gym_slug}",
+                name=gym_name,
+                slug=gym_slug,
+            )
+            session.add(gym)
+            await session.flush()
+
+        # Admin user
+        user_result = await session.execute(select(UserModel).where(UserModel.email == admin_email))
+        admin_user = user_result.scalar_one_or_none()
+        if admin_user is None:
+            admin_user = UserModel(
+                id=f"usr_seed_admin_{gym_slug}",
+                name=admin_name,
+                email=admin_email,
+                password_hash=hash_password(admin_password),
+            )
+            session.add(admin_user)
+            await session.flush()
+
+        # Membership
+        membership_result = await session.execute(
+            select(GymMembershipModel).where(
+                GymMembershipModel.user_id == admin_user.id,
+                GymMembershipModel.gym_id == gym.id,
+                GymMembershipModel.role == "owner",
+            )
+        )
+        if membership_result.scalar_one_or_none() is None:
+            session.add(
+                GymMembershipModel(
+                    id=f"gm_seed_owner_{admin_user.id}_{gym.id}",
+                    user_id=admin_user.id,
+                    gym_id=gym.id,
+                    role="owner",
+                    is_active=True,
+                )
+            )
+
+        # White-label branding
+        branding_result = await session.execute(select(GymBrandingModel).where(GymBrandingModel.gym_slug == gym_slug))
+        if branding_result.scalar_one_or_none() is None:
+            session.add(
+                GymBrandingModel(
+                    id=f"brand_seed_{gym_slug}",
+                    owner_user_id=admin_user.id,
+                    gym_name=gym_name,
+                    gym_slug=gym_slug,
+                    app_name=app_name,
+                    primary_color_hex=primary_color,
+                    secondary_color_hex=secondary_color,
+                    support_url=settings.seed_sonderclub_support_url,
+                    onboarding_message=settings.seed_sonderclub_onboarding_message,
+                    is_active=True,
+                )
+            )
+
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+
+    return {"gym_slug": gym_slug, "admin_email": admin_email}
+
+
 async def _count_missing_exercise_descriptions() -> int:
     async with async_session_factory() as session:
         result = await session.execute(
             select(func.count())
             .select_from(ExerciseModel)
-            .where(
-                (ExerciseModel.description.is_(None))
-                | (ExerciseModel.description == "")
-            )
+            .where((ExerciseModel.description.is_(None)) | (ExerciseModel.description == ""))
         )
         return int(result.scalar_one() or 0)
 
@@ -158,10 +239,7 @@ async def _count_exercises_with_remote_image() -> int:
         result = await session.execute(
             select(func.count())
             .select_from(ExerciseModel)
-            .where(
-                (ExerciseModel.image_asset.like("http://%"))
-                | (ExerciseModel.image_asset.like("https://%"))
-            )
+            .where((ExerciseModel.image_asset.like("http://%")) | (ExerciseModel.image_asset.like("https://%")))
         )
         return int(result.scalar_one() or 0)
 
@@ -175,6 +253,9 @@ async def run_runtime_seeds() -> None:
     if settings.seed_dashboard_enabled:
         await seed_default_dashboard_admin()
         await seed_global_community_templates()
+
+    if settings.seed_sonderclub_enabled:
+        await seed_sonderclub()
 
     await seed_workout_templates_catalog()
 

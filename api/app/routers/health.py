@@ -1,11 +1,14 @@
 """Health check endpoint with real DB connectivity check."""
 
-from fastapi import APIRouter
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from datetime import datetime, timezone
 
 from app.core.database import engine
+from app.core.dependencies import require_superuser
 from app.core.observability import api_observability
+from app.models.user import UserModel
 
 router = APIRouter()
 
@@ -36,16 +39,21 @@ async def health_check():
 
     return HealthResponse(
         status="ok" if db_status == "connected" else "degraded",
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
         version="0.1.0",
         database=db_status,
     )
 
 
 @router.get("/health/metrics", response_model=MetricsResponse)
-async def health_metrics():
-    """Operational metrics snapshot for alerts/dashboards."""
+async def health_metrics(_superusuario: UserModel = Depends(require_superuser)):
+    """Operational metrics snapshot for alerts/dashboards.
+
+    Exige superusuário. O endpoint era público e devolve volume de tráfego,
+    latência, contagem de 401/403/5xx e as rotas mais chamadas — reconhecimento
+    pronto para quem estivesse sondando a API.
+    """
     return MetricsResponse(
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
         metrics=api_observability.snapshot(),
     )

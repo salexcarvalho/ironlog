@@ -1,14 +1,9 @@
 /// Gamification entities — streaks, levels, achievements.
+library;
 
 // ── Streak ──
 
 class Streak {
-  final String id;
-  final String userId;
-  final int currentStreak;
-  final int longestStreak;
-  final DateTime? lastWorkoutDate;
-  final DateTime updatedAt;
 
   const Streak({
     required this.id,
@@ -18,6 +13,12 @@ class Streak {
     this.lastWorkoutDate,
     required this.updatedAt,
   });
+  final String id;
+  final String userId;
+  final int currentStreak;
+  final int longestStreak;
+  final DateTime? lastWorkoutDate;
+  final DateTime updatedAt;
 
   Streak copyWith({
     String? id,
@@ -41,12 +42,6 @@ class Streak {
 // ── User Level ──
 
 class UserLevel {
-  final String id;
-  final String userId;
-  final int level;
-  final int xp;
-  final String? title;
-  final DateTime updatedAt;
 
   const UserLevel({
     required this.id,
@@ -56,6 +51,12 @@ class UserLevel {
     this.title,
     required this.updatedAt,
   });
+  final String id;
+  final String userId;
+  final int level;
+  final int xp;
+  final String? title;
+  final DateTime updatedAt;
 
   /// Get XP needed to reach next level.
   int get xpToNextLevel {
@@ -88,12 +89,6 @@ class UserLevel {
 // ── Achievement ─
 
 class Achievement {
-  final String id;
-  final String code;
-  final String name;
-  final String description;
-  final String iconCode;
-  final DateTime? unlockedAt;
 
   const Achievement({
     required this.id,
@@ -103,6 +98,12 @@ class Achievement {
     required this.iconCode,
     this.unlockedAt,
   });
+  final String id;
+  final String code;
+  final String name;
+  final String description;
+  final String iconCode;
+  final DateTime? unlockedAt;
 
   bool get isUnlocked => unlockedAt != null;
 }

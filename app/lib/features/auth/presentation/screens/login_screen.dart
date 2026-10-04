@@ -74,7 +74,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               branding: branding,
                               width: 200,
                               height: 54,
-                              fit: BoxFit.contain,
                             ),
                           ),
                         ),
@@ -396,6 +395,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       isPremium: session.user.isPremium,
     );
 
+    // Antes de qualquer coisa vinda da nuvem: se quem entrou não é o dono do
+    // que está gravado no aparelho, o que está gravado sai. Depois do `push`
+    // ligado, deixar isso para trás faria os treinos da conta anterior subirem
+    // para esta.
+    await ref.read(trocaDeContaServiceProvider).aoEntrar(session.user.id);
+
     if (AppEnv.enableCloudSync && AppEnv.apiBaseUrl.trim().isNotEmpty) {
       await CloudSyncService().initialize(
         baseUrl: AppEnv.apiBaseUrl.trim(),
@@ -422,6 +427,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           }
         },
       );
+
+      // Depois do restore, nunca antes: o aparelho pode ter treino gravado
+      // offline, e enviar antes de restaurar mandaria uma sequência zerada
+      // sobre a que já estava na nuvem. Aqui o estado local já é o mais
+      // completo dos dois.
+      await ref.read(cloudBackupServiceProvider).enviarPendentes();
     }
 
     if (!mounted) return;

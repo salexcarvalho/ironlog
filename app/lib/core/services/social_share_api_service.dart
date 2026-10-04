@@ -4,10 +4,10 @@ import 'package:http/http.dart' as http;
 
 /// Service for uploading workout posts to the social feed via the API.
 class SocialShareApiService {
-  final String baseUrl;
-  final String token;
 
   const SocialShareApiService({required this.baseUrl, required this.token});
+  final String baseUrl;
+  final String token;
 
   /// Posts a workout to the community feed with an optional photo.
   Future<SocialShareResult> shareWorkout({
@@ -53,24 +53,16 @@ class SocialShareApiService {
     if (!normalized.endsWith('/api/v1')) normalized = '$normalized/api/v1';
     return Uri.parse('$normalized$path');
   }
-
-  String _mimeTypeFromPath(String path) {
-    final lower = path.toLowerCase();
-    if (lower.endsWith('.png')) return 'image/png';
-    if (lower.endsWith('.gif')) return 'image/gif';
-    if (lower.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
-  }
 }
 
 /// Simple result type to handle API responses without throwing.
 class SocialShareResult {
-  final bool isSuccess;
-  final String? errorMessage;
 
   const SocialShareResult.success()
       : isSuccess = true,
         errorMessage = null;
 
   const SocialShareResult.error(this.errorMessage) : isSuccess = false;
+  final bool isSuccess;
+  final String? errorMessage;
 }

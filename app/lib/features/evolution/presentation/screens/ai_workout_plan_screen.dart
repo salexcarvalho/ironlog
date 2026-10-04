@@ -134,7 +134,7 @@ class _AiWorkoutPlanScreenState extends ConsumerState<AiWorkoutPlanScreen> {
             ),
             const SizedBox(height: IronSpacing.sm),
             DropdownButtonFormField<String>(
-              value: _level,
+              initialValue: _level,
               decoration: const InputDecoration(labelText: 'Nível'),
               items: const [
                 DropdownMenuItem(value: 'beginner', child: Text('Iniciante')),
@@ -151,7 +151,7 @@ class _AiWorkoutPlanScreenState extends ConsumerState<AiWorkoutPlanScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<int>(
-                    value: _daysPerWeek,
+                    initialValue: _daysPerWeek,
                     decoration: const InputDecoration(labelText: 'Dias/semana'),
                     items: List.generate(
                       7,
@@ -169,7 +169,7 @@ class _AiWorkoutPlanScreenState extends ConsumerState<AiWorkoutPlanScreen> {
                 const SizedBox(width: IronSpacing.sm),
                 Expanded(
                   child: DropdownButtonFormField<int>(
-                    value: _durationMinutes,
+                    initialValue: _durationMinutes,
                     decoration: const InputDecoration(labelText: 'Min/sessão'),
                     items: const [30, 40, 50, 60, 75, 90]
                         .map((m) => DropdownMenuItem(value: m, child: Text('$m min')))

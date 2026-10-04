@@ -5,7 +5,6 @@ Provides consistent logging across the API with request context.
 
 import logging
 import sys
-from datetime import datetime, timezone
 
 # ── Logger Setup ──
 

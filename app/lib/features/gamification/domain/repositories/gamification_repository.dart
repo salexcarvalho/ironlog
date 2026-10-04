@@ -27,12 +27,6 @@ abstract class GamificationRepository {
 
 /// Aggregated user stats for gamification.
 class UserStats {
-  final int totalWorkouts;
-  final int currentStreak;
-  final int longestStreak;
-  final double totalVolumeKg;
-  final int level;
-  final int xp;
 
   const UserStats({
     required this.totalWorkouts,
@@ -42,4 +36,10 @@ class UserStats {
     required this.level,
     required this.xp,
   });
+  final int totalWorkouts;
+  final int currentStreak;
+  final int longestStreak;
+  final double totalVolumeKg;
+  final int level;
+  final int xp;
 }

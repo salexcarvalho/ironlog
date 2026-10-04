@@ -16,12 +16,6 @@ enum ConflictResolution {
 
 /// Represents a sync conflict between local and server data.
 class SyncConflict {
-  final String entityId;
-  final String entityType;
-  final Map<String, dynamic> localData;
-  final Map<String, dynamic> serverData;
-  final DateTime localTimestamp;
-  final DateTime serverTimestamp;
 
   const SyncConflict({
     required this.entityId,
@@ -31,6 +25,12 @@ class SyncConflict {
     required this.localTimestamp,
     required this.serverTimestamp,
   });
+  final String entityId;
+  final String entityType;
+  final Map<String, dynamic> localData;
+  final Map<String, dynamic> serverData;
+  final DateTime localTimestamp;
+  final DateTime serverTimestamp;
 
   /// Check if local data is newer.
   bool get isLocalNewer => localTimestamp.isAfter(serverTimestamp);
@@ -40,6 +40,12 @@ class SyncConflict {
 }
 
 /// Service for resolving sync conflicts.
+///
+/// **Ainda não está ligado a nada.** `CloudSyncService.push` recebe a lista de
+/// `conflicts` do servidor e só a conta; `resolveConflict` existe no serviço e
+/// é chamado de lugar nenhum. Estes testes fixam o contrato para quem for
+/// ligar — as regras aqui precisam concordar com as do servidor em
+/// `_process_gamification_op`, e uma delas não concordava.
 class SyncConflictResolver {
   /// Resolve a single conflict automatically based on strategy.
   Either<Failure, Map<String, dynamic>> resolve(
@@ -90,14 +96,17 @@ class SyncConflictResolver {
     SyncConflict conflict,
     Map<String, dynamic> merged,
   ) {
-    // For sessions, always keep the most complete data
+    // Numa sessão já registrada, perder série é perda de dado do usuário —
+    // então fica a lista mais completa, venha de que lado vier.
     final localExercises = conflict.localData['exercises'] as List? ?? [];
     final serverExercises = conflict.serverData['exercises'] as List? ?? [];
 
-    // Keep the longer exercise list
-    if (localExercises.length > serverExercises.length) {
-      merged['exercises'] = localExercises;
-    }
+    // A atribuição é incondicional de propósito. O merge genérico acima já
+    // sobrescreveu `exercises` com o lado mais novo; corrigir só quando a
+    // lista local é maior deixava passar o caso inverso — local mais novo e
+    // mais curto apagava a lista maior do servidor, o oposto do pretendido.
+    merged['exercises'] =
+        localExercises.length >= serverExercises.length ? localExercises : serverExercises;
 
     // Keep the higher volume
     final localVolume = (conflict.localData['total_volume_kg'] as num?)?.toDouble() ?? 0;
@@ -124,14 +133,25 @@ class SyncConflictResolver {
     SyncConflict conflict,
     Map<String, dynamic> merged,
   ) {
-    // For streaks, always keep the highest values
+    // A sequência atual segue o lado mais recente, não o maior.
+    //
+    // Pegar o maior a tornava inquebrável: quem perdesse um dia continuaria
+    // exibindo a sequência antiga para sempre, porque o valor menor (o
+    // correto) nunca ganharia do maior (o obsoleto). É também o oposto da
+    // regra do servidor em `_upsert_user_streak`, que aceita a queda.
     final localCurrent = conflict.localData['current_streak'] as int? ?? 0;
     final serverCurrent = conflict.serverData['current_streak'] as int? ?? 0;
-    merged['current_streak'] = localCurrent > serverCurrent ? localCurrent : serverCurrent;
+    merged['current_streak'] = conflict.isLocalNewer ? localCurrent : serverCurrent;
 
+    // O recorde é histórico: esse sim nunca diminui, e leva em conta a atual
+    // recém-resolvida — uma sequência em curso pode já ter passado o recorde.
     final localLongest = conflict.localData['longest_streak'] as int? ?? 0;
     final serverLongest = conflict.serverData['longest_streak'] as int? ?? 0;
-    merged['longest_streak'] = localLongest > serverLongest ? localLongest : serverLongest;
+    merged['longest_streak'] = [
+      localLongest,
+      serverLongest,
+      merged['current_streak'] as int,
+    ].reduce((a, b) => a > b ? a : b);
 
     return Right(merged);
   }

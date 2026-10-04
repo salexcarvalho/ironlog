@@ -1,21 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
-
-import '../../lib/features/premium/data/repositories/premium_repository_impl.dart';
-import '../../lib/core/services/csv_export_service.dart';
-import '../../lib/core/services/sync_conflict_resolver.dart';
-import '../../lib/features/workouts/domain/entities/workout_session.dart';
+import 'package:ironlog/core/services/csv_export_service.dart';
+import 'package:ironlog/core/services/sync_conflict_resolver.dart';
+import 'package:ironlog/features/premium/data/repositories/premium_repository_impl.dart';
+import 'package:ironlog/features/workouts/domain/entities/workout_session.dart';
 
 void main() {
   group('PremiumRepositoryStub', () {
     test('getStatus returns debug premium in debug mode', () async {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
       final status = await repo.getStatus();
       // In debug mode, should be premium
       expect(status.isPremium, isTrue);
     });
 
     test('getProducts returns monthly and annual plans', () async {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
       final products = await repo.getProducts();
       expect(products.length, 2);
       expect(products[0].id, 'ironlog_premium_monthly');
@@ -23,26 +22,26 @@ void main() {
     });
 
     test('purchase returns error in development mode', () async {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
       final result = await repo.purchase('test_product');
       expect(result.isLeft(), isTrue);
     });
 
     test('restore returns error in development mode', () async {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
       final result = await repo.restore();
       expect(result.isLeft(), isTrue);
     });
 
     test('isFeatureAvailable returns true for premium features in debug mode', () {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
       expect(repo.isFeatureAvailable('templates_unlimited'), isTrue);
       expect(repo.isFeatureAvailable('history_unlimited'), isTrue);
       expect(repo.isFeatureAvailable('ads_free'), isTrue);
     });
 
     test('isFeatureAvailable returns true for free features', () {
-      final repo = PremiumRepositoryStub();
+      const repo = PremiumRepositoryStub();
       expect(repo.isFeatureAvailable('basic_logging'), isTrue);
       expect(repo.isFeatureAvailable('exercise_library'), isTrue);
     });
@@ -60,11 +59,10 @@ void main() {
           id: '1',
           userId: 'user1',
           name: 'Peito & Tríceps',
-          startedAt: DateTime(2026, 4, 6, 10, 0),
+          startedAt: DateTime(2026, 4, 6, 10),
           finishedAt: DateTime(2026, 4, 6, 10, 45),
           durationMinutes: 45,
           totalVolumeKg: 2840,
-          exercises: const [],
         ),
       ];
 
@@ -114,8 +112,8 @@ void main() {
         entityType: 'workout_session',
         localData: {'name': 'Local Session'},
         serverData: {'name': 'Server Session'},
-        localTimestamp: DateTime(2026, 4, 6, 10, 0),
-        serverTimestamp: DateTime(2026, 4, 6, 9, 0),
+        localTimestamp: DateTime(2026, 4, 6, 10),
+        serverTimestamp: DateTime(2026, 4, 6, 9),
       );
 
       final result = resolver.resolve(conflict, ConflictResolution.useLocal);
@@ -132,8 +130,8 @@ void main() {
         entityType: 'workout_session',
         localData: {'name': 'Local Session'},
         serverData: {'name': 'Server Session'},
-        localTimestamp: DateTime(2026, 4, 6, 10, 0),
-        serverTimestamp: DateTime(2026, 4, 6, 9, 0),
+        localTimestamp: DateTime(2026, 4, 6, 10),
+        serverTimestamp: DateTime(2026, 4, 6, 9),
       );
 
       final result = resolver.resolve(conflict, ConflictResolution.useServer);
@@ -150,8 +148,8 @@ void main() {
         entityType: 'streak',
         localData: {'current_streak': 10, 'longest_streak': 15},
         serverData: {'current_streak': 5, 'longest_streak': 20},
-        localTimestamp: DateTime(2026, 4, 6, 10, 0),
-        serverTimestamp: DateTime(2026, 4, 6, 9, 0),
+        localTimestamp: DateTime(2026, 4, 6, 10),
+        serverTimestamp: DateTime(2026, 4, 6, 9),
       );
 
       final result = resolver.resolve(conflict, ConflictResolution.merge);
@@ -171,8 +169,8 @@ void main() {
         entityType: 'workout_session',
         localData: {},
         serverData: {},
-        localTimestamp: DateTime(2026, 4, 6, 10, 0),
-        serverTimestamp: DateTime(2026, 4, 6, 9, 0),
+        localTimestamp: DateTime(2026, 4, 6, 10),
+        serverTimestamp: DateTime(2026, 4, 6, 9),
       );
 
       expect(conflict.isLocalNewer, isTrue);
@@ -185,8 +183,8 @@ void main() {
         entityType: 'workout_session',
         localData: {},
         serverData: {},
-        localTimestamp: DateTime(2026, 4, 6, 9, 0),
-        serverTimestamp: DateTime(2026, 4, 6, 10, 0),
+        localTimestamp: DateTime(2026, 4, 6, 9),
+        serverTimestamp: DateTime(2026, 4, 6, 10),
       );
 
       expect(conflict.isLocalNewer, isFalse);

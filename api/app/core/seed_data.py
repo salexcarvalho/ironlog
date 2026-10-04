@@ -23,6 +23,7 @@ EXERCISES = [
     ("ex_pec_deck", "Peck Deck (Voador)", "mg_chest"),
     ("ex_push_up", "Flexão de Braço", "mg_chest"),
     ("ex_chest_press", "Chest Press Máquina", "mg_chest"),
+    ("ex_decline_dumbbell", "Supina Declinada com Halteres", "mg_chest"),
     # Back
     ("ex_lat_pulldown", "Puxada Frontal", "mg_back"),
     ("ex_close_grip_pulldown", "Puxada Frontal Fechada", "mg_back"),
@@ -34,6 +35,12 @@ EXERCISES = [
     ("ex_seated_row", "Remada Baixa (Triângulo)", "mg_back"),
     ("ex_cable_row", "Remada Sentada (Polia)", "mg_back"),
     ("ex_dumbbell_pullover", "Pullover com Halter", "mg_back"),
+    ("ex_deadlift", "Levantamento Terra", "mg_back"),
+    ("ex_pullup", "Barra Fixa Pronada", "mg_back"),
+    ("ex_shrug_barbell", "Encolhimento com Barra", "mg_back"),
+    ("ex_shrug_dumbbell", "Encolhimento com Halteres", "mg_back"),
+    ("ex_back_extension", "Hiperextensão Lombar", "mg_back"),
+    ("ex_power_clean", "Power Clean", "mg_back"),
     # Legs
     ("ex_squat_barbell", "Agachamento Livre", "mg_legs"),
     ("ex_front_squat", "Agachamento Frontal", "mg_legs"),
@@ -49,6 +56,14 @@ EXERCISES = [
     ("ex_calf_raise_seated", "Panturrilha Sentado", "mg_legs"),
     ("ex_hack_squat", "Hack Squat", "mg_legs"),
     ("ex_sissy_squat", "Sissy Squat", "mg_legs"),
+    ("ex_sumo_deadlift", "Levantamento Terra Sumô", "mg_legs"),
+    ("ex_hip_thrust", "Elevação Pélvica (Hip Thrust)", "mg_legs"),
+    ("ex_glute_bridge", "Ponte de Glúteo", "mg_legs"),
+    ("ex_sumo_squat", "Agachamento Sumô", "mg_legs"),
+    ("ex_hip_abduction", "Cadeira Abdutora", "mg_legs"),
+    ("ex_hip_adduction", "Cadeira Adutora", "mg_legs"),
+    ("ex_good_morning", "Good Morning", "mg_legs"),
+    ("ex_step_up", "Step Up", "mg_legs"),
     # Shoulders
     ("ex_ohp_barbell", "Desenvolvimento Militar", "mg_shoulders"),
     ("ex_ohp_dumbbell", "Desenvolvimento com Halteres", "mg_shoulders"),
@@ -71,6 +86,7 @@ EXERCISES = [
     ("ex_spider_curl", "Spider Curl", "mg_biceps"),
     ("ex_zottman_curl", "Rosca Zottman", "mg_biceps"),
     ("ex_chin_up", "Barra Fixa Supinada", "mg_biceps"),
+    ("ex_reverse_curl", "Rosca Inversa", "mg_biceps"),
     # Triceps
     ("ex_triceps_pushdown", "Tríceps Pulley", "mg_triceps"),
     ("ex_rope_pushdown", "Tríceps Corda", "mg_triceps"),
@@ -93,6 +109,9 @@ EXERCISES = [
     ("ex_dead_bug", "Dead Bug", "mg_core"),
     ("ex_bird_dog", "Bird Dog", "mg_core"),
     ("ex_pallof_press", "Pallof Press", "mg_core"),
+    ("ex_mountain_climber", "Mountain Climber", "mg_core"),
+    ("ex_ab_wheel", "Roda Abdominal", "mg_core"),
+    ("ex_hanging_leg_raise", "Elevação de Pernas na Barra", "mg_core"),
     # Cardio
     ("ex_running", "Corrida", "mg_cardio"),
     ("ex_cycling", "Ciclismo", "mg_cardio"),
@@ -100,6 +119,9 @@ EXERCISES = [
     ("ex_elliptical", "Elíptico", "mg_cardio"),
     ("ex_jump_rope", "Pular Corda", "mg_cardio"),
     ("ex_hiit", "HIIT", "mg_cardio"),
+    ("ex_stairmaster", "Escada (Stairmaster)", "mg_cardio"),
+    ("ex_treadmill_walk", "Caminhada na Esteira", "mg_cardio"),
+    ("ex_farmers_walk", "Farmer's Walk", "mg_cardio"),
     # Mobility
     ("ex_dynamic_stretch", "Alongamento Dinâmico", "mg_core"),
     ("ex_cat_cow", "Cat-Cow", "mg_core"),
@@ -129,6 +151,11 @@ EXERCISE_METADATA: dict[str, dict[str, str]] = {
     "ex_thoracic_rotation": {"modality": "mobility", "tracking_type": "time"},
     "ex_hip_mobility_flow": {"modality": "mobility", "tracking_type": "session"},
     "ex_worlds_greatest_stretch": {"modality": "mobility", "tracking_type": "session"},
+    "ex_stairmaster": {"modality": "cardio", "tracking_type": "time"},
+    "ex_treadmill_walk": {"modality": "cardio", "tracking_type": "distance"},
+    "ex_farmers_walk": {"modality": "functional", "tracking_type": "distance"},
+    "ex_mountain_climber": {"modality": "hiit", "tracking_type": "time"},
+    "ex_power_clean": {"modality": "functional", "tracking_type": "strength"},
 }
 
 

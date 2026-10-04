@@ -2,14 +2,23 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_constants.dart';
 
 /// Glass badge that renders ranking + stats on top of a workout photo.
 /// Can be exported as an image for sharing via [RepaintBoundary].
 class WorkoutGlassCard extends StatelessWidget {
+
+  const WorkoutGlassCard({
+    super.key,
+    required this.repaintKey,
+    this.photo,
+    this.gymRank,
+    required this.totalVolumeKg,
+    required this.durationMinutes,
+    required this.workoutName,
+    this.gymName = 'IronLog',
+  });
   /// The user's photo selected from camera/gallery.
   final File? photo;
 
@@ -29,17 +38,6 @@ class WorkoutGlassCard extends StatelessWidget {
   final String gymName;
 
   final GlobalKey repaintKey;
-
-  const WorkoutGlassCard({
-    super.key,
-    required this.repaintKey,
-    this.photo,
-    this.gymRank,
-    required this.totalVolumeKg,
-    required this.durationMinutes,
-    required this.workoutName,
-    this.gymName = 'IronLog',
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -131,9 +129,9 @@ class WorkoutGlassCard extends StatelessWidget {
 // ── Rank Badge ────────────────────────────────────────────────────────────────
 
 class _RankBadge extends StatelessWidget {
-  final int rank;
 
   const _RankBadge({required this.rank});
+  final int rank;
 
   @override
   Widget build(BuildContext context) {
@@ -152,9 +150,9 @@ class _RankBadge extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
+            color: Colors.white.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.25)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
           ),
           child: Text(
             label,
@@ -174,10 +172,6 @@ class _RankBadge extends StatelessWidget {
 // ── Glass Stats Bar ───────────────────────────────────────────────────────────
 
 class _GlassStatsBar extends StatelessWidget {
-  final String workoutName;
-  final double totalVolumeKg;
-  final int durationMinutes;
-  final String gymName;
 
   const _GlassStatsBar({
     required this.workoutName,
@@ -185,6 +179,10 @@ class _GlassStatsBar extends StatelessWidget {
     required this.durationMinutes,
     required this.gymName,
   });
+  final String workoutName;
+  final double totalVolumeKg;
+  final int durationMinutes;
+  final String gymName;
 
   @override
   Widget build(BuildContext context) {
@@ -194,9 +192,9 @@ class _GlassStatsBar extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.35),
+            color: Colors.black.withValues(alpha: 0.35),
             border: Border(
-              top: BorderSide(color: Colors.white.withOpacity(0.15)),
+              top: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
             ),
           ),
           child: Column(
@@ -257,10 +255,10 @@ class _GlassStatsBar extends StatelessWidget {
 }
 
 class _StatChip extends StatelessWidget {
-  final IconData icon;
-  final String value;
 
   const _StatChip({required this.icon, required this.value});
+  final IconData icon;
+  final String value;
 
   @override
   Widget build(BuildContext context) {

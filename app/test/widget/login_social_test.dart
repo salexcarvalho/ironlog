@@ -19,6 +19,11 @@ void main() {
       expect(find.text('Facebook'), findsOneWidget);
       expect(find.text('Apple'), findsOneWidget);
 
+      // A viewport padrão do teste é menor que a tela real e os botões
+      // sociais ficam abaixo da dobra; sem rolar até eles o tap não acerta
+      // nada e o SnackBar nunca aparece.
+      await tester.ensureVisible(find.text('Facebook'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Facebook'));
       await tester.pumpAndSettle();
       expect(
@@ -36,6 +41,8 @@ void main() {
         ),
       );
 
+      await tester.ensureVisible(find.text('Apple'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Apple'));
       await tester.pumpAndSettle();
       expect(

@@ -5,18 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/cloud_backup_service.dart';
 import '../../../../core/utils/unit_conversion.dart';
 import '../../../../shared/di/providers.dart';
 import '../../../community/presentation/screens/workout_share_screen.dart';
-import '../../domain/entities/workout_template.dart';
 import '../../domain/entities/workout_session.dart';
-import '../../domain/entities/exercise.dart';
+import '../../domain/entities/workout_template.dart';
 
 /// Active Workout screen — timer, exercise logging, finish/cancel.
 class ActiveWorkoutScreen extends ConsumerStatefulWidget {
-  final WorkoutTemplate template;
 
   const ActiveWorkoutScreen({required this.template, super.key});
+  final WorkoutTemplate template;
 
   @override
   ConsumerState<ActiveWorkoutScreen> createState() => _ActiveWorkoutScreenState();
@@ -63,26 +63,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
         sets: ex.defaultSets ?? 3,
       );
     }).toList();
-  }
-
-  Future<void> _loadExerciseNames() async {
-    if (_exerciseLogs.isEmpty) return;
-
-    final exerciseRepo = ref.read(exerciseRepositoryProvider);
-    final updatedLogs = [..._exerciseLogs];
-
-    for (int i = 0; i < updatedLogs.length; i++) {
-      final exercise = await exerciseRepo.getExerciseById(updatedLogs[i].exerciseId);
-      if (exercise != null) {
-        updatedLogs[i] = updatedLogs[i].copyWith(name: exercise.name);
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        _exerciseLogs = updatedLogs;
-      });
-    }
   }
 
   @override
@@ -186,13 +166,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                   return Card(
                     margin: const EdgeInsets.only(bottom: IronSpacing.md),
                     color: isCompleted
-                        ? IronColors.success.withOpacity(0.1)
+                        ? IronColors.success.withValues(alpha: 0.1)
                         : IronColors.surfaceCard,
                     child: ExpansionTile(
                       leading: CircleAvatar(
                         backgroundColor: isCompleted
                             ? IronColors.success
-                            : IronColors.orange.withOpacity(0.2),
+                            : IronColors.orange.withValues(alpha: 0.2),
                         child: Icon(
                           isCompleted ? Icons.check : Icons.fitness_center,
                           color:
@@ -221,7 +201,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                             children: [
                               Expanded(
                                   child: _buildInput(
-                                      'Peso (${_unitSystem})',
+                                      'Peso ($_unitSystem)',
                                       formatWeight(log.weight, _unitSystem), (v) {
                                 setState(() {
                                   _exerciseLogs[index] = log.copyWith(
@@ -249,6 +229,33 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                             ],
                           ),
                         ),
+                        // `PDR.md` FR-033 pede nota por exercício, texto livre
+                        // e opcional. Entidade, coluna no banco, repositório e a
+                        // tela de detalhe (que já exibe `exercise.notes`) sempre
+                        // existiram — faltava por onde escrever.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: IronSpacing.md),
+                          child: TextFormField(
+                            initialValue: log.notes ?? '',
+                            maxLines: 2,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              labelText: 'Nota (opcional)',
+                              hintText: 'Como foi? Dor, carga, execução...',
+                              isDense: true,
+                            ),
+                            onChanged: (valor) {
+                              final limpo = valor.trim();
+                              setState(() {
+                                _exerciseLogs[index] = log.copyWith(
+                                  notes: limpo.isEmpty ? null : limpo,
+                                );
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: IronSpacing.sm),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: IronSpacing.md),
@@ -406,13 +413,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       // Build session exercises
       final sessionExercises = _exerciseLogs.asMap().entries.map((e) {
         return SessionExercise(
-          id: '${const Uuid().v4()}',
+          id: const Uuid().v4(),
           sessionId: '', // will be set by repository
           exerciseId: e.value.exerciseId,
           weightKg: e.value.weight,
           reps: e.value.reps,
           sets: e.value.sets,
           orderIndex: e.key,
+          notes: e.value.notes,
         );
       }).toList();
 
@@ -440,6 +448,20 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 
           // Check achievements
           await gamificationRepo.checkAndUnlockAchievements(session);
+
+          // Sobe o treino recém-salvo. Sem esta chamada o `push` do
+          // `CloudSyncService` não tinha nenhum chamador: o treino ficava só no
+          // aparelho e uma restauração em outro celular vinha vazia.
+          //
+          // Sem `await` de propósito: o treino já está gravado localmente e a
+          // sessão pendente continua marcada para o próximo envio, então
+          // esperar a rede só serviria para segurar a tela de resumo. Falha de
+          // backup também não vira aviso — o usuário não pode fazer nada a
+          // respeito e o dado dele não está em risco.
+          //
+          // O serviço é lido antes de soltar o futuro: `ref` não pode ser
+          // tocado depois do `dispose`, e o `pop` logo abaixo descarta a tela.
+          unawaited(_enviarParaNuvem(ref.read(cloudBackupServiceProvider)));
         },
       );
 
@@ -457,6 +479,16 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  Future<void> _enviarParaNuvem(CloudBackupService backup) async {
+    try {
+      await backup.enviarPendentes();
+    } catch (_) {
+      // `enviarPendentes` já devolve o erro como `Left`; este catch é a rede de
+      // segurança de um `unawaited`, onde uma exceção escapada derrubaria a
+      // zona do app inteiro.
     }
   }
 
@@ -528,13 +560,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 }
 
 class _ExerciseLog {
-  final String exerciseId;
-  final String name;
-  final double weight;
-  final int reps;
-  final int sets;
-  final bool isCompleted;
-  final bool skipped;
 
   const _ExerciseLog({
     required this.exerciseId,
@@ -544,7 +569,18 @@ class _ExerciseLog {
     required this.sets,
     this.isCompleted = false,
     this.skipped = false,
+    this.notes,
   });
+  final String exerciseId;
+  final String name;
+  final double weight;
+  final int reps;
+  final int sets;
+  final bool isCompleted;
+  final bool skipped;
+
+  /// Texto livre do usuário sobre o exercício (`PDR.md` FR-033).
+  final String? notes;
 
   _ExerciseLog copyWith({
     String? exerciseId,
@@ -554,6 +590,7 @@ class _ExerciseLog {
     int? sets,
     bool? isCompleted,
     bool? skipped,
+    String? notes,
   }) {
     return _ExerciseLog(
       exerciseId: exerciseId ?? this.exerciseId,
@@ -563,6 +600,7 @@ class _ExerciseLog {
       sets: sets ?? this.sets,
       isCompleted: isCompleted ?? this.isCompleted,
       skipped: skipped ?? this.skipped,
+      notes: notes ?? this.notes,
     );
   }
 }

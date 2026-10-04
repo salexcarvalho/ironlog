@@ -8,13 +8,19 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from sqlalchemy import create_engine, delete, select
-from sqlmodel import Session
+from sqlalchemy import create_engine, delete
+
+# `select` vem do SQLModel de propósito: com o `select` do SQLAlchemy, o
+# `Session.exec` do SQLModel devolve `Row` em vez de instância do model, e o
+# laço abaixo estourava com AttributeError na primeira requisição que casasse
+# o filtro. O job só "passava" quando não havia nada para anonimizar.
+from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.models.privacy import PrivacyRequestModel, AuditLogModel
+from app.core.datetime_utils import utc_now_naive
+from app.models.privacy import AuditLogModel, PrivacyRequestModel
 
 
 @dataclass
@@ -26,7 +32,7 @@ class PrivacyMaintenanceResult:
 def run_once() -> PrivacyMaintenanceResult:
     """Run retention/anonymization once."""
     engine = create_engine(settings.database_url_sync)
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     requests_cutoff = now - timedelta(days=settings.privacy_request_retention_days)
     audit_cutoff = now - timedelta(days=settings.audit_log_retention_days)
@@ -58,9 +64,7 @@ def run_once() -> PrivacyMaintenanceResult:
                 anonymized += 1
 
         # Delete old audit logs past retention.
-        delete_result = session.exec(
-            delete(AuditLogModel).where(AuditLogModel.created_at < audit_cutoff)
-        )
+        delete_result = session.exec(delete(AuditLogModel).where(AuditLogModel.created_at < audit_cutoff))
         # rowcount can be None depending on driver.
         deleted_logs = int(delete_result.rowcount or 0)
 
@@ -94,4 +98,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

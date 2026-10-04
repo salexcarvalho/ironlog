@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 class AppI18n {
-  final Locale locale;
 
   const AppI18n(this.locale);
+  final Locale locale;
 
   static const supportedLocales = [
     Locale('pt'),

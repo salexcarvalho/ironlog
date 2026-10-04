@@ -2,10 +2,6 @@ import '../../../gamification/domain/entities/gamification.dart';
 import '../../../workouts/domain/entities/workout_session.dart';
 
 class AiSuggestion {
-  final String code;
-  final String title;
-  final String description;
-  final int priority;
 
   const AiSuggestion({
     required this.code,
@@ -13,6 +9,10 @@ class AiSuggestion {
     required this.description,
     required this.priority,
   });
+  final String code;
+  final String title;
+  final String description;
+  final int priority;
 }
 
 class AiProgressionService {
@@ -261,13 +261,13 @@ class AiProgressionService {
 }
 
 class _PlateauPoint {
-  final DateTime startedAt;
-  final double estimated1rm;
-  final double volume;
 
   const _PlateauPoint({
     required this.startedAt,
     required this.estimated1rm,
     required this.volume,
   });
+  final DateTime startedAt;
+  final double estimated1rm;
+  final double volume;
 }

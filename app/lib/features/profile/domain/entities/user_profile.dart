@@ -1,19 +1,6 @@
 /// Pure domain entity — a user profile.
 /// No dependencies on Flutter, Drift, or JSON.
 class UserProfile {
-  final String id;
-  final String name;
-  final String? email;
-  final String? avatarUrl;
-  final int weeklyGoal;
-  final int yearlyGoal;
-  final double? bodyWeightKg;
-  final String unitSystem;
-  final bool isPremium;
-  final bool hasAcceptedDisclaimer;
-  final bool hasSeenOnboarding;
-  final DateTime createdAt;
-  final DateTime updatedAt;
 
   const UserProfile({
     required this.id,
@@ -30,6 +17,19 @@ class UserProfile {
     required this.createdAt,
     required this.updatedAt,
   });
+  final String id;
+  final String name;
+  final String? email;
+  final String? avatarUrl;
+  final int weeklyGoal;
+  final int yearlyGoal;
+  final double? bodyWeightKg;
+  final String unitSystem;
+  final bool isPremium;
+  final bool hasAcceptedDisclaimer;
+  final bool hasSeenOnboarding;
+  final DateTime createdAt;
+  final DateTime updatedAt;
 
   UserProfile copyWith({
     String? id,

@@ -1,5 +1,7 @@
 import asyncio
+
 from sqlalchemy import update
+
 from app.core.database import async_session_factory
 from app.models.exercise import ExerciseModel
 
@@ -89,8 +91,32 @@ DESCRIPTIONS = {
     "Cat-Cow": "Movimento de ioga para mobilidade da coluna, alternando entre arquear e arredondar as costas.",
     "Rotação Torácica": "Exercício de mobilidade para a coluna média, essencial para saúde dos ombros e postura.",
     "Fluxo de Mobilidade de Quadril": "Sequência de movimentos para abrir e soltar as articulações do quadril.",
-    "World's Greatest Stretch": "Complexo de alongamento que trabalha quase todas as cadeias musculares em um só fluxo dinâmico."
+    "World's Greatest Stretch": "Complexo de alongamento que trabalha quase todas as cadeias musculares em um só fluxo dinâmico.",
+    # ── Adicionados junto com a importação da free-exercise-db ──
+    "Levantamento Terra": "Com a barra rente às canelas, desça o quadril, mantenha a coluna neutra e levante empurrando o chão com os pés até estender quadril e joelhos.",
+    "Barra Fixa Pronada": "Pendurado na barra com pegada pronada além da largura dos ombros, puxe o corpo até o queixo passar a barra, descendo controlado.",
+    "Encolhimento com Barra": "Em pé segurando a barra, eleve os ombros em direção às orelhas sem flexionar os cotovelos, e desça devagar.",
+    "Encolhimento com Halteres": "Mesmo movimento do encolhimento com barra, com um halter em cada mão ao lado do corpo, permitindo amplitude maior.",
+    "Hiperextensão Lombar": "No banco romano, desça o tronco flexionando o quadril e suba até alinhar tronco e pernas, sem hiperestender a lombar.",
+    "Power Clean": "Puxada explosiva do chão até a altura dos ombros, recebendo a barra na posição de rack. Movimento técnico — priorize a execução antes da carga.",
+    "Levantamento Terra Sumô": "Pés bem afastados e mãos por dentro dos joelhos. Desça o quadril, mantenha o peito aberto e estenda quadril e joelhos juntos.",
+    "Elevação Pélvica (Hip Thrust)": "Costas apoiadas no banco e barra sobre o quadril. Eleve o quadril até alinhar tronco e coxas, contraindo os glúteos no topo.",
+    "Ponte de Glúteo": "Deitado de costas com joelhos flexionados, eleve o quadril até alinhar tronco e coxas, mantendo a contração no topo.",
+    "Agachamento Sumô": "Pés bem afastados e pontas voltadas para fora. Desça o quadril entre os calcanhares, enfatizando adutores e glúteos.",
+    "Cadeira Abdutora": "Sentado na máquina, afaste os joelhos contra a resistência e retorne devagar, trabalhando o glúteo médio.",
+    "Cadeira Adutora": "Sentado na máquina, aproxime os joelhos contra a resistência e volte controlando o alongamento dos adutores.",
+    "Good Morning": "Barra no trapézio, joelhos levemente flexionados. Incline o tronco à frente empurrando o quadril para trás e volte contraindo os glúteos.",
+    "Step Up": "Suba em um banco ou caixa com uma perna, estendendo o quadril no topo, e desça controlando o movimento.",
+    "Supina Declinada com Halteres": "Deitado no banco declinado com halteres, desça na linha do peito inferior e empurre para cima sem travar os cotovelos.",
+    "Rosca Inversa": "Segure a barra com pegada pronada e flexione os cotovelos, enfatizando o braquiorradial e os antebraços.",
+    "Mountain Climber": "Em posição de prancha alta, traga os joelhos ao peito alternadamente em ritmo acelerado, mantendo o quadril estável.",
+    "Roda Abdominal": "Ajoelhado segurando a roda, role para frente mantendo o abdômen contraído e a lombar neutra, e retorne à posição inicial.",
+    "Elevação de Pernas na Barra": "Pendurado na barra, eleve as pernas até a altura do quadril ou acima, evitando balanço do corpo.",
+    "Escada (Stairmaster)": "Simulador de escada em ritmo contínuo. Mantenha o tronco ereto e evite apoiar o peso nos braços.",
+    "Caminhada na Esteira": "Caminhada em ritmo moderado, com ou sem inclinação. Boa opção de cardio de baixo impacto e recuperação ativa.",
+    "Farmer's Walk": "Caminhe segurando peso pesado em cada mão, ombros encaixados e tronco ereto. Trabalha pegada, core e postura.",
 }
+
 
 async def seed_descriptions() -> int:
     async with async_session_factory() as session:
@@ -103,6 +129,7 @@ async def seed_descriptions() -> int:
         await session.commit()
         print(f"Tudo pronto! {updated} descrições atualizadas.")
         return updated
+
 
 if __name__ == "__main__":
     asyncio.run(seed_descriptions())

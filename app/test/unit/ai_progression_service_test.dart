@@ -7,7 +7,7 @@ import 'package:ironlog/features/workouts/domain/entities/workout_session.dart';
 void main() {
   group('AiProgressionService plateau detection', () {
     const service = AiProgressionService();
-    final reference = DateTime(2026, 4, 8, 12, 0);
+    final reference = DateTime(2026, 4, 8, 12);
     final streak = Streak(
       id: 'streak_1',
       userId: 'user_1',

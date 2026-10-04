@@ -1,15 +1,12 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 
-import '../../../../core/config/app_env.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/input_formatters.dart';
 import '../../../../core/widgets/async_state_views.dart';
 import '../../../../shared/di/providers.dart';
+import '../../domain/entities/professional.dart';
 
 class ProfessionalDashboardScreen extends ConsumerStatefulWidget {
   const ProfessionalDashboardScreen({
@@ -404,9 +401,11 @@ class _ProfessionalDashboardScreenState
         _error = null;
       });
       try {
+        // A costura de teste continua no formato da API — é o que ela
+        // simula. A conversão para entidade acontece aqui, num lugar só.
         final data = await widget.loadProfileOverride!.call();
         if (data != null) {
-          _applyProfileData(data);
+          _applyProfile(Professional.fromApi(data));
         }
         if (!mounted) return;
         setState(() => _isLoading = false);
@@ -425,10 +424,7 @@ class _ProfessionalDashboardScreenState
       _error = null;
     });
 
-    final session = ref.read(authSessionProvider);
-    final token = session?.tokens.accessToken.trim() ?? '';
-    final baseUrl = AppEnv.apiBaseUrl.trim();
-    if (token.isEmpty || baseUrl.isEmpty) {
+    if (ref.read(authSessionProvider) == null) {
       setState(() {
         _isLoading = false;
         _error = 'Sessao invalida. Faca login novamente.';
@@ -436,37 +432,23 @@ class _ProfessionalDashboardScreenState
       return;
     }
 
-    final uri = _buildUri(baseUrl, '/marketplace/professionals/me');
-    try {
-      final response = await http.get(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-      );
-      if (response.statusCode != 200) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _error = 'Falha ao carregar perfil (HTTP ${response.statusCode}).';
-        });
-        return;
-      }
+    // A chamada HTTP vivia aqui, com cópia local de `_buildUri`. Agora passa
+    // pela camada de dados, como `APP_PLAN.md` §5.1 define.
+    final resultado = await ref.read(marketplaceRepositoryProvider).getMyProfile();
+    if (!mounted) return;
 
-      final decoded = jsonDecode(response.body);
-      final data = _extractData(decoded);
-      if (data != null) _applyProfileData(data);
-
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
+    resultado.fold(
+      (falha) => setState(() {
         _isLoading = false;
-        _error = 'Erro de conexao: $e';
-      });
-    }
+        _error = falha.message;
+      }),
+      (perfil) {
+        // Nulo significa "ainda não criou perfil": o formulário abre vazio,
+        // que é o caminho de quem está começando — não um erro.
+        if (perfil != null) _applyProfile(perfil);
+        setState(() => _isLoading = false);
+      },
+    );
   }
 
   Future<void> _save() async {
@@ -544,10 +526,7 @@ class _ProfessionalDashboardScreenState
       _error = null;
     });
 
-    final session = ref.read(authSessionProvider);
-    final token = session?.tokens.accessToken.trim() ?? '';
-    final baseUrl = AppEnv.apiBaseUrl.trim();
-    if (token.isEmpty || baseUrl.isEmpty) {
+    if (ref.read(authSessionProvider) == null) {
       setState(() {
         _isSaving = false;
         _error = 'Sessao invalida. Faca login novamente.';
@@ -555,76 +534,39 @@ class _ProfessionalDashboardScreenState
       return;
     }
 
-    final uri = _buildUri(baseUrl, '/marketplace/professionals/me');
-    try {
-      final response = await http.post(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode(body),
-      );
+    final resultado = await ref.read(marketplaceRepositoryProvider).upsertMyProfile(body);
+    if (!mounted) return;
 
-      if (response.statusCode != 200) {
-        if (!mounted) return;
-        setState(() {
-          _isSaving = false;
-          _error = 'Falha ao salvar perfil (HTTP ${response.statusCode}).';
-        });
-        return;
-      }
-
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Perfil profissional salvo com sucesso.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
+    resultado.fold(
+      (falha) => setState(() {
         _isSaving = false;
-        _error = 'Erro de conexao: $e';
-      });
-    }
+        _error = falha.message;
+      }),
+      (_) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Perfil profissional salvo com sucesso.')),
+        );
+      },
+    );
   }
 
-  Uri _buildUri(String baseUrl, String path) {
-    var normalized = baseUrl;
-    if (normalized.endsWith('/')) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    final fullPath = normalized.endsWith('/api/v1')
-        ? '$normalized$path'
-        : '$normalized/api/v1$path';
-    return Uri.parse(fullPath);
-  }
 
-  Map<String, dynamic>? _extractData(dynamic decoded) {
-    if (decoded is Map<String, dynamic>) {
-      final wrapped = decoded['data'];
-      if (wrapped is Map) {
-        return wrapped.cast<String, dynamic>();
-      }
-    }
-    return null;
-  }
 
-  void _applyProfileData(Map<String, dynamic> data) {
-    _displayNameController.text = (data['display_name'] ?? '').toString();
-    _headlineController.text = (data['headline'] ?? '').toString();
-    _bioController.text = (data['bio'] ?? '').toString();
-    _specialtiesController.text =
-        (data['specialties'] as List<dynamic>? ?? const []).join(', ');
-    _cityController.text = (data['city'] ?? '').toString();
-    _stateController.text = (data['state'] ?? '').toString().toUpperCase();
-    _yearsController.text = (data['years_experience'] ?? '').toString();
-    _priceController.text = (data['session_price_brl'] ?? '').toString();
-    _contactController.text = (data['contact_url'] ?? '').toString();
-    _isActive = data['is_active'] == true;
-    final modes = (data['service_modes'] as List<dynamic>? ?? const [])
-        .map((m) => m.toString())
-        .toSet();
+  void _applyProfile(Professional perfil) {
+    _displayNameController.text = perfil.displayName;
+    _headlineController.text = perfil.headline ?? '';
+    _bioController.text = perfil.bio ?? '';
+    _specialtiesController.text = perfil.specialties.join(', ');
+    _cityController.text = perfil.city ?? '';
+    _stateController.text = (perfil.state ?? '').toUpperCase();
+    // Campo numérico vazio quando não informado — `null.toString()` escrevia
+    // a palavra "null" dentro do formulário.
+    _yearsController.text = perfil.yearsExperience?.toString() ?? '';
+    _priceController.text = perfil.sessionPriceBrl?.toString() ?? '';
+    _contactController.text = perfil.contactUrl ?? '';
+    _isActive = perfil.isActive;
+    final modes = perfil.serviceModes.map((m) => m.toLowerCase()).toSet();
     _online = modes.contains('online');
     _inPerson = modes.contains('in_person');
   }

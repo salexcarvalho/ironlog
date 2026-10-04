@@ -19,6 +19,19 @@ import '../widgets/workout_glass_card.dart';
 /// Lets the user pick/take a photo, add a caption, optionally show rank,
 /// and share the workout to the academy community feed.
 class WorkoutShareScreen extends ConsumerStatefulWidget {
+
+  const WorkoutShareScreen({
+    super.key,
+    required this.workoutSessionId,
+    required this.workoutName,
+    required this.totalVolumeKg,
+    required this.durationMinutes,
+    this.xpGained = 50,
+    this.currentStreak = 0,
+    this.gymRank,
+    this.gymName = 'IronLog',
+    this.unitSystem = 'kg',
+  });
   /// The completed workout session ID returned from the API.
   final String workoutSessionId;
 
@@ -45,19 +58,6 @@ class WorkoutShareScreen extends ConsumerStatefulWidget {
 
   /// Unit system for volume display.
   final String unitSystem;
-
-  const WorkoutShareScreen({
-    super.key,
-    required this.workoutSessionId,
-    required this.workoutName,
-    required this.totalVolumeKg,
-    required this.durationMinutes,
-    this.xpGained = 50,
-    this.currentStreak = 0,
-    this.gymRank,
-    this.gymName = 'IronLog',
-    this.unitSystem = 'kg',
-  });
 
   @override
   ConsumerState<WorkoutShareScreen> createState() => _WorkoutShareScreenState();
@@ -337,7 +337,7 @@ class _WorkoutShareScreenState extends ConsumerState<WorkoutShareScreen> {
                 subtitle: Text(showGlobalRanking
                     ? 'Ranking global e da academia disponíveis no modo central'
                     : 'Exibe seu badge de posição na academia sobre a foto'),
-                activeColor: IronColors.orange,
+                activeThumbColor: IronColors.orange,
                 contentPadding: EdgeInsets.zero,
               ),
 

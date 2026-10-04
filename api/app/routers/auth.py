@@ -1,15 +1,15 @@
 """IronLog API — Authentication router."""
 
-import uuid
 import hashlib
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request, Response
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
+from app.core.config import is_local_env, settings
 from app.core.csrf import (
     clear_csrf_cookie_headers,
     csrf_cookie_headers,
@@ -21,28 +21,29 @@ from app.core.datetime_utils import utc_now_naive
 from app.core.dependencies import get_current_user
 from app.core.logger import logger
 from app.core.rate_limiter import auth_rate_limit
-from app.models.user import UserModel
-from app.models.password_reset import PasswordResetToken
 from app.models.auth import (
-    RegisterRequest,
-    LoginRequest,
-    SocialLoginRequest,
-    RefreshRequest,
-    ForgotPasswordRequest,
-    ResetPasswordRequest,
     AuthResponse,
-    UserResponse,
+    ForgotPasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    RefreshRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    SocialLoginRequest,
     TokenResponse,
     TokensResponse,
-    MessageResponse,
+    UserResponse,
 )
+from app.models.password_reset import PasswordResetToken
+from app.models.user import UserModel
 from app.services.auth_service import (
-    hash_password,
-    verify_password,
     create_access_token,
     create_refresh_token,
     decode_token,
+    hash_password,
+    verify_password,
 )
+from app.services.email import enviar_redefinicao_de_senha
 
 router = APIRouter()
 
@@ -128,12 +129,20 @@ def _clear_auth_cookies(response: Response) -> None:
 
 
 async def _send_reset_email(email: str, token: str):
-    """Send password reset email (stub — integrate SES/SendGrid in production)."""
-    # TODO: integrate email provider
+    """Envia o e-mail de redefinição.
+
+    Era um stub: o corpo inteiro era um `logger.info`, e em produção nada saía.
+    A resposta da rota dizia "a reset link has been sent" para um link que não
+    tinha sido enviado, e quem esquecia a senha não recuperava a conta.
+
+    Em desenvolvimento o token continua indo para o log — é o que permite testar
+    o fluxo sem servidor de e-mail. Fora dele, sem SMTP configurado, o serviço
+    registra WARNING dizendo que o envio não aconteceu, em vez de deixar a
+    impressão de que funcionou.
+    """
     if settings.debug:
         logger.info("[DEV] Password reset token for %s: %s", email, token)
-    else:
-        logger.info("Password reset requested for %s", email)
+    await enviar_redefinicao_de_senha(email, token)
 
 
 async def _verify_google_id_token(id_token: str) -> dict:
@@ -144,7 +153,15 @@ async def _verify_google_id_token(id_token: str) -> dict:
             detail="Google id_token is required",
         )
 
-    if not settings.google_oauth_client_ids and not settings.debug:
+    # A checagem de `aud` abaixo só roda se houver client id configurado. Se a
+    # ausência de configuração fosse tolerada fora do desenvolvimento local,
+    # qualquer id_token assinado pelo Google — inclusive um emitido para o app
+    # OAuth de um atacante — passaria: `iss`, assinatura e `email_verified` são
+    # legítimos nele. É por isso que a documentação do Google trata `aud` como
+    # obrigatório. O gate era `settings.debug`, cujo default é `True`: bastava
+    # um staging sem `DEBUG=false` para o login social virar takeover por
+    # e-mail. Agora o gate é o ambiente, e só o de desenvolvimento.
+    if not settings.google_oauth_client_ids and not is_local_env(settings.app_env):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Google OAuth is not configured on server",
@@ -189,7 +206,7 @@ async def _verify_google_id_token(id_token: str) -> dict:
     except (TypeError, ValueError):
         expires_at = 0
 
-    if expires_at <= int(datetime.now(timezone.utc).timestamp()):
+    if expires_at <= int(datetime.now(UTC).timestamp()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Expired Google token",
@@ -231,9 +248,7 @@ async def register(
 ):
     """Create a new user account."""
     normalized_email = data.email.strip().lower()
-    existing = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    existing = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     if existing.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -277,9 +292,7 @@ async def login(
 ):
     """Authenticate user and return tokens."""
     normalized_email = data.email.strip().lower()
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(data.password, user.password_hash):
@@ -332,10 +345,7 @@ async def social_login(
     if data.provider == "google":
         google_payload = provider_payload
         verified_email = google_payload.get("email")
-        if (
-            verified_email
-            and str(google_payload.get("email_verified", "")).lower() not in {"true", "1"}
-        ):
+        if verified_email and str(google_payload.get("email_verified", "")).lower() not in {"true", "1"}:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Google email is not verified",
@@ -351,9 +361,7 @@ async def social_login(
     else:
         resolved_email = resolved_email or f"{data.provider}_{provider_user_id}@social.ironlog.local"
 
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == resolved_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == resolved_email))
     user = result.scalar_one_or_none()
 
     if user is None:
@@ -476,15 +484,14 @@ async def logout(
 @auth_rate_limit
 async def forgot_password(
     request: Request,
+    response: Response,
     data: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
 ):
     """Request password reset email."""
     normalized_email = data.email.strip().lower()
-    result = await session.execute(
-        select(UserModel).where(UserModel.email == normalized_email)
-    )
+    result = await session.execute(select(UserModel).where(UserModel.email == normalized_email))
     user = result.scalar_one_or_none()
 
     if not user:
@@ -500,7 +507,7 @@ async def forgot_password(
         update(PasswordResetToken)
         .where(
             PasswordResetToken.user_id == user.id,
-            PasswordResetToken.used == False,
+            PasswordResetToken.used.is_(False),
         )
         .values(used=True)
     )
@@ -525,6 +532,7 @@ async def forgot_password(
 @auth_rate_limit
 async def reset_password(
     request: Request,
+    response: Response,
     data: ResetPasswordRequest,
     session: AsyncSession = Depends(get_session),
 ):
@@ -534,7 +542,7 @@ async def reset_password(
     result = await session.execute(
         select(PasswordResetToken).where(
             PasswordResetToken.token_hash == token_hash,
-            PasswordResetToken.used == False,
+            PasswordResetToken.used.is_(False),
             PasswordResetToken.expires_at > utc_now_naive(),
         )
     )
@@ -547,9 +555,7 @@ async def reset_password(
         )
 
     # Update password
-    user_result = await session.execute(
-        select(UserModel).where(UserModel.id == reset_entry.user_id)
-    )
+    user_result = await session.execute(select(UserModel).where(UserModel.id == reset_entry.user_id))
     user = user_result.scalar_one_or_none()
     if not user:
         raise HTTPException(

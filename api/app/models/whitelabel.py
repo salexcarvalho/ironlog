@@ -11,7 +11,10 @@ class GymBrandingModel(SQLModel, table=True):
     __tablename__ = "gym_brandings"
 
     id: str = Field(primary_key=True)
-    owner_user_id: str = Field(foreign_key="users.id", unique=True, index=True)
+    # Não é UNIQUE: a chave real é `gym_slug`. Enquanto este campo foi único,
+    # o dono de duas academias recebia 500 (IntegrityError) ao configurar a
+    # marca da segunda — cenário normal de rede/franquia.
+    owner_user_id: str = Field(foreign_key="users.id", index=True)
     gym_name: str
     gym_slug: str = Field(unique=True, index=True)
     app_name: str

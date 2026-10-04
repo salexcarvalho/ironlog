@@ -5,11 +5,6 @@ import 'package:health/health.dart';
 import '../../shared/database/app_database.dart';
 
 class HealthDailySnapshot {
-  final DateTime day;
-  final int steps;
-  final double activeEnergyKcal;
-  final String source;
-  final DateTime syncedAt;
 
   const HealthDailySnapshot({
     required this.day,
@@ -28,6 +23,11 @@ class HealthDailySnapshot {
       syncedAt: row.syncedAt,
     );
   }
+  final DateTime day;
+  final int steps;
+  final double activeEnergyKcal;
+  final String source;
+  final DateTime syncedAt;
 }
 
 class HealthSyncService {

@@ -486,9 +486,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
 }
 
 class _FeedCard extends StatelessWidget {
-  final Map<String, dynamic> item;
 
   const _FeedCard({required this.item});
+  final Map<String, dynamic> item;
 
   @override
   Widget build(BuildContext context) {
@@ -565,15 +565,15 @@ class _FeedCard extends StatelessWidget {
 }
 
 class _TemplateCard extends StatelessWidget {
-  final Map<String, dynamic> item;
-  final VoidCallback onUse;
-  final bool isBusy;
 
   const _TemplateCard({
     required this.item,
     required this.onUse,
     this.isBusy = false,
   });
+  final Map<String, dynamic> item;
+  final VoidCallback onUse;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -657,13 +657,13 @@ class _TemplateCard extends StatelessWidget {
 }
 
 class _EmptyCard extends StatelessWidget {
-  final String titleKey;
-  final String subtitleKey;
 
   const _EmptyCard({
     required this.titleKey,
     required this.subtitleKey,
   });
+  final String titleKey;
+  final String subtitleKey;
 
   @override
   Widget build(BuildContext context) {

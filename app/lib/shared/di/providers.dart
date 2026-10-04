@@ -1,37 +1,41 @@
 /// Riverpod providers — Dependency Injection container.
 ///
 /// All repositories, use cases, and services are provided via Riverpod.
+library;
 
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../database/app_database.dart';
-
-// ── Feature Repositories ──
-
-import '../../features/profile/data/repositories/user_profile_repository_impl.dart';
-import '../../features/profile/domain/repositories/user_profile_repository.dart';
-import '../../features/workouts/data/repositories/exercise_repository_impl.dart';
-import '../../features/workouts/data/repositories/workout_template_repository_impl.dart';
-import '../../features/workouts/data/repositories/workout_session_repository_impl.dart';
-import '../../features/workouts/domain/repositories/exercise_repository.dart';
-import '../../features/workouts/domain/repositories/workout_template_repository.dart';
-import '../../features/workouts/domain/repositories/workout_session_repository.dart';
-import '../../features/gamification/data/repositories/gamification_repository_impl.dart';
-import '../../features/gamification/domain/repositories/gamification_repository.dart';
-import '../../features/premium/data/repositories/premium_repository_impl.dart';
-import '../../features/premium/data/repositories/premium_repository_revenuecat.dart';
-import '../../features/premium/domain/repositories/premium_repository.dart';
+import '../../core/branding/runtime_branding.dart';
+import '../../core/config/tenant_config.dart';
+import '../../core/services/cloud_backup_service.dart';
+import '../../core/services/cloud_restore_service.dart';
+import '../../core/services/health_sync_service.dart';
+import '../../core/services/troca_de_conta_service.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/entities/auth_session.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
-import '../../core/branding/runtime_branding.dart';
 import '../../features/evolution/domain/services/ai_progression_service.dart';
-import '../../core/config/tenant_config.dart';
-import '../../core/services/cloud_restore_service.dart';
-import '../../core/services/health_sync_service.dart';
+import '../../features/gamification/data/repositories/gamification_repository_impl.dart';
+import '../../features/gamification/domain/repositories/gamification_repository.dart';
+import '../../features/marketplace/data/repositories/marketplace_repository_impl.dart';
+import '../../features/marketplace/domain/repositories/marketplace_repository.dart';
+import '../../features/premium/data/repositories/premium_repository_impl.dart';
+import '../../features/premium/data/repositories/premium_repository_revenuecat.dart';
+import '../../features/premium/domain/repositories/premium_repository.dart';
+import '../../features/profile/data/repositories/user_profile_repository_impl.dart';
+import '../../features/profile/domain/repositories/user_profile_repository.dart';
+import '../../features/whitelabel/data/repositories/whitelabel_repository_impl.dart';
+import '../../features/whitelabel/domain/repositories/whitelabel_repository.dart';
+import '../../features/workouts/data/repositories/exercise_repository_impl.dart';
+import '../../features/workouts/data/repositories/workout_session_repository_impl.dart';
+import '../../features/workouts/data/repositories/workout_template_repository_impl.dart';
+import '../../features/workouts/domain/repositories/exercise_repository.dart';
+import '../../features/workouts/domain/repositories/workout_session_repository.dart';
+import '../../features/workouts/domain/repositories/workout_template_repository.dart';
+import '../database/app_database.dart';
 
 // ── Infrastructure Providers ──
 
@@ -90,7 +94,7 @@ final gamificationRepositoryProvider = Provider<GamificationRepository>((ref) {
 ///   and `--dart-define=REVENUECAT_API_KEY=<key>`.
 final premiumRepositoryProvider = Provider<PremiumRepository>((ref) {
   const useRevenueCat =
-      bool.fromEnvironment('USE_REVENUECAT', defaultValue: false);
+      bool.fromEnvironment('USE_REVENUECAT');
   const revenueCatApiKey = String.fromEnvironment('REVENUECAT_API_KEY');
 
   if (useRevenueCat && revenueCatApiKey.isNotEmpty) {
@@ -99,10 +103,30 @@ final premiumRepositoryProvider = Provider<PremiumRepository>((ref) {
     return repo;
   }
 
-  return PremiumRepositoryStub();
+  return const PremiumRepositoryStub();
 });
 
 // ── Auth Providers ──
+
+/// Marketplace de consultorias (API).
+///
+/// A feature não tinha camada de dados: as telas chamavam `http.get` direto,
+/// pulando domínio e dados. `APP_PLAN.md` §5.1 define
+/// Presentation → Domain → Data → Infrastructure.
+final marketplaceRepositoryProvider = Provider<MarketplaceRepository>((ref) {
+  final session = ref.watch(authSessionProvider);
+  return MarketplaceRepositoryImpl(
+    tokenProvider: () => session?.tokens.accessToken,
+  );
+});
+
+/// Configuração white-label da academia (API).
+final whitelabelRepositoryProvider = Provider<WhitelabelRepository>((ref) {
+  final session = ref.watch(authSessionProvider);
+  return WhitelabelRepositoryImpl(
+    tokenProvider: () => session?.tokens.accessToken,
+  );
+});
 
 /// Authentication repository (API).
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -127,6 +151,19 @@ final tenantConfigProvider = Provider<TenantConfig>((ref) {
 final cloudRestoreServiceProvider = Provider<CloudRestoreService>((ref) {
   final database = ref.watch(databaseProvider);
   return CloudRestoreService(database);
+});
+
+/// Envio do que ainda está só no aparelho. O par do restore: sem ele, o app
+/// restaurava de uma nuvem que nunca recebia nada.
+final cloudBackupServiceProvider = Provider<CloudBackupService>((ref) {
+  final database = ref.watch(databaseProvider);
+  return CloudBackupService(database);
+});
+
+/// Guarda contra dado de uma conta aparecer na seguinte, no mesmo aparelho.
+final trocaDeContaServiceProvider = Provider<TrocaDeContaService>((ref) {
+  final database = ref.watch(databaseProvider);
+  return TrocaDeContaService(database);
 });
 
 /// Health/Fit sync service.

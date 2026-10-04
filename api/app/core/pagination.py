@@ -5,13 +5,14 @@ Implements cursor-based pagination as specified in API_PLAN.
 
 import base64
 import json
-from typing import TypeVar, Generic, Type
+from typing import TypeVar
+
 from pydantic import BaseModel, Field
 
 T = TypeVar("T")
 
 
-class CursorPagination(BaseModel, Generic[T]):
+class CursorPagination[T](BaseModel):
     """Standard cursor-based pagination response."""
 
     has_next_page: bool = Field(..., description="Whether there are more items after this page")
@@ -20,7 +21,7 @@ class CursorPagination(BaseModel, Generic[T]):
     limit: int = Field(..., description="Items per page")
 
 
-class PaginatedResponse(BaseModel, Generic[T]):
+class PaginatedResponse[T](BaseModel):
     """Standard paginated response envelope."""
 
     data: list[T]

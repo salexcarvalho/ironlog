@@ -11,6 +11,13 @@ on:
     paths:
       - "app/**"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   analyze:
     name: Analyze (Flutter Analysis)
@@ -53,7 +60,7 @@ jobs:
           cd app && flutter test --coverage
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
         with:
           files: ./app/coverage/lcov.info
           flags: app
@@ -77,14 +84,14 @@ jobs:
           cd app && flutter pub get
 
       - name: Setup Android environment
-        uses: android-actions/setup-android@v2
+        uses: android-actions/setup-android@v3
 
       - name: Build Android App Bundle
         run: |
           cd app && flutter build appbundle --release
 
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: app-release.aab
           path: app/build/app/outputs/bundle/release/app-release.aab
@@ -112,7 +119,7 @@ jobs:
           cd app && flutter build ios --release --no-codesign
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: app-ios.ipa
           path: app/build/ios/iphoneos/Runner.app

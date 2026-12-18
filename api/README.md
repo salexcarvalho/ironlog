@@ -330,7 +330,7 @@ make db-migrate-down
   - `SEED_DASHBOARD_GYM_NAME`
   - `SEED_DASHBOARD_GYM_SLUG`
   - `SEED_DASHBOARD_ADMIN_NAME`
-  - `SEED_DASHBOARD_ADMIN_EMAIL`
+  - `SEED_DASHBOARD_ADMIN_EMAIL` (padrão `admin@example.com`; troque em produção)
   - `SEED_DASHBOARD_ADMIN_PASSWORD`
 
 ---

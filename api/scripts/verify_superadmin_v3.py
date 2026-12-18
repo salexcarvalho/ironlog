@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import httpx
 
@@ -7,10 +8,10 @@ API_URL = "http://localhost:9501/api/v1"
 
 class IronLogQA:
     def __init__(self):
-        self.admin_email = "salexcarvalho@gmail.com"
-        self.admin_pass = "password123"
-        self.control_email = "admin@test.com"
-        self.control_pass = "Admin1234!"
+        self.admin_email = os.getenv("SEED_DASHBOARD_ADMIN_EMAIL", "admin@example.com")
+        self.admin_pass = os.getenv("SEED_DASHBOARD_ADMIN_PASSWORD", "ChangeMe123!")
+        self.control_email = os.getenv("QA_CONTROL_EMAIL", "admin@test.com")
+        self.control_pass = os.getenv("QA_CONTROL_PASSWORD", "ChangeMe123!")
         self.token_admin = None
         self.token_control = None
         self.gym_id = None

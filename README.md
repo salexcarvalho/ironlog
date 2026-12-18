@@ -80,6 +80,15 @@ make swagger          # Abre Swagger UI
 make db-migrate       # Roda migrations
 ```
 
+### Configuração do admin inicial
+
+O seed cria um admin geral no startup da API. Defina em `api/.env` (modelo em `api/.env.example`):
+
+```bash
+SEED_DASHBOARD_ADMIN_EMAIL=admin@example.com   # troque pelo seu e-mail
+SEED_DASHBOARD_ADMIN_PASSWORD=<senha-forte>    # obrigatório trocar em produção
+```
+
 ### Admin Dashboard
 
 ```bash
@@ -366,9 +375,9 @@ make test-run                 # Roda pytest
 
 ---
 
-## 📄 License
+## 📄 Licença
 
-MIT License — see LICENSE file.
+Distribuído sob a licença MIT. Veja o arquivo [LICENSE](LICENSE).
 
 ---
 

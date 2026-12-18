@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import httpx
 
@@ -7,10 +8,8 @@ API_URL = "http://localhost:9500/api/v1"
 
 
 async def test_superadmin_access():
-    email = "salexcarvalho@gmail.com"
-    # Note: Password was 'password' or something similar in common local setups.
-    # Looking at create_legacy scripts, often it's 'password'
-    password = "password123"
+    email = os.getenv("SEED_DASHBOARD_ADMIN_EMAIL", "admin@example.com")
+    password = os.getenv("SEED_DASHBOARD_ADMIN_PASSWORD", "ChangeMe123!")
 
     print(f"🚀 Testing SuperAdmin access for {email}...")
 

@@ -98,8 +98,8 @@ class Settings(BaseSettings):
     seed_dashboard_gym_name: str = "IronLog HQ"
     seed_dashboard_gym_slug: str = "ironlog-hq"
     seed_dashboard_admin_name: str = "Admin Geral"
-    seed_dashboard_admin_email: str = "salexcarvalho@gmail.com"
-    seed_dashboard_admin_password: str = "Teste@123"
+    seed_dashboard_admin_email: str = "admin@example.com"
+    seed_dashboard_admin_password: str = "ChangeMe123!"
 
     # ── SonderClub White-label Seed ──
     seed_sonderclub_enabled: bool = False
@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     seed_sonderclub_gym_slug: str = "sonderclub"
     seed_sonderclub_admin_name: str = "Admin SonderClub"
     seed_sonderclub_admin_email: str = "admin@sonderclub.com"
-    seed_sonderclub_admin_password: str = "SonderClub@2025"
+    seed_sonderclub_admin_password: str = "ChangeMe123!"
     seed_sonderclub_app_name: str = "SonderClub Training"
     seed_sonderclub_primary_color: str = "#1A1A2E"
     seed_sonderclub_secondary_color: str = "#E94560"
@@ -362,7 +362,7 @@ class Settings(BaseSettings):
             if self.seed_dashboard_enabled:
                 if self.seed_dashboard_admin_password in {"", "ChangeMe123!"}:
                     raise ValueError("SEED_DASHBOARD_ADMIN_PASSWORD must be changed in production")
-                if self.seed_dashboard_admin_email.endswith(".local"):
+                if self.seed_dashboard_admin_email.endswith((".local", "@example.com")):
                     raise ValueError("SEED_DASHBOARD_ADMIN_EMAIL must be a valid production email")
         if self.auth_cookie_samesite == "none" and not self.auth_cookie_secure:
             raise ValueError("AUTH_COOKIE_SECURE must be true when AUTH_COOKIE_SAMESITE is 'none'")

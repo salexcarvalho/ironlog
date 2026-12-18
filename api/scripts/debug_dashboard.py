@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import httpx
 from app.core.auth import create_access_token
@@ -7,10 +8,12 @@ from sqlalchemy import select
 from app.core.database import get_session
 from app.models.user import UserModel
 
+ADMIN_EMAIL = os.getenv("SEED_DASHBOARD_ADMIN_EMAIL", "admin@example.com")
+
 
 async def debug_management():
     async for session in get_session():
-        result = await session.execute(select(UserModel).where(UserModel.email == "salexcarvalho@gmail.com"))
+        result = await session.execute(select(UserModel).where(UserModel.email == ADMIN_EMAIL))
         user = result.scalar_one_or_none()
         if not user:
             print("User not found")
